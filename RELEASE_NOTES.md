@@ -29,6 +29,7 @@ files moved. See .github/scripts/release_notes.py.
 - **WebGPU device setup now follows upstream v60 on every adapter.** The reader uses the same Compatibility device configuration for initial creation and recovery instead of maintaining a separate optional core-feature upgrade; Hyoukan's recovery, PowerVR safeguards, and diagnostics remain in place.
 
 ### Fix
+- **SyncYomi v2 no longer fails sync when the server returns a preference without a value (key-only / empty proto3 records are skipped instead of aborting the restore)**
 
 - **Long-strip WebGPU scrolling no longer jumps across pages or chapters while pages are still loading.** Flinging now stops at the first unmeasured page instead of carrying the remaining scroll distance through every later placeholder.
 
