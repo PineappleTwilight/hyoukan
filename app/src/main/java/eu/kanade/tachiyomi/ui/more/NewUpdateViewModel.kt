@@ -103,10 +103,8 @@ class NewUpdateViewModel(
     /**
      * Hands off to the package installer, which replaces this app and kills the process.
      *
-     * The database is checkpointed first, and waited on. Reading progress is written as the reader turns
-     * pages, so a write can still be sitting in the write-ahead log when the user taps install - and the
-     * installer gives the app no chance to finish. Anything that reaches the installer is already past
-     * this point, which is why it is not fire-and-forget.
+     * Checkpoint first to fold committed WAL frames into the main database file.
+     * Committed WAL frames also survive a process restart if the checkpoint cannot finish.
      */
     fun installUpdate() {
         viewModelScope.launch {

@@ -13,3 +13,5 @@ files moved. See .github/scripts/release_notes.py.
 ### Improve
 
 ### Fix
+
+- Prevent library changes from disappearing after a failed database check. Database backups and exports now capture a consistent copy of the library.

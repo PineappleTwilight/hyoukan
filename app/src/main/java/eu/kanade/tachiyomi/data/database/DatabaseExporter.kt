@@ -13,14 +13,7 @@ import kotlinx.coroutines.withContext
 import mihon.core.archive.CbzCrypto
 import mihon.core.concurrency.AppDispatchersHolder
 
-/**
- * Writes a self-contained copy of the library database to a location the user picks.
- *
- * All of the correctness lives in [DatabaseMaintenanceManager.prepareSnapshot]; this class only
- * decides which database is live and performs the copy. Keeping the two apart means the WAL
- * checkpoint and the pre-export integrity check have exactly one implementation, and neither
- * has to reach into SQLDelight to run a pragma.
- */
+/** Writes a self-contained snapshot of the library database to a location the user picks. */
 @SingleIn(AppScope::class)
 @Inject
 class DatabaseExporter(
@@ -33,7 +26,7 @@ class DatabaseExporter(
     sealed interface Result {
         data object Success : Result
 
-        /** The checkpoint could not complete, so exporting would silently drop recent writes. */
+        /** The database snapshot could not be created. */
         data object SnapshotUnavailable : Result
 
         data class Failed(val cause: Throwable) : Result
@@ -66,7 +59,7 @@ class DatabaseExporter(
         }.fold(
             onSuccess = { Result.Success },
             onFailure = { Result.Failed(it) },
-        )
+        ).also { source.delete() }
     }
 
     /**

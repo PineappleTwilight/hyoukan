@@ -1,15 +1,23 @@
 package eu.kanade.tachiyomi.data.database
 
+import android.content.Context
 import app.cash.sqldelight.Query
 import app.cash.sqldelight.Transacter
 import app.cash.sqldelight.db.QueryResult
 import app.cash.sqldelight.db.SqlCursor
 import app.cash.sqldelight.db.SqlDriver
 import app.cash.sqldelight.db.SqlPreparedStatement
+import exh.log.xLogE
 import io.kotest.matchers.shouldBe
+import io.mockk.every
+import io.mockk.mockk
+import io.mockk.mockkStatic
+import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.io.TempDir
 import org.junit.jupiter.api.parallel.Execution
 import org.junit.jupiter.api.parallel.ExecutionMode
+import java.io.File
 
 /**
  * The startup maintenance pass must never open its own SQLite connection: doing so while the
@@ -44,10 +52,29 @@ class DatabaseMaintenanceManagerTest {
     }
 
     @Test
-    fun `checkpoint counts as done only when no reader kept it busy`() {
-        checkpointCleared("0") shouldBe true
-        checkpointCleared("1") shouldBe false
-        checkpointCleared(null) shouldBe false
+    fun `failed integrity check preserves the live database and its sidecars`(@TempDir directory: File) {
+        val database = File(directory, "tachiyomi.db").apply { writeText("live") }
+        val wal = File(directory, "tachiyomi.db-wal").apply { writeText("recent writes") }
+        val shm = File(directory, "tachiyomi.db-shm").apply { writeText("live WAL index") }
+        val backup = File(directory, "database_backup/tachiyomi-1.db").apply {
+            parentFile?.mkdirs()
+            writeText("older backup")
+        }
+        val context = mockk<Context>()
+        every { context.filesDir } returns directory
+        every { context.getDatabasePath(database.name) } returns database
+        val driver = FakeDriver(rows = listOf(listOf("Page 42 is never used")))
+
+        val manager = DatabaseMaintenanceManager(context, driver)
+        mockkStatic("exh.log.LoggingKt") {
+            every { manager.xLogE(any<String>()) } returns Unit
+            runBlocking { manager.performStartupMaintenance() }
+        }
+
+        database.readText() shouldBe "live"
+        wal.readText() shouldBe "recent writes"
+        shm.readText() shouldBe "live WAL index"
+        backup.readText() shouldBe "older backup"
     }
 
     @Test
@@ -78,7 +105,7 @@ class DatabaseMaintenanceManagerTest {
         // A QueryResult that is never read never executes; the row counter proves it ran.
         val driver = FakeDriver(rows = listOf(listOf("ok")))
 
-        driver.queryScalar("PRAGMA wal_checkpoint(TRUNCATE)")
+        driver.queryScalar("PRAGMA quick_check(1)")
 
         driver.executed shouldBe 1
     }
