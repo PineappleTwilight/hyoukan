@@ -37,6 +37,14 @@ The format is a modified version of [Keep a Changelog](https://keepachangelog.co
 - Fix app not reading `tachiyomix.extensionLib` extension metadata ([@AntsyLich](https://github.com/AntsyLich)) ([#3545](https://github.com/mihonapp/mihon/pull/3545), [#3559](https://github.com/mihonapp/mihon/pull/3559))
 - Fix reader navigator slider steps not updating after changing chapter ([@AntsyLich](https://github.com/AntsyLich)) ([#3549](https://github.com/mihonapp/mihon/pull/3549))
 
+## [v2.0.7] - 2026-12-12
+### Fix
+- Upscaled pages keep their true colors: Real-ESRGAN's NCNN path now uses RGB output as the model expects, and older cache entries with swapped red/blue channels are no longer reused.
+- Scrolling while pages load or upscale is smoother: native inference leaves render/input headroom, and page entry animations no longer draw every animated page twice.
+- Fixed occasional black seam flicker between continuous pages during entry animations.
+- Paged WebGPU reading now retries a decode if the GPU is replaced during upload instead of leaving a mostly black, abandoned page behind.
+
+
 ## [v2.0.6] - 2026-12-12
 ### New
 - Continuous WebGPU reading now has a page entry animation setting: connected tile (default - pages quickly slide up and lock against the previous one), fade in, grow in, slide from side, or none.
