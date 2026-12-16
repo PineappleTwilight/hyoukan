@@ -9,6 +9,7 @@ files moved. See .github/scripts/release_notes.py.
 -->
 
 ### New
+- Added **Custom Series Folders (Franchise Grouping)** in Library: multi-select related titles (e.g. sequels and spin-offs) to group them into named folder cards with auto 2×2 collage, member cover, gallery image, or image URL options (respecting NSFW cover blur), custom drag-and-drop reading order, in-folder `+ Add titles`, folder unread/download/count badges, quick resume, `series:` search filtering, scoped `"Updating series…"` progress, and `.tachibk` backup/restore support
 
 ### Improve
 
