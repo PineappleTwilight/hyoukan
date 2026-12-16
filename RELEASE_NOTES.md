@@ -9,6 +9,7 @@ files moved. See .github/scripts/release_notes.py.
 -->
 
 ### New
+- Added **Auto-hide header on scroll** (Settings → Appearance → Display) and **Auto-hide navigation bar on scroll** (Settings → Appearance → Navbar) to collapse the top app bar and hide the bottom navigation bar while scrolling down and bring them back when scrolling up, with smooth zero-recomposition-lag Scaffold padding updates
 
 ### Improve
 

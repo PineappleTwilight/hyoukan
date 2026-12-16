@@ -28,8 +28,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
 import eu.kanade.core.preference.PreferenceMutableState
 import eu.kanade.presentation.library.components.AchievementsContent
 import eu.kanade.tachiyomi.ui.library.LibraryItem
@@ -76,14 +76,34 @@ fun LibraryContent(
     getColumnsForOrientation: (Boolean) -> PreferenceMutableState<Int>,
     getItemsForCategory: (Category) -> List<LibraryItem>,
 ) {
+    val topStartEndPadding = remember(contentPadding) {
+        object : PaddingValues {
+            override fun calculateLeftPadding(layoutDirection: androidx.compose.ui.unit.LayoutDirection) =
+                contentPadding.calculateLeftPadding(layoutDirection)
+
+            override fun calculateTopPadding() = contentPadding.calculateTopPadding()
+
+            override fun calculateRightPadding(layoutDirection: androidx.compose.ui.unit.LayoutDirection) =
+                contentPadding.calculateRightPadding(layoutDirection)
+
+            override fun calculateBottomPadding() = 0.dp
+        }
+    }
+    val bottomOnlyPadding = remember(contentPadding) {
+        object : PaddingValues {
+            override fun calculateLeftPadding(layoutDirection: androidx.compose.ui.unit.LayoutDirection) = 0.dp
+
+            override fun calculateTopPadding() = 0.dp
+
+            override fun calculateRightPadding(layoutDirection: androidx.compose.ui.unit.LayoutDirection) = 0.dp
+
+            override fun calculateBottomPadding() = contentPadding.calculateBottomPadding()
+        }
+    }
     val censorEnabled by mihon.app.di.globalAppGraph.uiPreferences.censorLewdManga().collectAsState()
     CompositionLocalProvider(LocalCensorEnabled provides censorEnabled) {
         Column(
-            modifier = Modifier.fillMaxSize().padding(
-                top = contentPadding.calculateTopPadding(),
-                start = contentPadding.calculateStartPadding(LocalLayoutDirection.current),
-                end = contentPadding.calculateEndPadding(LocalLayoutDirection.current),
-            ),
+            modifier = Modifier.fillMaxSize().padding(topStartEndPadding),
         ) {
             val pagerState = rememberPagerState(currentPage) { categories.size }
 
@@ -173,7 +193,7 @@ fun LibraryContent(
             // and not scrollable). Now we branch to the real achievements UI.
             if (currentCategory?.id == eu.kanade.tachiyomi.ui.library.LibraryViewModel.ACHIEVEMENTS_CATEGORY_ID) {
                 AchievementsContent(
-                    contentPadding = PaddingValues(bottom = contentPadding.calculateBottomPadding()),
+                    contentPadding = bottomOnlyPadding,
                     modifier = Modifier.fillMaxWidth().weight(1f),
                 )
             } else {
@@ -193,7 +213,7 @@ fun LibraryContent(
                 ) {
                     LibraryPager(
                         state = pagerState,
-                        contentPadding = PaddingValues(bottom = contentPadding.calculateBottomPadding()),
+                        contentPadding = bottomOnlyPadding,
                         hasActiveFilters = hasActiveFilters,
                         selection = selection,
                         searchQuery = searchQuery,

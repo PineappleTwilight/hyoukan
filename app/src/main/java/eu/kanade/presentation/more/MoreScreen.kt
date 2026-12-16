@@ -55,6 +55,7 @@ import tachiyomi.presentation.core.components.ScrollbarLazyColumn
 import tachiyomi.presentation.core.components.material.Scaffold
 import tachiyomi.presentation.core.components.material.TextButton
 import tachiyomi.presentation.core.components.material.padding
+import tachiyomi.presentation.core.components.material.rememberPinnedTopBarScrollBehavior
 import tachiyomi.presentation.core.i18n.pluralStringResource
 import tachiyomi.presentation.core.i18n.stringResource
 
@@ -88,7 +89,9 @@ fun MoreScreen(
     val delegateSourcePreferences = remember { globalAppGraph.delegateSourcePreferences }
     // SY <--
 
-    Scaffold { contentPadding ->
+    Scaffold(
+        topBarScrollBehavior = rememberPinnedTopBarScrollBehavior(),
+    ) { contentPadding ->
         ScrollbarLazyColumn(
             // KMK: use contentPadding as preferable padding for ScrollbarLazyColumn when not using stickyHeader
             contentPadding = contentPadding,

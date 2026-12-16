@@ -23,6 +23,7 @@ import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -31,6 +32,10 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
@@ -69,6 +74,7 @@ import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.components.material.NavigationBar
 import tachiyomi.presentation.core.components.material.NavigationRail
 import tachiyomi.presentation.core.components.material.Scaffold
+import tachiyomi.presentation.core.components.material.rememberPinnedTopBarScrollBehavior
 import tachiyomi.presentation.core.i18n.pluralStringResource
 import tachiyomi.presentation.core.i18n.stringResource
 
@@ -176,6 +182,9 @@ fun HomeScreen() {
     val alwaysShowLabel by remember {
         globalAppGraph.uiPreferences.bottomBarLabels().asState(scope)
     }
+    val autoHideOnScroll by remember {
+        globalAppGraph.uiPreferences.navBarAutoHideOnScroll().asState(scope)
+    }
     // SY <--
     // KMK -->
     val railAlignment by remember {
@@ -187,9 +196,50 @@ fun HomeScreen() {
     ResultEffect<ShowBottomNavEvent> {
         bottomNavVisible = it.visible
     }
+
+    var hiddenByScroll by remember { mutableStateOf(false) }
+    LaunchedEffect(topLevelBackStack.topLevelKey, autoHideOnScroll, bottomNavVisible) {
+        hiddenByScroll = false
+    }
+    val effectiveBottomNavVisible = bottomNavVisible && !(!tabletUi && autoHideOnScroll && hiddenByScroll)
+
+    val autoHideConnection = remember(tabletUi, autoHideOnScroll) {
+        object : NestedScrollConnection {
+            private var accumulatedDy = 0f
+
+            override fun onPostScroll(
+                consumed: Offset,
+                available: Offset,
+                source: NestedScrollSource,
+            ): Offset {
+                if (tabletUi || !autoHideOnScroll) return Offset.Zero
+                val dy = consumed.y
+                if (dy == 0f) {
+                    if (available.y > 16f) {
+                        accumulatedDy = 0f
+                        hiddenByScroll = false
+                    }
+                    return Offset.Zero
+                }
+                if ((accumulatedDy > 0f && dy < 0f) || (accumulatedDy < 0f && dy > 0f)) {
+                    accumulatedDy = 0f
+                }
+                accumulatedDy += dy
+                if (accumulatedDy < -36f) {
+                    hiddenByScroll = true
+                    accumulatedDy = 0f
+                } else if (accumulatedDy > 24f) {
+                    hiddenByScroll = false
+                    accumulatedDy = 0f
+                }
+                return Offset.Zero
+            }
+        }
+    }
     // KMK <--
 
     Scaffold(
+        topBarScrollBehavior = rememberPinnedTopBarScrollBehavior(),
         startBar = {
             if (tabletUi) {
                 // KMK -->
@@ -213,7 +263,7 @@ fun HomeScreen() {
         bottomBar = {
             if (!tabletUi) {
                 AnimatedVisibility(
-                    visible = bottomNavVisible,
+                    visible = effectiveBottomNavVisible,
                     // KMK -->
                     enter = expandVertically(tween(UiMotion.NAV_BAR_DURATION, easing = UiMotion.EMPHASIZED)),
                     exit = shrinkVertically(tween(UiMotion.NAV_BAR_DURATION, easing = UiMotion.EMPHASIZED)),
@@ -237,7 +287,8 @@ fun HomeScreen() {
             modifier = Modifier
                 .fillMaxSize()
                 .padding(contentPadding)
-                .consumeWindowInsets(contentPadding),
+                .consumeWindowInsets(contentPadding)
+                .nestedScroll(autoHideConnection),
         ) {
             NavDisplay(
                 backStack = topLevelBackStack.backStack,
