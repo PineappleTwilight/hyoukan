@@ -70,9 +70,20 @@ class CloudflareInterceptor(
         response: Response,
     ): Response {
         try {
+            // KMK --> The clearance this request was challenged with, read before the response is
+            // closed. Another request may have solved the site while this one was in flight, and
+            // only the comparison tells that apart from a genuinely stale clearance (issue #121).
+            val sentClearance = CloudflareClearance.sentClearance(response.request.header("Cookie"))
             response.close()
             val previousClearanceCookie = cookieManager.get(request.url)
-                .firstOrNull { it.name == "cf_clearance" }
+                .firstOrNull { it.name == CloudflareClearance.COOKIE_NAME }
+            // KMK --> A clearance this request did not send is a newer one: reuse it instead of
+            // deleting it and opening a second challenge for the same site. If it does not help
+            // either, fall through and solve normally.
+            if (CloudflareClearance.shouldReuseStored(previousClearanceCookie?.value, sentClearance)) {
+                retryWithStoredClearance(chain, request)?.let { return it }
+            }
+            // KMK <--
             val previousClearance = previousClearanceCookie?.value
             cookieManager.remove(request.url, COOKIE_NAMES, 0)
 
@@ -80,26 +91,64 @@ class CloudflareInterceptor(
             // user agent because Cloudflare ties cf_clearance to it.
             if (preferences.enableFlareSolverr.get()) {
                 val solved = resolveWithFlareSolverr(request, previousClearanceCookie)
-                if (solved != null) return chain.proceed(solved)
-                return chain.proceed(resolveWithStockUserAgent(request))
+                if (solved != null) return proceedAfterSolve(chain, solved)
+                return proceedAfterSolve(chain, resolveWithStockUserAgent(request))
             }
             // KMK <--
             CloudflareBypassStatus.track(request.url.host, CloudflareBypassStatus.Method.WEBVIEW) {
                 resolveWithWebView(request, previousClearance)
             }
 
-            return chain.proceed(request)
+            return proceedAfterSolve(chain, request)
         }
         // Because OkHttp's enqueue only handles IOExceptions, wrap the exception so that
         // we don't crash the entire app
         catch (e: CloudflareBypassException) {
-            throw IOException(context.stringResource(MR.strings.information_cloudflare_bypass_failure), e)
+            throw IOException(
+                e.message ?: context.stringResource(MR.strings.information_cloudflare_bypass_failure),
+                e,
+            )
         } catch (e: Exception) {
             throw IOException(e)
         }
     }
 
+    /**
+     * Retries the request with the clearance the challenge left behind.
+     *
+     * When the retry is challenged again the clearance did not help — the site keeps challenging
+     * this client — so the request fails with the bypass error instead of handing the reader a
+     * challenge page dressed as a manga page. A request that goes through proves the clearance
+     * works, and the host is allowed to open a fresh popup the next time it is challenged.
+     */
+    private fun proceedAfterSolve(chain: Interceptor.Chain, request: Request): Response {
+        val retry = chain.proceed(request)
+        if (shouldIntercept(retry)) {
+            retry.close()
+            throw CloudflareBypassException()
+        }
+        CloudflareChallenge.markHealthy(request.url.host)
+        return retry
+    }
+
     // KMK -->
+    /**
+     * Retries once with the clearance another request stored, without solving anything.
+     *
+     * Returns null when the site challenges that retry too — the newer clearance did not help, so
+     * the caller falls back to the normal solve path. A retry that goes through also proves the
+     * host's clearance works, which re-arms its next challenge popup.
+     */
+    private fun retryWithStoredClearance(chain: Interceptor.Chain, request: Request): Response? {
+        val retry = chain.proceed(request)
+        if (shouldIntercept(retry)) {
+            retry.close()
+            return null
+        }
+        CloudflareChallenge.markHealthy(request.url.host)
+        return retry
+    }
+
     /** Returns the request to retry with, or null to fall back to the WebView. */
     private fun resolveWithFlareSolverr(request: Request, oldClearance: Cookie?): Request? {
         val previousUserAgent = preferences.defaultUserAgent().get()
@@ -234,24 +283,37 @@ class CloudflareInterceptor(
      * Returns false when no screen could be shown — background app, no registered screen — and the
      * invisible WebView path should run as before. A visible challenge the user closed without
      * solving fails the request: silently retrying it in an invisible WebView would ignore what
-     * the user just did.
+     * the user just did. A host that was just challenged and did not get through fails right away
+     * too, instead of opening the same popup for every page of the chapter (issue #185).
      */
     private fun solveInVisibleChallenge(request: Request, previousClearance: String?): Boolean {
-        val result = CloudflareChallenge.request(
+        val registration = CloudflareChallenge.request(
             url = request.url.toString(),
             headers = parseHeaders(request.headers),
             popupEnabled = preferences.showCloudflareSolvePopup.get(),
             previousClearance = previousClearance,
-        ) ?: return false
+        )
 
-        val solved = runBlocking {
-            withTimeoutOrNull(VISIBLE_CHALLENGE_TIMEOUT_MS) { result.await() }
-        } == true
+        when (registration) {
+            is CloudflareChallenge.Registration.Session -> {
+                val solved = runBlocking {
+                    withTimeoutOrNull(VISIBLE_CHALLENGE_TIMEOUT_MS) { registration.session.result.await() }
+                } == true
 
-        if (!solved) {
-            throw CloudflareBypassException()
+                if (!solved) {
+                    throw CloudflareBypassException()
+                }
+                return true
+            }
+
+            CloudflareChallenge.Registration.Blocked -> {
+                throw CloudflareBypassException(
+                    context.stringResource(KMR.strings.cloudflare_challenge_recently_attempted),
+                )
+            }
+
+            CloudflareChallenge.Registration.Invisible -> return false
         }
-        return true
     }
     // KMK <--
 }
@@ -263,7 +325,7 @@ private const val VISIBLE_CHALLENGE_TIMEOUT_MS = 120_000L
 // KMK --> Widened from private so FlareSolverr.kt reads the same constant; a second copy in that
 // file's package would be a conflicting declaration and make this file's uses ambiguous.
 // KMK <--
-internal val COOKIE_NAMES = listOf("cf_clearance")
+internal val COOKIE_NAMES = listOf(CloudflareClearance.COOKIE_NAME)
 
 // KMK --> Shared with FlareSolverr.kt, which reports a failed solve through the same signal.
 internal class CloudflareBypassException(message: String? = null) : Exception(message)

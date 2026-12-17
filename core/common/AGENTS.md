@@ -12,6 +12,36 @@ Foundation module providing networking, security, storage, and shared utilities.
   to true; disabled popups fall back to invisible WebView solving. The visible popup keeps unresolved
   page content hidden and presents only the isolated captcha once found; a loading indicator covers
   automatic challenges, and Expand is the explicit full-page fallback. Modular host: `CloudflareSettingsHost`.
+
+**Visible challenge policy (issue #185)** – `CloudflareChallenge` (object) delegates to
+`CloudflareChallengeRegistry`, which holds the session the popup renders:
+- One session per host. Requests to the site already on screen join that session; a challenge for
+  another site replaces it and fails the older request cleanly.
+- A host stays blocked for `challengeCooldownMs` (60s) after its popup ended, so a site that
+  challenges every page cannot open a popup per image. `CloudflareChallenge.markHealthy(host)`
+  lifts the block as soon as a request for that host goes through.
+- The popup resolves the session it was opened for (`finish(session, solved)`). A popup that was
+  replaced by a newer one must never resolve that newer session.
+- The injected script reports the widget bounds and whether the loaded page is a challenge at all
+  (`CloudflareChallengePageSignal`); a challenge page is shown even when its widget is unreachable.
+- The policy is Android-free and asserted offline by `scripts/kotlinc-check/harness/CloudflareChallengeHarness.kt`
+  and the `core/common` unit tests.
+
+**Clearance reuse under concurrency (issues #121, #181)** – `CloudflareClearance` decides what a
+challenged request does with the site's `cf_clearance`:
+- The clearance the request actually sent is read from the challenge response's own request
+  (`response.request.header("Cookie")`), because OkHttp's bridge interceptor adds jar cookies only
+  after application interceptors run — `chain.request()` carries no `Cookie` header to compare with.
+- A stored clearance this request did not send is newer: another request solved the site while this
+  one was in flight. Retry with it (`retryWithStoredClearance`) instead of deleting it and opening a
+  second challenge for the same site. If that retry is challenged too, fall through and solve as
+  before, so a bad clearance cannot fail a request that used to be solvable.
+- Only when the stored value is the one this request sent (or there is none) does the interceptor
+  delete it and solve. This compare-before-clear is what lets a library update overlap entries of
+  one source again without reopening the #121 popup loop.
+- Asserted offline by `scripts/kotlinc-check/harness/CloudflareClearanceHarness.kt` and
+  `CloudflareClearanceTest` in `core/common`.
+
 - KMK: MangaDex cover interceptor, download-with-resume (exponential backoff)
 - 12 DNS-over-HTTPS providers in `DohProviders.kt`
 
