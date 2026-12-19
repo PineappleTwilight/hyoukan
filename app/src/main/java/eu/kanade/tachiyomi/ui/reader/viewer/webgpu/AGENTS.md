@@ -401,6 +401,13 @@ publishes immutable snapshots. `DeviceTier`/`MemoryPressure` are shared with `co
   window and the page-cache size. The anchor itself may stay unsized: its neighbours can already be
   visible below it. `ContinuousFrameCostHarness` asserts both (2 fetched pages with the rule, 25
   and `below=24` without it).
+- **A placement search stays inside the viewport.** `docTopOf` resolves a live Compose page's slot
+  top for `ComposePageHost`; when the page is not yet in the last completed walk it used to scan the
+  full 24-page window forward and then backward, creating and evicting a page per step for every
+  such page on every frame (measured: 22 fetches for one off-viewport page). It now stops at the
+  viewport plus the prefetch margin, and at any unsized page after the anchor. A page outside that
+  range is off screen anyway, so no placement is returned. `ContinuousFrameCostHarness` measures 4
+  fetches and a null placement for the same page.
 
 ## Position restore
 
@@ -566,7 +573,7 @@ nested class through a type alias - so `PageKey.Reader` does not compile.
 | Repeated same-page placeholders | `DecodeTrace` stage, `recordEviction` churn, `ResidencyHarness`, cache resets and queue priority |
 | Tiles blur/reload every polling interval | `MemoryBudgetHarness`: steady pressure must not repeat `onLowMemory`; check `actedAtPressure` and recovery re-arming |
 | Stutter for a few seconds when scrolling into a new chapter | The adjacent chapter's preload window must be measured, not OTHER: `crossChapterDecodeDistance` continues the signed distance across the seam, and `DecodePriorityHarness` asserts that the entering chapter outranks a far-behind page. A chapter-local distance puts the whole new chapter below everything already read. |
-| Same pages decoded over and over around a chapter boundary | `ContinuousFrameCostHarness`: an unsized page after the anchor must end the forward layout walk. Without that the walk runs to its 24-page cap every frame, evicts the pages it just requested and floods the decode queue with their re-decodes; it ends only once the new chapter's pages have measured, which is the hard boundary the reader feels. |
+| Same pages decoded over and over around a chapter boundary | `ContinuousFrameCostHarness`: an unsized page after the anchor must end the forward layout walk, and `docTopOf`'s placement search must stop at the viewport. Without both, the walks run to their 24-page cap every frame, evict the pages they just requested and flood the decode queue with their re-decodes; it ends only once the new chapter's pages have measured, which is the hard boundary the reader feels. |
 | Visible jitter at a chapter transition, with the old chapter still loading or decoding | `ChapterResidencyHarness`: the behind-preload stops at the chapter boundary (`continuousMayPreloadBehind`), and off-screen pages of the chapter left are retired from the cache (`retireDepartedChapterPages`) instead of competing with the new chapter. |
 | Continuous scrolling latency on every device | `ContinuousPageFetchHarness`: the two ordinary render walks cost 24 first-frame navigation steps, not 600, and zero additional steps when unchanged; cache validation must stay scoped (98, not 1,300, on that unchanged pair), and evicted shells must fail the identity check |
 | Continuous frames rejected for a Stencil8 attachment mismatch | `ContinuousRenderPassHarness`; cache-off passes and every page/fade pipeline must agree |

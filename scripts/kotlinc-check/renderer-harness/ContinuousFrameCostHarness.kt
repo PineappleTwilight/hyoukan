@@ -159,6 +159,19 @@ private fun checkUnsizedAnchorStillReachesVisiblePages() {
     println("ok: an unsized anchor does not hide the pages already visible below it")
 }
 
+private fun checkComposePlacementSearchStaysInTheViewport() {
+    // ComposePageHost asks for the placement of every live Compose page. A page that
+    // entered after the last completed walk is missing from onScreenPages, and the
+    // fallback search walked the whole 24-page cap forward (then backward) - creating and
+    // evicting a page per step, per page, per frame.
+    val fixture = FrameFixture(List(60) { 1_000 })
+    val placement = fixture.state.screenPlacement(fixture.pages[20])
+    println("measured: placement search fetched=${fixture.fetchCalls} placement=$placement")
+    check(fixture.fetchCalls <= 6) {
+        "A placement search must stay inside the viewport, but it fetched ${fixture.fetchCalls} pages"
+    }
+}
+
 private fun checkDocumentEndAndBackwardClamp() {
     val fixture = FrameFixture(List(3) { 1_000 })
     fixture.state.renderer.height = 1_200
@@ -216,6 +229,7 @@ fun main() {
         checkZeroHeightBoundary()
         checkUnsizedRunDoesNotExtendTheWalk()
         checkUnsizedAnchorStillReachesVisiblePages()
+        checkComposePlacementSearchStaysInTheViewport()
         checkDocumentEndAndBackwardClamp()
         checkResizeAndDecodeGrowth()
 
