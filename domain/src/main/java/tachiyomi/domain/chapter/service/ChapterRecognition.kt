@@ -1,5 +1,7 @@
 package tachiyomi.domain.chapter.service
 
+import java.math.RoundingMode
+
 /**
  * -R> = regex conversion.
  */
@@ -127,5 +129,25 @@ object ChapterRecognition {
         val number = alpha.code - ('a'.code - 1)
         if (number >= 10) return 0.0
         return number / 10.0
+    }
+
+    /**
+     * Returns [number], a chapter number in string form, as a double. A letter only counts without decimals, from .1
+     * for a up to .9 for i, e.g. 19a -R> 19.1 and 1.5a -R> 1.5.
+     *
+     * @since tachiyomix 1.7
+     */
+    fun toDouble(number: String): Double {
+        val letter = number.last().takeIf { it.isLetter() }
+        val value = number.removeSuffix(letter?.toString() ?: "").toDouble()
+        val tenths = letter?.let { it - 'a' + 1 }
+        return if (tenths != null && tenths < 10 && '.' !in number) value + tenths / 10.0 else value
+    }
+
+    /** Reverse of [toDouble] save for letters, `null` for an unknown number. */
+    fun fromDouble(chapterNumber: Double): String? {
+        if (!chapterNumber.isFinite() || !(chapterNumber == -2.0 || chapterNumber > -1.0)) return null
+        // BigDecimal over the shared formatter, which isn't thread-safe, rounded alike to drop float noise
+        return chapterNumber.toBigDecimal().setScale(3, RoundingMode.HALF_EVEN).stripTrailingZeros().toPlainString()
     }
 }

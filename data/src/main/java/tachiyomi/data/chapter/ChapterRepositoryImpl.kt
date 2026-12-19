@@ -5,6 +5,7 @@ import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
 import logcat.LogPriority
 import tachiyomi.core.common.util.lang.toLong
 import tachiyomi.core.common.util.system.logcat
@@ -12,6 +13,9 @@ import tachiyomi.data.DatabaseHandler
 import tachiyomi.data.MemoColumnAdapter
 import tachiyomi.domain.chapter.model.Chapter
 import tachiyomi.domain.chapter.model.ChapterUpdate
+import tachiyomi.domain.chapter.model.ContentAccess
+import tachiyomi.domain.chapter.model.toChapterNumber
+import tachiyomi.domain.chapter.model.toScanlator
 import tachiyomi.domain.chapter.repository.ChapterRepository
 import tachiyomi.domain.manga.model.Manga
 
@@ -51,6 +55,16 @@ class ChapterRepositoryImpl(
                         url = chapter.url,
                         name = chapter.name,
                         scanlator = chapter.scanlator,
+                        scanlators = chapter.scanlators,
+                        volume = chapter.volume,
+                        number = chapter.number,
+                        language = chapter.language,
+                        contentAccess = chapter.contentAccess.code.toLong(),
+                        unlockAt = (chapter.contentAccess as? ContentAccess.Scheduled)?.unlockAt,
+                        note = chapter.note,
+                        thumbnail = chapter.thumbnail,
+                        stats = chapter.stats,
+                        hasMusic = chapter.hasMusic,
                         read = chapter.read,
                         bookmark = chapter.bookmark,
                         // KMK -->
@@ -93,11 +107,24 @@ class ChapterRepositoryImpl(
                     mangaId = chapterUpdate.mangaId,
                     url = chapterUpdate.url,
                     name = chapterUpdate.name,
-                    scanlator = chapterUpdate.scanlator,
+                    // The legacy columns stay in sync from the 1.7 ones, so a caller only
+                    // passes what the source provided (see data/AGENTS.md).
+                    scanlator = chapterUpdate.scanlator ?: chapterUpdate.scanlators?.toScanlator(),
+                    scanlators = chapterUpdate.scanlators?.let(StringListJsonColumnAdapter::encode),
+                    volume = chapterUpdate.volume,
+                    number = chapterUpdate.number,
+                    language = chapterUpdate.language,
+                    contentAccess = chapterUpdate.contentAccess?.code?.toLong(),
+                    unlockAt = (chapterUpdate.contentAccess as? ContentAccess.Scheduled)?.unlockAt?.toEpochMilliseconds(),
+                    note = chapterUpdate.note,
+                    thumbnail = chapterUpdate.thumbnail?.let(ChapterThumbnailColumnAdapter::encode),
+                    stats = chapterUpdate.stats?.let(ChapterStatsColumnAdapter::encode),
+                    hasMusic = chapterUpdate.hasMusic,
                     read = chapterUpdate.read,
                     bookmark = chapterUpdate.bookmark,
                     lastPageRead = chapterUpdate.lastPageRead,
-                    chapterNumber = chapterUpdate.chapterNumber,
+                    chapterNumber = chapterUpdate.chapterNumber
+                        ?: chapterUpdate.number?.toChapterNumber()?.takeIf { it != -1.0 },
                     sourceOrder = chapterUpdate.sourceOrder,
                     dateFetch = chapterUpdate.dateFetch,
                     dateUpload = chapterUpdate.dateUpload,
@@ -140,14 +167,17 @@ class ChapterRepositoryImpl(
 
     override suspend fun getScanlatorsByMangaId(mangaId: Long): List<String> {
         return handler.awaitList {
-            chapterQueries.getScanlatorsByMangaId(mangaId) { it.orEmpty() }
+            chapterQueries.getScanlatorsByMangaId(mangaId)
         }
+            .flatMap { it.ifEmpty { listOf("") } }
+            .distinct()
     }
 
     override fun getScanlatorsByMangaIdAsFlow(mangaId: Long): Flow<List<String>> {
         return handler.subscribeToList {
-            chapterQueries.getScanlatorsByMangaId(mangaId) { it.orEmpty() }
+            chapterQueries.getScanlatorsByMangaId(mangaId)
         }
+            .map { scanlators -> scanlators.flatMap { it.ifEmpty { listOf("") } }.distinct() }
     }
 
     override suspend fun getBookmarkedChaptersByMangaId(mangaId: Long): List<Chapter> {
@@ -225,14 +255,17 @@ class ChapterRepositoryImpl(
 
     override suspend fun getScanlatorsByMergeId(mangaId: Long): List<String> {
         return handler.awaitList {
-            chapterQueries.getScanlatorsByMergeId(mangaId) { it.orEmpty() }
+            chapterQueries.getScanlatorsByMergeId(mangaId)
         }
+            .flatMap { it.ifEmpty { listOf("") } }
+            .distinct()
     }
 
     override fun getScanlatorsByMergeIdAsFlow(mangaId: Long): Flow<List<String>> {
         return handler.subscribeToList {
-            chapterQueries.getScanlatorsByMergeId(mangaId) { it.orEmpty() }
+            chapterQueries.getScanlatorsByMergeId(mangaId)
         }
+            .map { scanlators -> scanlators.flatMap { it.ifEmpty { listOf("") } }.distinct() }
     }
     // SY <--
 }

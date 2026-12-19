@@ -66,9 +66,9 @@ import eu.kanade.presentation.manga.components.RatioSwitchToPanorama
 import eu.kanade.presentation.more.settings.LocalPreferenceMinHeight
 import eu.kanade.presentation.more.settings.widget.TextPreferenceWidget
 import eu.kanade.tachiyomi.source.Source
-import eu.kanade.tachiyomi.source.model.SManga
 import mihon.app.di.globalAppGraph
 import tachiyomi.domain.manga.model.Manga
+import tachiyomi.domain.manga.model.MangaStatus
 import tachiyomi.domain.manga.model.MangaWithChapterCount
 import tachiyomi.domain.source.model.StubSource
 import tachiyomi.domain.source.service.SourceManager
@@ -389,22 +389,26 @@ private fun DuplicateMangaListItem(
         }
 
         MangaDetailRow(
-            text = when (manga.status) {
-                SManga.ONGOING.toLong() -> stringResource(MR.strings.ongoing)
-                SManga.COMPLETED.toLong() -> stringResource(MR.strings.completed)
-                SManga.LICENSED.toLong() -> stringResource(MR.strings.licensed)
-                SManga.PUBLISHING_FINISHED.toLong() -> stringResource(MR.strings.publishing_finished)
-                SManga.CANCELLED.toLong() -> stringResource(MR.strings.cancelled)
-                SManga.ON_HIATUS.toLong() -> stringResource(MR.strings.on_hiatus)
+            text = when (MangaStatus.fromCode(manga.status.toInt())) {
+                MangaStatus.Ongoing -> stringResource(MR.strings.ongoing)
+                MangaStatus.Completed -> stringResource(MR.strings.completed)
+                MangaStatus.Licensed -> stringResource(MR.strings.licensed)
+                MangaStatus.PublishingFinished -> stringResource(MR.strings.publishing_finished)
+                MangaStatus.Cancelled -> stringResource(MR.strings.cancelled)
+                MangaStatus.OnHiatus -> stringResource(MR.strings.on_hiatus)
+                MangaStatus.Dropped -> stringResource(MR.strings.dropped)
+                MangaStatus.Upcoming -> stringResource(MR.strings.upcoming)
                 else -> stringResource(MR.strings.unknown)
             },
-            iconImageVector = when (manga.status) {
-                SManga.ONGOING.toLong() -> Icons.Outlined.Schedule
-                SManga.COMPLETED.toLong() -> Icons.Outlined.DoneAll
-                SManga.LICENSED.toLong() -> Icons.Outlined.AttachMoney
-                SManga.PUBLISHING_FINISHED.toLong() -> Icons.Outlined.Done
-                SManga.CANCELLED.toLong() -> Icons.Outlined.Close
-                SManga.ON_HIATUS.toLong() -> Icons.Outlined.Pause
+            iconImageVector = when (MangaStatus.fromCode(manga.status.toInt())) {
+                MangaStatus.Ongoing -> Icons.Outlined.Schedule
+                MangaStatus.Completed -> Icons.Outlined.DoneAll
+                MangaStatus.Licensed -> Icons.Outlined.AttachMoney
+                MangaStatus.PublishingFinished -> Icons.Outlined.Done
+                MangaStatus.Cancelled -> Icons.Outlined.Close
+                MangaStatus.OnHiatus -> Icons.Outlined.Pause
+                MangaStatus.Dropped -> Icons.Outlined.Close
+                MangaStatus.Upcoming -> Icons.Outlined.Schedule
                 else -> Icons.Outlined.Block
             },
         )

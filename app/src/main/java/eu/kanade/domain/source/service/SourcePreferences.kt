@@ -19,6 +19,7 @@ import tachiyomi.core.common.preference.getEnum
 import tachiyomi.core.common.preference.getEnumSet
 import tachiyomi.core.common.preference.getLongArray
 import tachiyomi.domain.library.model.LibraryDisplayMode
+import tachiyomi.domain.manga.model.ContentRating
 import tachiyomi.domain.source.model.SourceHealthRecord
 
 @SingleIn(AppScope::class)
@@ -61,6 +62,15 @@ class SourcePreferences(
         "enabled_content_warnings",
         setOf(ContentWarning.SAFE, ContentWarning.MIXED, ContentWarning.NSFW),
     )
+
+    // KMK --> tachiyomix 1.7: the highest content rating extensions should show, read by
+    // extensions through AppInfo.getMaxContentRating().
+    fun maxContentRating() = preferenceStore.getEnum(
+        "max_content_rating",
+        // Mature may contain sexual content, which hiding NSFW extensions asks to keep out
+        if (ContentWarning.NSFW in enabledContentWarnings().get()) ContentRating.Adults else ContentRating.Teen,
+    )
+    // KMK <--
 
     fun migrationSortingMode() = preferenceStore.getEnum("pref_migration_sorting", SetMigrateSorting.Mode.ALPHABETICAL)
 

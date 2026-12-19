@@ -86,8 +86,9 @@ fun EpubReader.fillMetadata(manga: SManga, chapter: SChapter) {
 
     // The publisher is the scanlator-shaped field an epub actually has; a creator stands in
     // when the book names none, which is the same precedence the old OPF walk used.
-    chapter.scanlator = metadata.publisher?.takeIf { it.isNotBlank() }
-        ?: metadata.authors.firstOrNull()
+    chapter.scanlators = listOfNotNull(
+        metadata.publisher?.takeIf { it.isNotBlank() } ?: metadata.authors.firstOrNull(),
+    )
 
     // The engine already falls back from dc:date to the file's dcterms:modified when a book
     // carries no publication date, so one field is the whole answer here.

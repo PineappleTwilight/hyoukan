@@ -11,6 +11,7 @@ import org.junit.jupiter.api.parallel.ExecutionMode
 import tachiyomi.domain.chapter.interactor.GetChaptersByMangaId
 import tachiyomi.domain.chapter.interactor.GetMergedChaptersByMangaId
 import tachiyomi.domain.chapter.model.Chapter
+import tachiyomi.domain.chapter.service.ChapterRecognition
 import tachiyomi.domain.history.model.HistoryWithRelations
 import tachiyomi.domain.history.repository.HistoryRepository
 import tachiyomi.domain.manga.interactor.GetManga
@@ -43,8 +44,8 @@ class GetNextChaptersTest {
         id = id,
         mangaId = mangaId,
         read = read,
-        chapterNumber = number,
-        scanlator = scanlator,
+        number = ChapterRecognition.fromDouble(number),
+        scanlators = listOfNotNull(scanlator),
     )
 
     private fun history(mangaId: Long, chapterId: Long) = HistoryWithRelations(

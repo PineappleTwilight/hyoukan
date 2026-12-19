@@ -7,7 +7,6 @@ import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
 import eu.kanade.tachiyomi.data.download.model.Download
 import eu.kanade.tachiyomi.source.Source
-import eu.kanade.tachiyomi.source.model.Page
 import exh.log.xLogE
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.asFlow
@@ -161,14 +160,13 @@ class DownloadManager(
     }
 
     /**
-     * Builds the page list of a downloaded chapter.
+     * Returns the page images of a downloaded chapter, in reading order.
      *
      * @param source the source of the chapter.
      * @param manga the manga of the chapter.
      * @param chapter the downloaded chapter.
-     * @return the list of pages from the chapter.
      */
-    fun buildPageList(source: Source, manga: Manga, chapter: Chapter): List<Page> {
+    fun getPageFiles(source: Source, manga: Manga, chapter: Chapter): List<UniFile> {
         val chapterDir = provider.findChapterDir(
             chapter.name,
             chapter.scanlator,
@@ -186,9 +184,6 @@ class DownloadManager(
         }
 
         return files.sortedBy { it.name }
-            .mapIndexed { i, file ->
-                Page(i, uri = file.uri).apply { status = Page.State.Ready }
-            }
     }
 
     /**

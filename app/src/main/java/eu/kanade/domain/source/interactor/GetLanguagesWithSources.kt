@@ -7,6 +7,7 @@ import exh.source.BlacklistedSources
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import tachiyomi.domain.source.model.Source
+import tachiyomi.domain.source.model.legacyLang
 import tachiyomi.domain.source.repository.SourceRepository
 import java.util.SortedMap
 
@@ -28,7 +29,7 @@ class GetLanguagesWithSources(
             )
 
             sortedSources
-                .groupBy { it.lang }
+                .groupBy { it.legacyLang }
                 .toSortedMap(
                     compareBy<String> { it !in enabledLanguage }.then(LocaleHelper.comparator),
                 )

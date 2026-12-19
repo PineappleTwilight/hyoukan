@@ -5,6 +5,7 @@ import eu.kanade.tachiyomi.extension.model.Extension
 import kotlinx.serialization.Serializable
 import mihon.domain.extension.model.ContentWarning
 import mihon.domain.extension.model.ExtensionStore
+import tachiyomi.domain.source.model.legacyLang
 
 @SuppressLint("UnsafeOptInUsageError")
 @Serializable
@@ -55,7 +56,7 @@ data class NetworkLegacyExtension(
                     Extension.Available.Source(
                         id = source.id,
                         name = source.name,
-                        lang = source.lang,
+                        lang = source.legacyLang,
                         baseUrl = source.baseUrl,
                     )
                 }

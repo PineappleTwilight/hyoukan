@@ -7,6 +7,7 @@ import exh.source.LOCAL_SOURCE_PACKAGE
 import exh.source.isEhBasedSource
 import mihon.app.di.globalAppGraph
 import tachiyomi.domain.source.model.StubSource
+import tachiyomi.domain.source.model.legacyLang
 import tachiyomi.presentation.core.icons.FlagEmoji
 import tachiyomi.source.local.isLocal
 
@@ -57,9 +58,9 @@ private fun getMergedSourcesString(
                 // KMK -->
                 source.isLocalOrStub() -> source.toString()
                 // KMK <--
-                source.lang !in enabledLangs ->
+                source.legacyLang !in enabledLangs ->
                     // KMK -->
-                    "${source.name} (${FlagEmoji.getEmojiLangFlag(source.lang)})"
+                    "${source.name} (${FlagEmoji.getEmojiLangFlag(source.legacyLang)})"
                 // KMK <--
                 else ->
                     source.name
@@ -71,7 +72,7 @@ private fun getMergedSourcesString(
             if (source.isLocalOrStub()) {
                 source.toString()
             } else {
-                "${source.name} (${FlagEmoji.getEmojiLangFlag(source.lang)})"
+                "${source.name} (${FlagEmoji.getEmojiLangFlag(source.legacyLang)})"
             }
             // KMK <--
         }

@@ -1,3 +1,4 @@
+import tachiyomi.domain.chapter.service.ChapterRecognition
 import eu.kanade.tachiyomi.ui.manga.chaptersForDisplay
 import tachiyomi.domain.chapter.model.Chapter
 import tachiyomi.domain.chapter.service.scanlatorBlacklistKey
@@ -55,8 +56,8 @@ private fun upload(id: Long, number: Double, scanlator: String, url: String) = C
     id = id,
     mangaId = 1L,
     sourceOrder = id,
-    chapterNumber = number,
-    scanlator = scanlator,
+    number = ChapterRecognition.fromDouble(number),
+    scanlators = listOfNotNull(scanlator),
     url = url,
     name = "Chapter $number ($scanlator)",
 )

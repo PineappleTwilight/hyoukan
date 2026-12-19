@@ -1,5 +1,9 @@
 import kotlin.Boolean;
+import kotlin.collections.List;
+import kotlin.time.Instant;
 import kotlinx.serialization.json.JsonObject;
+import tachiyomi.domain.chapter.model.ChapterStats;
+import tachiyomi.domain.chapter.model.ChapterThumbnail;
 
 CREATE TABLE chapter(
     id INTEGER NOT NULL PRIMARY KEY,
@@ -26,6 +30,20 @@ CREATE TABLE chapter(
     version INTEGER NOT NULL DEFAULT 0,
     is_syncing INTEGER NOT NULL DEFAULT 0,
     -- SY <--
+    -- KMK --> tachiyomix 1.7 source data. The legacy remote_scanlator and remote_chapter_number
+    -- columns stay beside it: the fork's many queries, views and SY code still read them, and the
+    -- repository keeps them in sync from these (see data/AGENTS.md).
+    remote_scanlators TEXT AS List<String> NOT NULL DEFAULT '[]',
+    remote_volume TEXT,
+    remote_number TEXT,
+    remote_language TEXT,
+    remote_content_access INTEGER NOT NULL DEFAULT 0,
+    remote_unlock_at INTEGER AS Instant,
+    remote_note TEXT,
+    remote_thumbnail TEXT AS ChapterThumbnail,
+    remote_stats TEXT AS ChapterStats NOT NULL DEFAULT '{}',
+    remote_has_music INTEGER AS Boolean NOT NULL DEFAULT 0,
+    -- KMK <--
     UNIQUE(manga_id, remote_url),
     FOREIGN KEY(manga_id) REFERENCES manga (id)
     ON DELETE CASCADE
@@ -73,7 +91,8 @@ END;
 -- list in every query so mapChapter's positional signature reads one way everywhere.
 getChapterById:
 SELECT
-    id, manga_id, remote_url, remote_name, remote_scanlator, remote_chapter_number,
+    id, manga_id, remote_url, remote_name, remote_scanlators, remote_volume, remote_number, remote_language, remote_content_access,
+    remote_unlock_at, remote_note, remote_thumbnail, remote_stats, remote_has_music,
     remote_date_upload, remote_order, remote_memo, user_read, user_bookmark,
     user_bookmark_color, user_last_page_read, state_date_fetch,
     last_modified_at, version, is_syncing
@@ -82,7 +101,8 @@ WHERE id = :id;
 
 getChaptersByMangaId:
 SELECT
-    C.id, C.manga_id, C.remote_url, C.remote_name, C.remote_scanlator, C.remote_chapter_number,
+    C.id, C.manga_id, C.remote_url, C.remote_name, C.remote_scanlators, C.remote_volume, C.remote_number, C.remote_language, C.remote_content_access,
+    C.remote_unlock_at, C.remote_note, C.remote_thumbnail, C.remote_stats, C.remote_has_music,
     C.remote_date_upload, C.remote_order, C.remote_memo, C.user_read, C.user_bookmark,
     C.user_bookmark_color, C.user_last_page_read, C.state_date_fetch,
     C.last_modified_at, C.version, C.is_syncing
@@ -107,13 +127,14 @@ AND (
 
 -- Only the caller's list of names is wanted, so duplicates of one scanlator collapse
 getScanlatorsByMangaId:
-SELECT DISTINCT remote_scanlator
+SELECT DISTINCT remote_scanlators
 FROM chapter
 WHERE manga_id = :mangaId;
 
 getBookmarkedChaptersByMangaId:
 SELECT
-    id, manga_id, remote_url, remote_name, remote_scanlator, remote_chapter_number,
+    id, manga_id, remote_url, remote_name, remote_scanlators, remote_volume, remote_number, remote_language, remote_content_access,
+    remote_unlock_at, remote_note, remote_thumbnail, remote_stats, remote_has_music,
     remote_date_upload, remote_order, remote_memo, user_read, user_bookmark,
     user_bookmark_color, user_last_page_read, state_date_fetch,
     last_modified_at, version, is_syncing
@@ -124,7 +145,8 @@ AND user_bookmark;
 -- (manga_id, remote_url) is unique now, so there is never more than one row to return
 getChapterByUrlAndMangaId:
 SELECT
-    id, manga_id, remote_url, remote_name, remote_scanlator, remote_chapter_number,
+    id, manga_id, remote_url, remote_name, remote_scanlators, remote_volume, remote_number, remote_language, remote_content_access,
+    remote_unlock_at, remote_note, remote_thumbnail, remote_stats, remote_has_music,
     remote_date_upload, remote_order, remote_memo, user_read, user_bookmark,
     user_bookmark_color, user_last_page_read, state_date_fetch,
     last_modified_at, version, is_syncing
@@ -135,7 +157,8 @@ AND remote_url = :remoteUrl;
 -- SY -->
 getChapterByUrl:
 SELECT
-    id, manga_id, remote_url, remote_name, remote_scanlator, remote_chapter_number,
+    id, manga_id, remote_url, remote_name, remote_scanlators, remote_volume, remote_number, remote_language, remote_content_access,
+    remote_unlock_at, remote_note, remote_thumbnail, remote_stats, remote_has_music,
     remote_date_upload, remote_order, remote_memo, user_read, user_bookmark,
     user_bookmark_color, user_last_page_read, state_date_fetch,
     last_modified_at, version, is_syncing
@@ -144,7 +167,8 @@ WHERE remote_url = :chapterUrl;
 
 getMergedChaptersByMangaId:
 SELECT
-    C.id, C.manga_id, C.remote_url, C.remote_name, C.remote_scanlator, C.remote_chapter_number,
+    C.id, C.manga_id, C.remote_url, C.remote_name, C.remote_scanlators, C.remote_volume, C.remote_number, C.remote_language, C.remote_content_access,
+    C.remote_unlock_at, C.remote_note, C.remote_thumbnail, C.remote_stats, C.remote_has_music,
     C.remote_date_upload, C.remote_order, C.remote_memo, C.user_read, C.user_bookmark,
     C.user_bookmark_color, C.user_last_page_read, C.state_date_fetch,
     C.last_modified_at, C.version, C.is_syncing
@@ -171,7 +195,7 @@ ORDER BY C.manga_id, C.remote_order;
 -- KMK <--
 
 getScanlatorsByMergeId:
-SELECT DISTINCT remote_scanlator
+SELECT DISTINCT remote_scanlators
 FROM chapter
 WHERE manga_id IN (SELECT manga_id FROM merged WHERE merge_id = :mergeId);
 
@@ -191,7 +215,8 @@ WHERE id IN :chapterIds;
 -- KMK --> Same shape as getChaptersByMangaId but over several entries at once (EXH migration)
 getChaptersByMangaIds:
 SELECT
-    id, manga_id, remote_url, remote_name, remote_scanlator, remote_chapter_number,
+    id, manga_id, remote_url, remote_name, remote_scanlators, remote_volume, remote_number, remote_language, remote_content_access,
+    remote_unlock_at, remote_note, remote_thumbnail, remote_stats, remote_has_music,
     remote_date_upload, remote_order, remote_memo, user_read, user_bookmark,
     user_bookmark_color, user_last_page_read, state_date_fetch,
     last_modified_at, version, is_syncing
@@ -202,12 +227,16 @@ WHERE manga_id IN :mangaIds;
 insert:
 INSERT INTO chapter(
     manga_id, remote_url, remote_name, remote_scanlator, remote_chapter_number,
+    remote_scanlators, remote_volume, remote_number, remote_language, remote_content_access,
+    remote_unlock_at, remote_note, remote_thumbnail, remote_stats, remote_has_music,
     remote_date_upload, remote_order, remote_memo, user_read, user_bookmark,
     user_bookmark_color, user_last_page_read, state_date_fetch,
     last_modified_at, version, is_syncing
 )
 VALUES (
     :mangaId, :url, :name, :scanlator, :chapterNumber,
+    :scanlators, :volume, :number, :language, :contentAccess,
+    :unlockAt, :note, :thumbnail, :stats, :hasMusic,
     :dateUpload, :sourceOrder, :memo, :read, :bookmark,
     :bookmarkColor, :lastPageRead, :dateFetch,
     :lastModifiedAt, :version, :isSyncing
@@ -226,6 +255,16 @@ SET manga_id = coalesce(:mangaId, manga_id),
     remote_url = coalesce(:url, remote_url),
     remote_name = coalesce(:name, remote_name),
     remote_scanlator = coalesce(:scanlator, remote_scanlator),
+    remote_scanlators = coalesce(:scanlators, remote_scanlators),
+    remote_volume = coalesce(:volume, remote_volume),
+    remote_number = coalesce(:number, remote_number),
+    remote_language = coalesce(:language, remote_language),
+    remote_content_access = coalesce(:contentAccess, remote_content_access),
+    remote_unlock_at = coalesce(:unlockAt, remote_unlock_at),
+    remote_note = coalesce(:note, remote_note),
+    remote_thumbnail = coalesce(:thumbnail, remote_thumbnail),
+    remote_stats = coalesce(:stats, remote_stats),
+    remote_has_music = coalesce(:hasMusic, remote_has_music),
     user_read = coalesce(:read, user_read),
     user_bookmark = coalesce(:bookmark, user_bookmark),
     -- KMK -->

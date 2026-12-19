@@ -1,0 +1,89 @@
+-- Source languages were stored as Source.lang, which has "all" and "other" for "mul" and "und"
+UPDATE source
+SET language = CASE language WHEN 'all' THEN 'mul' WHEN 'other' THEN 'und' ELSE language END
+WHERE language IN ('all', 'other');
+
+-- tachiyomix 1.7 source-provided manga metadata.
+ALTER TABLE manga ADD COLUMN remote_alt_titles TEXT NOT NULL DEFAULT '[]';
+ALTER TABLE manga ADD COLUMN remote_banner TEXT;
+ALTER TABLE manga ADD COLUMN remote_language TEXT;
+ALTER TABLE manga ADD COLUMN remote_original_language TEXT;
+ALTER TABLE manga ADD COLUMN remote_content_rating INTEGER;
+ALTER TABLE manga ADD COLUMN remote_rating TEXT;
+ALTER TABLE manga ADD COLUMN remote_reading_mode INTEGER;
+ALTER TABLE manga ADD COLUMN remote_external_links TEXT NOT NULL DEFAULT '[]';
+ALTER TABLE manga ADD COLUMN remote_extra_info TEXT NOT NULL DEFAULT '[]';
+ALTER TABLE manga ADD COLUMN remote_trackers TEXT NOT NULL DEFAULT '{}';
+ALTER TABLE manga ADD COLUMN remote_stats TEXT NOT NULL DEFAULT '{}';
+
+-- The library entry's language is its source's, in BCP 47 form.
+UPDATE manga
+SET remote_language = (
+    SELECT CASE lower(s.language)
+        WHEN 'all' THEN 'mul'
+        WHEN 'other' THEN 'und'
+        WHEN '' THEN NULL
+        ELSE lower(s.language)
+    END
+    FROM source s
+    WHERE s.id = manga.source_id
+);
+
+-- tachiyomix 1.7 source-provided chapter details. The legacy remote_scanlator and
+-- remote_chapter_number columns stay: the fork's queries, views and SY code still read them,
+-- and ChapterRepositoryImpl keeps writing them from these (see data/AGENTS.md).
+
+ALTER TABLE chapter ADD COLUMN remote_scanlators TEXT NOT NULL DEFAULT '[]';
+ALTER TABLE chapter ADD COLUMN remote_volume TEXT;
+ALTER TABLE chapter ADD COLUMN remote_number TEXT;
+ALTER TABLE chapter ADD COLUMN remote_language TEXT;
+ALTER TABLE chapter ADD COLUMN remote_content_access INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE chapter ADD COLUMN remote_unlock_at INTEGER;
+ALTER TABLE chapter ADD COLUMN remote_note TEXT;
+ALTER TABLE chapter ADD COLUMN remote_thumbnail TEXT;
+ALTER TABLE chapter ADD COLUMN remote_stats TEXT NOT NULL DEFAULT '{}';
+ALTER TABLE chapter ADD COLUMN remote_has_music INTEGER NOT NULL DEFAULT 0;
+
+-- A scanlator becomes the one trimmed element of the list, escaped as JSON. No json_array():
+-- the app's minimum Android version ships an SQLite without JSON functions.
+UPDATE chapter
+SET remote_scanlators = CASE
+    WHEN trim(remote_scanlator) != ''
+    THEN '["' || replace(replace(trim(remote_scanlator), '\', '\\'), '"', '\"') || '"]'
+    ELSE '[]'
+END;
+
+-- The number is written as a source would: a whole number without its ".0", others rounded to
+-- 3 decimals like the app does, and unknown numbers (-1 and below, except the -2 some sources
+-- use on purpose) as NULL.
+UPDATE chapter
+SET remote_number = nullif(
+    CASE
+        WHEN remote_chapter_number <= -1 AND remote_chapter_number != -2 THEN ''
+        WHEN round(remote_chapter_number, 3) = CAST(round(remote_chapter_number, 3) AS INTEGER)
+        THEN CAST(CAST(round(remote_chapter_number, 3) AS INTEGER) AS TEXT)
+        ELSE CAST(round(remote_chapter_number, 3) AS TEXT)
+    END,
+    ''
+);
+
+-- The chapter language is the source's, in BCP 47 form: the legacy "all" and "other" are
+-- "mul" and "und", and an unknown source leaves it NULL.
+UPDATE chapter
+SET remote_language = (
+    SELECT CASE lower(s.language)
+        WHEN 'all' THEN 'mul'
+        WHEN 'other' THEN 'und'
+        WHEN '' THEN NULL
+        ELSE lower(s.language)
+    END
+    FROM manga m
+    JOIN source s ON s.id = m.source_id
+    WHERE m.id = chapter.manga_id
+)
+WHERE EXISTS (
+    SELECT 1
+    FROM manga m
+    JOIN source s ON s.id = m.source_id
+    WHERE m.id = chapter.manga_id
+);

@@ -272,6 +272,8 @@ SELECT
     last_modified_at, favorite_modified_at, version, is_syncing,
     scanlator_priority, blacklisted_chapters, reread_count, rereading, reread_started_at,
     scanlator_range_rules, is_light_novel,
+    remote_alt_titles, remote_banner, remote_language, remote_original_language, remote_content_rating, remote_rating,
+    remote_reading_mode, remote_external_links, remote_extra_info, remote_trackers, remote_stats,
     -- KMK --> One basis or the other, never a mixture: the counts feed unreadCount's set
     -- arithmetic, which only holds while all four share it. :smartScanlatorMerge is the same
     -- preference the details list, the reader and the library's continue button read, passed in
@@ -302,6 +304,8 @@ SELECT
     last_modified_at, favorite_modified_at, version, is_syncing,
     scanlator_priority, blacklisted_chapters, reread_count, rereading, reread_started_at,
     scanlator_range_rules, is_light_novel,
+    remote_alt_titles, remote_banner, remote_language, remote_original_language, remote_content_rating, remote_rating,
+    remote_reading_mode, remote_external_links, remote_extra_info, remote_trackers, remote_stats,
     CASE WHEN :smartScanlatorMerge = 1 THEN totalCount ELSE totalUploads END AS totalCount,
     CASE WHEN :smartScanlatorMerge = 1 THEN readCount ELSE readUploads END AS readCount,
     latestUpload,
@@ -323,6 +327,8 @@ SELECT
     last_modified_at, favorite_modified_at, version, is_syncing,
     scanlator_priority, blacklisted_chapters, reread_count, rereading, reread_started_at,
     scanlator_range_rules, is_light_novel,
+    remote_alt_titles, remote_banner, remote_language, remote_original_language, remote_content_rating, remote_rating,
+    remote_reading_mode, remote_external_links, remote_extra_info, remote_trackers, remote_stats,
     CASE WHEN :smartScanlatorMerge = 1 THEN totalCount ELSE totalUploads END AS totalCount,
     CASE WHEN :smartScanlatorMerge = 1 THEN readCount ELSE readUploads END AS readCount,
     latestUpload,

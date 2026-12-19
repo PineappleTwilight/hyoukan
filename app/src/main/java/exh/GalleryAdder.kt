@@ -16,6 +16,7 @@ import tachiyomi.domain.chapter.interactor.GetChapter
 import tachiyomi.domain.chapter.model.Chapter
 import tachiyomi.domain.manga.interactor.NetworkToLocalManga
 import tachiyomi.domain.manga.model.Manga
+import tachiyomi.domain.source.model.legacyLang
 import tachiyomi.domain.source.service.SourceManager
 import tachiyomi.i18n.sy.SYMR
 
@@ -45,7 +46,7 @@ class GalleryAdder(
         return sourceManager.getVisibleSources()
             .mapNotNull { it.getMainSource<UrlImportableSource>() }
             .filter {
-                it.lang in filters.enabledLangs &&
+                it.legacyLang in filters.enabledLangs &&
                     it.id !in filters.disabledSources &&
                     try {
                         it.matchesUri(uri)
@@ -83,7 +84,7 @@ class GalleryAdder(
                 sourceManager.getVisibleSources()
                     .mapNotNull { it.getMainSource<UrlImportableSource>() }
                     .find {
-                        it.lang in filters.enabledLangs &&
+                        it.legacyLang in filters.enabledLangs &&
                             it.id !in filters.disabledSources &&
                             try {
                                 it.matchesUri(uri)

@@ -20,7 +20,7 @@ class BitmapFactory {
 
 /** Offline stub for check.sh: only the surface the mtl.* render path touches. */
 class Bitmap private constructor() {
-    enum class Config { ALPHA_8, RGB_565, ARGB_4444, ARGB_8888 }
+    enum class Config { ALPHA_8, RGB_565, ARGB_4444, ARGB_8888, RGBA_F16 }
     enum class CompressFormat { JPEG, PNG, WEBP, WEBP_LOSSY, WEBP_LOSSLESS }
 
     var isRecycled: Boolean = false
@@ -32,6 +32,7 @@ class Bitmap private constructor() {
     var lastCompressFormat: CompressFormat? = null
 
     fun copy(config: Config, isMutable: Boolean): Bitmap? = null
+    fun copyPixelsFromBuffer(buffer: java.nio.ByteBuffer) { }
     fun recycle() { }
 
     fun compress(format: CompressFormat, quality: Int, stream: java.io.OutputStream): Boolean {
@@ -71,6 +72,15 @@ class Color {
     companion object {
         const val WHITE: Int = -1
         const val BLACK: Int = -16777216
+    }
+}
+
+/** Offline stub for check.sh: the named colour spaces the image decoder bridges to. */
+class ColorSpace private constructor() {
+    enum class Named { SRGB }
+
+    companion object {
+        fun get(named: Named): ColorSpace = ColorSpace()
     }
 }
 

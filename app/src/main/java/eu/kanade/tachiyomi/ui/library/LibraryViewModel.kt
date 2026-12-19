@@ -114,6 +114,7 @@ import tachiyomi.domain.series.interactor.ManageSeriesGroup
 import tachiyomi.domain.series.model.SeriesGroupWithMembers
 import tachiyomi.domain.series.repository.SeriesGroupRepository
 import tachiyomi.domain.source.model.StubSource
+import tachiyomi.domain.source.model.legacyLang
 import tachiyomi.domain.source.service.SourceManager
 import tachiyomi.domain.track.interactor.GetTracks
 import tachiyomi.domain.track.interactor.GetTracksPerManga
@@ -791,7 +792,7 @@ class LibraryViewModel(
                         source?.let {
                             DomainSource(
                                 it.id,
-                                it.lang,
+                                it.legacyLang,
                                 it.name,
                                 supportsLatest = false,
                                 isStub = it is StubSource,

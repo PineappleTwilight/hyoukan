@@ -1,5 +1,8 @@
 package eu.kanade.tachiyomi
 
+import eu.kanade.tachiyomi.source.model.SManga
+import mihon.app.di.globalAppGraph
+import mihon.domain.manga.model.toSManga
 import tachiyomi.core.common.util.system.ImageUtil
 
 /**
@@ -30,4 +33,12 @@ object AppInfo {
      * @since extension-lib 1.5
      */
     fun getSupportedImageMimeTypes(): List<String> = ImageUtil.ImageType.entries.map { it.mime }
+
+    /**
+     * Highest [SManga.ContentRating] the user allows in the app.
+     *
+     * @since tachiyomix 1.7
+     */
+    fun getMaxContentRating(): SManga.ContentRating =
+        globalAppGraph.sourcePreferences.maxContentRating().get().toSManga()
 }

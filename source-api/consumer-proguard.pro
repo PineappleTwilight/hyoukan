@@ -8,6 +8,15 @@
 -keep class eu.kanade.tachiyomi.source.PagePreviewInfo { public protected *; }
 # SY <--
 
+# KMK --> TachiyomiX 1.7 ResolvableSource: implemented by extensions loaded across the dex boundary.
+-keep class eu.kanade.tachiyomi.source.ResolvableSource { public protected *; }
+-keep class eu.kanade.tachiyomi.source.ResolvableSource$Resource* { public protected *; }
+# KMK <--
+
+# KMK --> TachiyomiX 1.7 extension image decoder, called from extensions across the dex boundary.
+-keep,allowoptimization class eu.kanade.tachiyomi.util.ImageDecoder { public protected *; }
+# KMK <--
+
 # Keep ALL constructors for Filter model classes (including synthetic constructors
 # generated for Kotlin default parameters). Extensions compiled against this API
 # call these constructors directly via bytecode; R8 must not strip them.

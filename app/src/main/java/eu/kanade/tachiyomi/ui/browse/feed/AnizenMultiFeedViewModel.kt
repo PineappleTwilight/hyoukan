@@ -49,6 +49,7 @@ import tachiyomi.domain.source.interactor.ReorderFeed
 import tachiyomi.domain.source.model.AnizenMultiFeedTabs
 import tachiyomi.domain.source.model.FeedSavedSearch
 import tachiyomi.domain.source.model.SavedSearch
+import tachiyomi.domain.source.model.legacyLang
 import tachiyomi.domain.source.service.SourceManager
 import xyz.nulldev.ts.api.http.serializer.FilterSerializer
 import java.util.Collections
@@ -168,7 +169,7 @@ open class AnizenMultiFeedViewModel(
             if (savedSearch != null) {
                 source?.name ?: feed.source.toString()
             } else {
-                LocaleHelper.getLocalizedDisplayName(source?.lang)
+                LocaleHelper.getLocalizedDisplayName(source?.legacyLang)
             },
             null,
         )

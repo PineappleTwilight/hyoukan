@@ -15,6 +15,17 @@ data class ChapterUpdate(
     val dateUpload: Long? = null,
     val chapterNumber: Double? = null,
     val scanlator: String? = null,
+    // KMK --> tachiyomix 1.7 source data
+    val scanlators: List<String>? = null,
+    val volume: String? = null,
+    val number: String? = null,
+    val language: String? = null,
+    val contentAccess: ContentAccess? = null,
+    val note: String? = null,
+    val thumbnail: ChapterThumbnail? = null,
+    val stats: ChapterStats? = null,
+    val hasMusic: Boolean? = null,
+    // KMK <--
     val version: Long? = null,
     val memo: JsonObject? = null,
     // KMK -->
@@ -36,6 +47,17 @@ fun Chapter.toChapterUpdate(): ChapterUpdate {
         dateUpload,
         chapterNumber,
         scanlator,
+        // KMK --> tachiyomix 1.7 source data
+        scanlators,
+        volume,
+        number,
+        language,
+        contentAccess,
+        note,
+        thumbnail,
+        stats,
+        hasMusic,
+        // KMK <--
         version,
         memo,
         // KMK -->

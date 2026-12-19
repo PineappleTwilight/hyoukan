@@ -229,7 +229,7 @@ internal class RelatedMangaController(
                     emptyList(),
                     fetchDetails = true,
                     fetchChapters = false,
-                ).manga
+                ).manga()
             val resolved = networkToLocalManga(sManga.toDomainManga(state.source.id))
             // KMK --> library scan first: land on the existing library entry
             // instead of opening a duplicate stub. Favoriting the stub still

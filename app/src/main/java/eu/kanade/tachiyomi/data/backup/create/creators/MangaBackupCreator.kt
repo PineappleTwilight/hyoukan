@@ -4,6 +4,8 @@ import eu.kanade.tachiyomi.data.backup.create.BACKUP_ENTRY_IN_FLIGHT
 import eu.kanade.tachiyomi.data.backup.create.BackupOptions
 import eu.kanade.tachiyomi.data.backup.create.streamInInputOrder
 import eu.kanade.tachiyomi.data.backup.models.BackupChapter
+import eu.kanade.tachiyomi.data.backup.models.BackupExternalLink
+import eu.kanade.tachiyomi.data.backup.models.BackupExtraInfo
 import eu.kanade.tachiyomi.data.backup.models.BackupFlatMetadata
 import eu.kanade.tachiyomi.data.backup.models.BackupHistory
 import eu.kanade.tachiyomi.data.backup.models.BackupManga
@@ -265,6 +267,22 @@ private fun Manga.toBackupManga(/* SY --> */customMangaInfo: CustomMangaInfo?/* 
         isLightNovel = this.isLightNovel,
         rereading = this.rereading,
         rereadStartedAt = this.rereadStartedAt,
+        // KMK --> tachiyomix 1.7 details
+        altTitles = this.altTitles,
+        banner = this.banner,
+        language = this.language,
+        contentRating = this.contentRating?.code,
+        score = this.rating?.score,
+        votes = this.rating?.votes,
+        readingMode = this.preferredReadingMode?.code,
+        originalLanguage = this.originalLanguage,
+        externalLinks = this.externalLinks.map { BackupExternalLink(it.label, it.url, it.language) },
+        extraInfo = this.extraInfo.map { BackupExtraInfo(it.label, it.value) },
+        trackers = this.trackers.mapKeys { it.key.key },
+        views = this.stats.views,
+        likes = this.stats.likes,
+        followers = this.stats.followers,
+        // KMK <--
         // KMK <--
         // SY -->
     ).also { backupManga ->

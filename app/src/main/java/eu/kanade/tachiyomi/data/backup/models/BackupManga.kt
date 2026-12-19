@@ -5,7 +5,14 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.protobuf.ProtoNumber
 import mihon.core.common.extensions.JsonObjectEmptyBytes
 import tachiyomi.data.MemoColumnAdapter
+import tachiyomi.domain.manga.model.ContentRating
+import tachiyomi.domain.manga.model.ExternalLink
+import tachiyomi.domain.manga.model.ExtraInfo
 import tachiyomi.domain.manga.model.Manga
+import tachiyomi.domain.manga.model.MangaRating
+import tachiyomi.domain.manga.model.MangaStats
+import tachiyomi.domain.manga.model.MangaTracker
+import tachiyomi.domain.manga.model.PreferredReadingMode
 
 @Suppress("DEPRECATION")
 @Serializable
@@ -78,6 +85,22 @@ class BackupManga(
     @ProtoNumber(620) var upscaleEnabled: Boolean? = null,
     /** Bookmarked individual chapter pages; chapter URLs are scoped by this manga's source + URL. */
     @ProtoNumber(621) var pageBookmarks: List<BackupPageBookmark> = emptyList(),
+    // KMK --> tachiyomix 1.7 details, in this fork's own range: 114/115 above are
+    // already nextUpdate/fetchInterval here, unlike upstream.
+    @ProtoNumber(630) var altTitles: List<String> = emptyList(),
+    @ProtoNumber(631) var banner: String? = null,
+    @ProtoNumber(632) var language: String? = null,
+    @ProtoNumber(633) var contentRating: Int? = null,
+    @ProtoNumber(634) var score: Int? = null,
+    @ProtoNumber(635) var votes: Int? = null,
+    @ProtoNumber(636) var readingMode: Int? = null,
+    @ProtoNumber(637) var originalLanguage: String? = null,
+    @ProtoNumber(638) var externalLinks: List<BackupExternalLink> = emptyList(),
+    @ProtoNumber(639) var extraInfo: List<BackupExtraInfo> = emptyList(),
+    @ProtoNumber(640) var trackers: Map<String, String> = emptyMap(),
+    @ProtoNumber(641) var views: Long? = null,
+    @ProtoNumber(642) var likes: Long? = null,
+    @ProtoNumber(643) var followers: Long? = null,
     // KMK <--
 
     // SY specific values
@@ -122,6 +145,29 @@ class BackupManga(
             notes = this@BackupManga.notes,
             initialized = this@BackupManga.initialized,
             memo = MemoColumnAdapter.decode(this@BackupManga.memo),
+            // KMK --> tachiyomix 1.7 details
+            altTitles = this@BackupManga.altTitles,
+            banner = this@BackupManga.banner,
+            language = this@BackupManga.language?.lowercase(),
+            originalLanguage = this@BackupManga.originalLanguage?.lowercase(),
+            contentRating = this@BackupManga.contentRating?.let(ContentRating::fromCode),
+            rating = this@BackupManga.score?.let {
+                MangaRating(it.coerceIn(0, 100), this@BackupManga.votes?.takeIf { votes -> votes >= 0 })
+            },
+            preferredReadingMode = this@BackupManga.readingMode?.let(PreferredReadingMode::fromCode),
+            externalLinks = this@BackupManga.externalLinks.map {
+                ExternalLink(it.label, it.url, it.language?.lowercase())
+            },
+            extraInfo = this@BackupManga.extraInfo.map { ExtraInfo(it.label, it.value) },
+            trackers = this@BackupManga.trackers
+                .mapNotNull { (key, id) -> MangaTracker.fromKey(key)?.let { it to id } }
+                .toMap(),
+            stats = MangaStats(
+                views = this@BackupManga.views?.takeIf { it >= 0 },
+                likes = this@BackupManga.likes?.takeIf { it >= 0 },
+                followers = this@BackupManga.followers?.takeIf { it >= 0 },
+            ),
+            // KMK <--
             // KMK -->
             rereadCount = this@BackupManga.rereadCount,
             // Without these the restore wrote defaults, discarding the user's scanlator

@@ -489,8 +489,8 @@ class EHentai(
         chapter: SChapter,
     ): Observable<List<Page>> = fetchChapterPage(chapter, baseUrl + chapter.url)
         .map {
-            it.mapIndexed { i, s ->
-                Page(i, s)
+            it.map { s ->
+                Page(s)
             }
         }!!
 

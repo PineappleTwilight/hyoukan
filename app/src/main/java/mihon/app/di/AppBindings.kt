@@ -32,14 +32,23 @@ import tachiyomi.core.common.storage.AndroidStorageFolderProvider
 import tachiyomi.core.common.storage.FolderProvider
 import tachiyomi.data.BlacklistColumnAdapter
 import tachiyomi.data.Chapter
+import tachiyomi.data.ChapterStatsColumnAdapter
+import tachiyomi.data.ChapterThumbnailColumnAdapter
 import tachiyomi.data.Custom_manga_info
 import tachiyomi.data.Database
 import tachiyomi.data.DateColumnAdapter
+import tachiyomi.data.ExternalLinksColumnAdapter
+import tachiyomi.data.ExtraInfoColumnAdapter
 import tachiyomi.data.History
+import tachiyomi.data.InstantColumnAdapter
 import tachiyomi.data.Manga
+import tachiyomi.data.MangaRatingColumnAdapter
+import tachiyomi.data.MangaStatsColumnAdapter
+import tachiyomi.data.MangaTrackersColumnAdapter
 import tachiyomi.data.Manga_recommendations
 import tachiyomi.data.MemoColumnAdapter
 import tachiyomi.data.StringListColumnAdapter
+import tachiyomi.data.StringListJsonColumnAdapter
 import tachiyomi.data.UpdateStrategyColumnAdapter
 import xyz.nulldev.ts.api.http.serializer.FilterSerializer
 
@@ -122,6 +131,14 @@ object AppBindings {
                 remote_genreAdapter = StringListColumnAdapter,
                 remote_update_strategyAdapter = UpdateStrategyColumnAdapter,
                 remote_memoAdapter = MemoColumnAdapter,
+                // KMK --> tachiyomix 1.7 source metadata
+                remote_alt_titlesAdapter = StringListJsonColumnAdapter,
+                remote_ratingAdapter = MangaRatingColumnAdapter,
+                remote_external_linksAdapter = ExternalLinksColumnAdapter,
+                remote_extra_infoAdapter = ExtraInfoColumnAdapter,
+                remote_trackersAdapter = MangaTrackersColumnAdapter,
+                remote_statsAdapter = MangaStatsColumnAdapter,
+                // KMK <--
                 // KMK -->
                 scanlator_priorityAdapter = StringListColumnAdapter,
                 // KMK --> Not StringListColumnAdapter: its ", " separator cannot round-trip a
@@ -133,6 +150,10 @@ object AppBindings {
                 // KMK <--
             ),
             chapterAdapter = Chapter.Adapter(
+                remote_scanlatorsAdapter = StringListJsonColumnAdapter,
+                remote_unlock_atAdapter = InstantColumnAdapter,
+                remote_thumbnailAdapter = ChapterThumbnailColumnAdapter,
+                remote_statsAdapter = ChapterStatsColumnAdapter,
                 remote_memoAdapter = MemoColumnAdapter,
             ),
             // KMK -->

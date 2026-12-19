@@ -36,6 +36,7 @@ import logcat.LogPriority
 import mihon.core.viewmodel.StateViewModel
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import tachiyomi.core.common.util.system.logcat
+import tachiyomi.domain.source.model.legacyLang
 
 @AssistedInject
 class ExtensionDetailsViewModel(
@@ -93,7 +94,7 @@ class ExtensionDetailsViewModel(
                                     { !it.enabled },
                                     { item ->
                                         item.source.name.takeIf { item.labelAsName }
-                                            ?: LocaleHelper.getSourceDisplayName(item.source.lang, context).lowercase()
+                                            ?: LocaleHelper.getSourceDisplayName(item.source.legacyLang, context).lowercase()
                                     },
                                 ),
                             )

@@ -11,7 +11,10 @@ import eu.kanade.tachiyomi.source.Source
 import eu.kanade.tachiyomi.source.model.SManga
 import eu.kanade.tachiyomi.source.online.all.EHentai
 import eu.kanade.tachiyomi.source.online.all.MergedSource
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import logcat.LogPriority
+import mihon.domain.manga.model.toDomain
 import mihon.domain.source.models.RemoteMangaUpdate
 import tachiyomi.core.common.util.lang.withIOContext
 import tachiyomi.core.common.util.system.logcat
@@ -120,23 +123,30 @@ class UpdateMangaFromRemote(
             val syncStartedAt = System.nanoTime()
             val updateResult = withIOContext {
                 // KMK <--
-                awaitUpdateFromSource(manga, update.manga, manualFetch)
-                // SY -->
-                val newChapters = if (source is MergedSource) {
-                    source.fetchChaptersAndSync(manga, downloadChapters = manualFetch)
-                } else {
-                    // SY <--
-                    syncChaptersWithSource.await(
-                        rawSourceChapters = update.chapters,
-                        manga = manga,
-                        source = source,
-                        manualFetch = manualFetch,
-                        fetchWindow = fetchWindow,
-                    )
+                coroutineScope {
+                    // Fetch the chapter list concurrently with the details, as tachiyomix 1.7 lets a source
+                    // return each lazily.
+                    val sourceChapters = async { update.chapters() }
+                    val fetchedManga = update.manga()
+                    val language = (fetchedManga.language?.takeIf { it.isNotEmpty() } ?: source.language).lowercase()
+                    awaitUpdateFromSource(manga, fetchedManga, language, manualFetch)
+                    // SY -->
+                    val newChapters = if (source is MergedSource) {
+                        source.fetchChaptersAndSync(manga, downloadChapters = manualFetch)
+                    } else {
+                        // SY <--
+                        syncChaptersWithSource.await(
+                            rawSourceChapters = sourceChapters.await(),
+                            manga = manga.copy(language = language),
+                            source = source,
+                            manualFetch = manualFetch,
+                            fetchWindow = fetchWindow,
+                        )
+                    }
+                    val updatedManga = mangaRepository.getMangaById(manga.id)
+                    // KMK -->
+                    RemoteMangaUpdate(manga = updatedManga, newChapters = newChapters)
                 }
-                val updatedManga = mangaRepository.getMangaById(manga.id)
-                // KMK -->
-                RemoteMangaUpdate(manga = updatedManga, newChapters = newChapters)
             }
             val syncMs = (System.nanoTime() - syncStartedAt) / 1_000_000
             Result.success(updateResult.copy(sourceMs = sourceMs, syncMs = syncMs))
@@ -150,6 +160,7 @@ class UpdateMangaFromRemote(
     private suspend fun awaitUpdateFromSource(
         localManga: Manga,
         remoteManga: SManga,
+        language: String,
         manualFetch: Boolean,
     ): Boolean {
         val remoteTitle = try {
@@ -197,8 +208,21 @@ class UpdateMangaFromRemote(
                 author = remoteManga.author,
                 artist = remoteManga.artist,
                 description = remoteManga.description,
-                genre = remoteManga.getGenres(),
+                genre = remoteManga.genres.ifEmpty { null },
                 thumbnailUrl = thumbnailUrl,
+                // KMK --> tachiyomix 1.7 source metadata
+                altTitles = remoteManga.altTitles,
+                banner = remoteManga.banner?.takeIf { it.isNotEmpty() },
+                language = language,
+                contentRating = remoteManga.contentRating?.toDomain(),
+                rating = remoteManga.rating?.toDomain(),
+                preferredReadingMode = remoteManga.readingMode?.toDomain(),
+                originalLanguage = remoteManga.originalLanguage?.ifEmpty { null }?.lowercase(),
+                externalLinks = remoteManga.externalLinks.toDomain(),
+                extraInfo = remoteManga.extraInfo.toDomain(),
+                trackers = remoteManga.trackers.toDomain(),
+                stats = remoteManga.stats.toDomain(),
+                // KMK <--
                 status = remoteManga.status.toLong(),
                 updateStrategy = remoteManga.update_strategy,
                 initialized = true,

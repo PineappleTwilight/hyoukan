@@ -27,7 +27,6 @@ import eu.kanade.tachiyomi.source.text.TocEntry
 import eu.kanade.tachiyomi.util.lang.compareToCaseInsensitiveNaturalOrder
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
-import kotlinx.coroutines.supervisorScope
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.decodeFromStream
 import logcat.LogPriority
@@ -334,7 +333,7 @@ class LocalSource(
                     summary = description?.let { ComicInfo.Summary(it) },
                     writer = author?.let { ComicInfo.Writer(it) },
                     penciller = artist?.let { ComicInfo.Penciller(it) },
-                    genre = genre?.let { ComicInfo.Genre(it) },
+                    genre = genres.joinToString().ifEmpty { null }?.let { ComicInfo.Genre(it) },
                     publishingStatus = ComicInfo.PublishingStatusTachiyomi(
                         ComicInfoPublishingStatus.toComicInfoValue(status.toLong()),
                     ),
@@ -359,11 +358,10 @@ class LocalSource(
         chapters: List<SChapter>,
         fetchDetails: Boolean,
         fetchChapters: Boolean,
-    ): SMangaUpdate = supervisorScope {
-        val asyncManga = if (fetchDetails) async { getMangaDetails(manga) } else null
-        val asyncChapters = if (fetchChapters) async { getChapterList(manga) } else null
-        SMangaUpdate(asyncManga?.await() ?: manga, asyncChapters?.await() ?: chapters)
-    }
+    ): SMangaUpdate = SMangaUpdate(
+        manga = { if (fetchDetails) getMangaDetails(manga) else manga },
+        chapters = { if (fetchChapters) getChapterList(manga) else chapters },
+    )
 
     // Manga details related
     private suspend fun getMangaDetails(manga: SManga): SManga = withIOContext {
@@ -418,7 +416,7 @@ class LocalSource(
                         author?.let { manga.author = it }
                         artist?.let { manga.artist = it }
                         description?.let { manga.description = it }
-                        genre?.let { manga.genre = it.joinToString() }
+                        genre?.let { manga.genres = it }
                         status?.let { manga.status = it }
                     }
                     // Replace with ComicInfo.xml file
@@ -521,8 +519,10 @@ class LocalSource(
         val comicInfo = parseComicInfo(stream)
 
         comicInfo.title?.let { chapter.name = it.value }
-        comicInfo.number?.value?.toFloatOrNull()?.let { chapter.chapter_number = it }
-        comicInfo.translator?.let { chapter.scanlator = it.value }
+        comicInfo.number?.value?.let { chapter.number = it.trim() }
+        comicInfo.volume?.value?.let { chapter.volume = it.trim() }
+        comicInfo.languageISO?.value?.trim()?.takeIf { it.isNotEmpty() }?.let { chapter.language = it }
+        comicInfo.translator?.let { chapter.scanlators = it.toScanlators() }
     }
 
     // Chapters
@@ -546,9 +546,9 @@ class LocalSource(
                     url = "${manga.url}/${chapterFile.name}"
                     name = fileName
                     date_upload = chapterFile.lastModified()
-                    chapter_number = ChapterRecognition
-                        .parseChapterNumber(manga.title, this.name, this.chapter_number.toDouble())
-                        .toFloat()
+                    number = ChapterRecognition.fromDouble(
+                        ChapterRecognition.parseChapterNumber(manga.title, this.name),
+                    )
                 }
 
                 var metadataAuthor: String? = null

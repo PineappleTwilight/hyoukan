@@ -7,6 +7,11 @@ import mihon.core.common.extensions.JsonObjectEmptyBytes
 import tachiyomi.data.MemoColumnAdapter
 import tachiyomi.domain.chapter.model.BookmarkColor
 import tachiyomi.domain.chapter.model.Chapter
+import tachiyomi.domain.chapter.model.ChapterStats
+import tachiyomi.domain.chapter.model.ChapterThumbnail
+import tachiyomi.domain.chapter.model.ContentAccess
+import tachiyomi.domain.chapter.service.ChapterRecognition
+import kotlin.time.Instant
 
 @Serializable
 class BackupChapter(
@@ -29,14 +34,46 @@ class BackupChapter(
     @ProtoNumber(13) var memo: ByteArray = JsonObjectEmptyBytes,
     // KMK -->
     @ProtoNumber(14) var bookmarkColor: Int = BookmarkColor.NONE.value,
+    // KMK --> tachiyomix 1.7 details. The numbers start past this fork's own 14
+    // (bookmarkColor), not at upstream's 14 (volume), because a fork backup is not
+    // an upstream one: cross-app exchange goes through LibraryBackupFormat.
+    @ProtoNumber(15) var volume: String? = null,
+    @ProtoNumber(16) var number: String? = null,
+    @ProtoNumber(17) var scanlators: List<String> = emptyList(),
+    @ProtoNumber(18) var language: String? = null,
+    @ProtoNumber(19) var contentAccess: Int = 0,
+    @ProtoNumber(20) var note: String? = null,
+    @ProtoNumber(21) var unlockAt: Long? = null,
+    @ProtoNumber(22) var thumbnailUrl: String? = null,
+    @ProtoNumber(23) var thumbnailAspectRatio: Double = 1.0,
+    @ProtoNumber(24) var views: Long? = null,
+    @ProtoNumber(25) var likes: Long? = null,
+    @ProtoNumber(26) var hasMusic: Boolean = false,
     // KMK <--
 ) {
     fun toChapterImpl(): Chapter {
         return Chapter.create().copy(
             url = this@BackupChapter.url,
             name = this@BackupChapter.name,
-            chapterNumber = this@BackupChapter.chapterNumber.toDouble(),
-            scanlator = this@BackupChapter.scanlator,
+            volume = this@BackupChapter.volume?.takeIf(Chapter.numberPattern::matches),
+            number = this@BackupChapter.number?.takeIf(Chapter.numberPattern::matches)
+                ?: ChapterRecognition.fromDouble(this@BackupChapter.chapterNumber.toDouble()),
+            scanlators = this@BackupChapter.scanlators.ifEmpty { listOfNotNull(this@BackupChapter.scanlator) }
+                .map { it.trim() }
+                .filter { it.isNotEmpty() }
+                .distinct(),
+            language = this@BackupChapter.language,
+            contentAccess = ContentAccess.of(
+                this@BackupChapter.contentAccess,
+                this@BackupChapter.unlockAt?.let(Instant::fromEpochMilliseconds),
+            ),
+            note = this@BackupChapter.note,
+            thumbnail = ChapterThumbnail.of(this@BackupChapter.thumbnailUrl, this@BackupChapter.thumbnailAspectRatio),
+            stats = ChapterStats(
+                views = this@BackupChapter.views?.takeIf { it >= 0 },
+                likes = this@BackupChapter.likes?.takeIf { it >= 0 },
+            ),
+            hasMusic = this@BackupChapter.hasMusic,
             read = this@BackupChapter.read,
             bookmark = this@BackupChapter.bookmark,
             lastPageRead = this@BackupChapter.lastPageRead,
@@ -59,8 +96,16 @@ val backupChapterMapper = {
         _: Long,
         url: String,
         name: String,
-        scanlator: String?,
-        chapterNumber: Double,
+        scanlators: List<String>,
+        volume: String?,
+        number: String?,
+        language: String?,
+        contentAccess: Long,
+        unlockAt: Instant?,
+        note: String?,
+        thumbnail: ChapterThumbnail?,
+        stats: ChapterStats,
+        hasMusic: Boolean,
         dateUpload: Long,
         sourceOrder: Long,
         memo: JsonObject,
@@ -80,8 +125,20 @@ val backupChapterMapper = {
     BackupChapter(
         url = url,
         name = name,
-        chapterNumber = chapterNumber.toFloat(),
-        scanlator = scanlator,
+        scanlator = scanlators.joinToString().ifEmpty { null },
+        chapterNumber = number.toChapterNumberLegacy().toFloat(),
+        volume = volume,
+        number = number,
+        scanlators = scanlators,
+        language = language,
+        contentAccess = contentAccess.toInt(),
+        note = note,
+        unlockAt = unlockAt?.toEpochMilliseconds(),
+        thumbnailUrl = thumbnail?.url,
+        thumbnailAspectRatio = thumbnail?.aspectRatio ?: 1.0,
+        views = stats.views,
+        likes = stats.likes,
+        hasMusic = hasMusic,
         read = read,
         bookmark = bookmark,
         lastPageRead = lastPageRead,
@@ -96,3 +153,6 @@ val backupChapterMapper = {
         // KMK <--
     )
 }
+
+private fun String?.toChapterNumberLegacy(): Double =
+    this?.takeIf(Chapter.numberPattern::matches)?.let(ChapterRecognition::toDouble) ?: -1.0

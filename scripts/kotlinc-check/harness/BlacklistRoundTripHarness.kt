@@ -1,3 +1,4 @@
+import tachiyomi.domain.chapter.service.ChapterRecognition
 import kotlinx.serialization.json.JsonObject
 import tachiyomi.data.BlacklistColumnAdapter
 import tachiyomi.domain.chapter.model.Chapter
@@ -41,8 +42,8 @@ private fun chapter(id: Long, number: Double, scanlator: String?, url: String) =
     url = url,
     name = "Chapter $number",
     dateUpload = 0L,
-    chapterNumber = number,
-    scanlator = scanlator,
+    number = ChapterRecognition.fromDouble(number),
+    scanlators = listOfNotNull(scanlator),
     lastModifiedAt = 0L,
     version = 0L,
     memo = JsonObject(emptyMap()),

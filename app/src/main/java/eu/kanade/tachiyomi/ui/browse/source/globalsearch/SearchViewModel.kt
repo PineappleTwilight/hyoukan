@@ -40,6 +40,7 @@ import tachiyomi.domain.chapter.interactor.GetChaptersByMangaId
 import tachiyomi.domain.manga.interactor.GetManga
 import tachiyomi.domain.manga.interactor.NetworkToLocalManga
 import tachiyomi.domain.manga.model.Manga
+import tachiyomi.domain.source.model.legacyLang
 import tachiyomi.domain.source.service.SourceManager
 import tachiyomi.source.local.isLocal
 
@@ -85,7 +86,7 @@ abstract class SearchViewModel(
         compareBy<Source>(
             { (map[it] as? SearchItemResult.Success)?.isEmpty ?: true },
             { "${it.id}" !in pinnedSources },
-            { "${it.name.lowercase()} (${it.lang})" },
+            { "${it.name.lowercase()} (${it.legacyLang})" },
         )
     }
 
@@ -132,13 +133,13 @@ abstract class SearchViewModel(
             // cannot search their own local library or find a series to migrate into it from the
             // global search, while the same series is one tap away in the browse tab.
             .filter {
-                (it.lang in enabledLanguages || it.isLocal()) &&
+                (it.legacyLang in enabledLanguages || it.isLocal()) &&
                     "${it.id}" !in disabledSources
             }
             .sortedWith(
                 compareBy(
                     { "${it.id}" !in pinnedSources },
-                    { "${it.name.lowercase()} (${it.lang})" },
+                    { "${it.name.lowercase()} (${it.legacyLang})" },
                 ),
             )
     }

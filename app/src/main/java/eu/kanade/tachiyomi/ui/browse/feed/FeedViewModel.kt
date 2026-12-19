@@ -56,6 +56,7 @@ import tachiyomi.domain.source.interactor.InsertFeedSavedSearch
 import tachiyomi.domain.source.interactor.ReorderFeed
 import tachiyomi.domain.source.model.FeedSavedSearch
 import tachiyomi.domain.source.model.SavedSearch
+import tachiyomi.domain.source.model.legacyLang
 import tachiyomi.domain.source.service.SourceManager
 import xyz.nulldev.ts.api.http.serializer.FilterSerializer
 import tachiyomi.domain.manga.model.Manga as DomainManga
@@ -205,9 +206,9 @@ open class FeedViewModel(
             .mapNotNull { it.toLongOrNull() }
 
         val list = sourceManager.getVisibleSources()
-            .filter { it.lang in languages }
+            .filter { it.legacyLang in languages }
             .filterNot { it.id in disabledSources }
-            .sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { "(${it.lang}) ${it.name}" })
+            .sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { "(${it.legacyLang}) ${it.name}" })
 
         return list.sortedBy { it.id.toString() !in pinnedSources }.toImmutableList()
     }
@@ -280,7 +281,7 @@ open class FeedViewModel(
             if (savedSearch != null) {
                 source?.name ?: feed.source.toString()
             } else {
-                LocaleHelper.getLocalizedDisplayName(source?.lang)
+                LocaleHelper.getLocalizedDisplayName(source?.legacyLang)
             },
             results,
             // KMK -->

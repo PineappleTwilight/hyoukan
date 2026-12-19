@@ -3,8 +3,15 @@ package tachiyomi.data.manga
 import eu.kanade.tachiyomi.source.model.UpdateStrategy
 import kotlinx.serialization.json.JsonObject
 import tachiyomi.domain.library.model.LibraryManga
+import tachiyomi.domain.manga.model.ContentRating
+import tachiyomi.domain.manga.model.ExternalLink
+import tachiyomi.domain.manga.model.ExtraInfo
 import tachiyomi.domain.manga.model.Manga
+import tachiyomi.domain.manga.model.MangaRating
+import tachiyomi.domain.manga.model.MangaStats
+import tachiyomi.domain.manga.model.MangaTracker
 import tachiyomi.domain.manga.model.MangaWithChapterCount
+import tachiyomi.domain.manga.model.PreferredReadingMode
 
 object MangaMapper {
     // KMK --> Parameters are named after the columns they fill, in the table's order, and every
@@ -49,6 +56,19 @@ object MangaMapper {
         scanlatorRangeRules: List<String>,
         isLightNovel: Boolean,
         // KMK <--
+        // KMK --> tachiyomix 1.7 source metadata
+        remoteAltTitles: List<String>,
+        remoteBanner: String?,
+        remoteLanguage: String?,
+        remoteOriginalLanguage: String?,
+        remoteContentRating: Long?,
+        remoteRating: MangaRating?,
+        remoteReadingMode: Long?,
+        remoteExternalLinks: List<ExternalLink>,
+        remoteExtraInfo: List<ExtraInfo>,
+        remoteTrackers: Map<MangaTracker, String>,
+        remoteStats: MangaStats,
+        // KMK <--
     ): Manga = Manga(
         id = id,
         source = sourceId,
@@ -85,6 +105,19 @@ object MangaMapper {
         rereadStartedAt = rereadStartedAt,
         scanlatorRangeRules = scanlatorRangeRules,
         isLightNovel = isLightNovel,
+        // KMK <--
+        // KMK --> tachiyomix 1.7 source metadata
+        altTitles = remoteAltTitles,
+        banner = remoteBanner,
+        language = remoteLanguage,
+        originalLanguage = remoteOriginalLanguage,
+        contentRating = remoteContentRating?.toInt()?.let(ContentRating::fromCode),
+        rating = remoteRating,
+        preferredReadingMode = remoteReadingMode?.toInt()?.let(PreferredReadingMode::fromCode),
+        externalLinks = remoteExternalLinks,
+        extraInfo = remoteExtraInfo,
+        trackers = remoteTrackers,
+        stats = remoteStats,
         // KMK <--
     )
 
@@ -124,6 +157,19 @@ object MangaMapper {
         rereadStartedAt: Long,
         scanlatorRangeRules: List<String>,
         isLightNovel: Boolean,
+        // KMK <--
+        // KMK --> tachiyomix 1.7 source metadata
+        remoteAltTitles: List<String>,
+        remoteBanner: String?,
+        remoteLanguage: String?,
+        remoteOriginalLanguage: String?,
+        remoteContentRating: Long?,
+        remoteRating: MangaRating?,
+        remoteReadingMode: Long?,
+        remoteExternalLinks: List<ExternalLink>,
+        remoteExtraInfo: List<ExtraInfo>,
+        remoteTrackers: Map<MangaTracker, String>,
+        remoteStats: MangaStats,
         // KMK <--
         totalCount: Long,
         readCount: Long,
@@ -172,6 +218,18 @@ object MangaMapper {
             rereadStartedAt = rereadStartedAt,
             scanlatorRangeRules = scanlatorRangeRules,
             isLightNovel = isLightNovel,
+            // KMK <--
+            remoteAltTitles = remoteAltTitles,
+            remoteBanner = remoteBanner,
+            remoteLanguage = remoteLanguage,
+            remoteOriginalLanguage = remoteOriginalLanguage,
+            remoteContentRating = remoteContentRating,
+            remoteRating = remoteRating,
+            remoteReadingMode = remoteReadingMode,
+            remoteExternalLinks = remoteExternalLinks,
+            remoteExtraInfo = remoteExtraInfo,
+            remoteTrackers = remoteTrackers,
+            remoteStats = remoteStats,
             // KMK <--
         ),
         categories = categories.split(",").map { it.toLong() },
@@ -224,6 +282,19 @@ object MangaMapper {
         scanlatorRangeRules: List<String>,
         isLightNovel: Boolean,
         // KMK <--
+        // KMK --> tachiyomix 1.7 source metadata
+        remoteAltTitles: List<String>,
+        remoteBanner: String?,
+        remoteLanguage: String?,
+        remoteOriginalLanguage: String?,
+        remoteContentRating: Long?,
+        remoteRating: MangaRating?,
+        remoteReadingMode: Long?,
+        remoteExternalLinks: List<ExternalLink>,
+        remoteExtraInfo: List<ExtraInfo>,
+        remoteTrackers: Map<MangaTracker, String>,
+        remoteStats: MangaStats,
+        // KMK <--
         chapterCount: Long,
     ): MangaWithChapterCount = MangaWithChapterCount(
         manga = mapManga(
@@ -262,6 +333,18 @@ object MangaMapper {
             rereadStartedAt = rereadStartedAt,
             scanlatorRangeRules = scanlatorRangeRules,
             isLightNovel = isLightNovel,
+            // KMK <--
+            remoteAltTitles = remoteAltTitles,
+            remoteBanner = remoteBanner,
+            remoteLanguage = remoteLanguage,
+            remoteOriginalLanguage = remoteOriginalLanguage,
+            remoteContentRating = remoteContentRating,
+            remoteRating = remoteRating,
+            remoteReadingMode = remoteReadingMode,
+            remoteExternalLinks = remoteExternalLinks,
+            remoteExtraInfo = remoteExtraInfo,
+            remoteTrackers = remoteTrackers,
+            remoteStats = remoteStats,
             // KMK <--
         ),
         chapterCount = chapterCount,

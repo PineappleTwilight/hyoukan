@@ -7,6 +7,7 @@ import eu.kanade.tachiyomi.extension.ExtensionManager
 import eu.kanade.tachiyomi.extension.model.Extension
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
+import tachiyomi.domain.source.model.legacyLang
 
 @Inject
 class GetExtensionsByType(
@@ -52,11 +53,11 @@ class GetExtensionsByType(
                         extension.contentWarning in enabledContentWarnings
                 }
                 .flatMap { ext ->
-                    ext.sources.filter { it.lang in enabledLanguages }
+                    ext.sources.filter { it.legacyLang in enabledLanguages }
                         .map {
                             ext.copy(
                                 name = it.name,
-                                lang = it.lang,
+                                lang = it.legacyLang,
                                 pkgName = "${ext.pkgName}-${it.id}",
                                 sources = listOf(it),
                             )

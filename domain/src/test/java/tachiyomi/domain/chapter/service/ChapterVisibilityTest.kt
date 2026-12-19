@@ -17,8 +17,8 @@ class ChapterVisibilityTest {
         bookmark: Boolean = false,
     ) = Chapter.create().copy(
         id = id,
-        chapterNumber = number,
-        scanlator = scanlator,
+        number = ChapterRecognition.fromDouble(number),
+        scanlators = listOfNotNull(scanlator),
         read = read,
         bookmark = bookmark,
     )

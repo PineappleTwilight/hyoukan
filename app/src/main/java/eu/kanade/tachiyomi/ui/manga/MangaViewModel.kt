@@ -167,6 +167,7 @@ import tachiyomi.domain.manga.model.isSequelPrequelStub
 import tachiyomi.domain.manga.model.withEntryType
 import tachiyomi.domain.manga.repository.MangaRepository
 import tachiyomi.domain.source.model.StubSource
+import tachiyomi.domain.source.model.legacyLang
 import tachiyomi.domain.source.service.SourceManager
 import tachiyomi.domain.track.interactor.GetTracks
 import tachiyomi.domain.track.model.Track
@@ -487,7 +488,7 @@ class MangaViewModel(
             source?.id,
             manga.title,
             manga.description,
-            source?.lang,
+            source?.legacyLang,
         )
     }
     // KMK <--

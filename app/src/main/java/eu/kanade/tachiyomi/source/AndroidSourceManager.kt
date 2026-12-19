@@ -3,6 +3,7 @@
 package eu.kanade.tachiyomi.source
 
 import android.content.Context
+import android.os.Looper
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.Inject
@@ -73,6 +74,11 @@ class AndroidSourceManager(
     private val sourcesMapFlow = MutableStateFlow(ConcurrentHashMap<Long, Source>())
 
     private val stubSourcesMap = ConcurrentHashMap<Long, StubSource>()
+
+    // KMK --> Lookups already started for the main thread, so a recomposing screen can't start
+    // the same one again and again while it runs.
+    private val pendingStubLookups = java.util.Collections.newSetFromMap(ConcurrentHashMap<Long, Boolean>())
+    // KMK <--
 
     override val sources: Flow<List<Source>> = sourcesMapFlow.map { it.values.toList() }
 
@@ -276,7 +282,28 @@ class AndroidSourceManager(
     }
 
     override fun getOrStub(sourceKey: Long): Source {
-        return sourcesMapFlow.value[sourceKey] ?: stubSourcesMap.getOrPut(sourceKey) {
+        sourcesMapFlow.value[sourceKey]?.let { return it }
+        stubSourcesMap[sourceKey]?.let { return it }
+
+        // KMK --> A stub is display metadata. Resolving it reads the database and asks the
+        // extension manager, so doing that on the main thread blocks the UI behind the database
+        // writer - a library update holds it for minutes - and ANRs (issue #195). Off the main
+        // thread the synchronous answer is kept; on it, the lookup is started in the background
+        // and the id stands in for this frame, which is what an unresolved stub shows anyway.
+        if (Looper.myLooper() == Looper.getMainLooper()) {
+            if (pendingStubLookups.add(sourceKey)) {
+                scope.launch {
+                    try {
+                        stubSourcesMap.putIfAbsent(sourceKey, createStubSource(sourceKey))
+                    } finally {
+                        pendingStubLookups.remove(sourceKey)
+                    }
+                }
+            }
+            return StubSource(id = sourceKey, language = "", name = "")
+        }
+        // KMK <--
+        return stubSourcesMap.getOrPut(sourceKey) {
             runBlocking { createStubSource(sourceKey) }
         }
     }
@@ -315,7 +342,7 @@ class AndroidSourceManager(
         scope.launch {
             val dbSource = sourceRepository.getStubSource(source.id)
             if (dbSource == source) return@launch
-            sourceRepository.upsertStubSource(source.id, source.lang, source.name)
+            sourceRepository.upsertStubSource(source.id, source.language, source.name)
             if (dbSource != null) {
                 downloadManager.renameSource(dbSource, source)
             }
@@ -330,7 +357,7 @@ class AndroidSourceManager(
             registerStubSource(it)
             return it
         }
-        return StubSource(id = id, lang = "", name = "")
+        return StubSource(id = id, language = "", name = "")
     }
 
     // SY -->

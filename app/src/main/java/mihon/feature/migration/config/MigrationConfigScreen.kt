@@ -75,6 +75,7 @@ import sh.calvin.reorderable.ReorderableLazyListState
 import sh.calvin.reorderable.rememberReorderableLazyListState
 import tachiyomi.core.common.util.lang.launchIO
 import tachiyomi.domain.source.model.Source
+import tachiyomi.domain.source.model.legacyLang
 import tachiyomi.domain.source.service.SourceManager
 import tachiyomi.i18n.MR
 import tachiyomi.i18n.kmk.KMR
@@ -157,7 +158,7 @@ fun MigrationConfigScreen(mangaIds: Collection<Long>) {
         .partition { it.isSelected }
     val showLanguage by remember(state) {
         derivedStateOf {
-            state.sources.distinctBy { it.source.lang }.size > 1
+            state.sources.distinctBy { it.source.legacyLang }.size > 1
         }
     }
 
@@ -467,11 +468,11 @@ internal class MigrationConfigViewModel(
             // every language of every extension showed up, and migrationSources() then
             // searched (and saved) them all.
             .filter { it is HttpSource || it.isLocal() }
-            .filter { it.lang in languages || it.isLocal() }
+            .filter { it.legacyLang in languages || it.isLocal() }
             .map {
                 val source = Source(
                     id = it.id,
-                    lang = it.lang,
+                    lang = it.legacyLang,
                     name = it.name,
                     supportsLatest = false,
                     isStub = false,
@@ -550,7 +551,7 @@ data class MigrationSource(
     val source: Source,
     val isSelected: Boolean,
     // KMK -->
-    val shortLanguage: String = LocaleHelper.getShortDisplayName(source.lang),
+    val shortLanguage: String = LocaleHelper.getShortDisplayName(source.legacyLang),
     val upperShortLanguage: String = shortLanguage.uppercase(),
     // KMK <--
 ) {

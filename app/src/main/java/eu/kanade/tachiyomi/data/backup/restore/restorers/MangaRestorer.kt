@@ -19,8 +19,14 @@ import tachiyomi.core.common.util.system.logcat
 import tachiyomi.data.BlacklistColumnAdapter
 import tachiyomi.data.Database
 import tachiyomi.data.DatabaseHandler
+import tachiyomi.data.ExternalLinksColumnAdapter
+import tachiyomi.data.ExtraInfoColumnAdapter
+import tachiyomi.data.MangaRatingColumnAdapter
+import tachiyomi.data.MangaStatsColumnAdapter
+import tachiyomi.data.MangaTrackersColumnAdapter
 import tachiyomi.data.MemoColumnAdapter
 import tachiyomi.data.StringListColumnAdapter
+import tachiyomi.data.StringListJsonColumnAdapter
 import tachiyomi.data.UpdateStrategyColumnAdapter
 import tachiyomi.data.manga.MangaMapper
 import tachiyomi.data.manga.MergedMangaMapper
@@ -349,6 +355,19 @@ class MangaRestorer(
                 scanlatorRangeRules = manga.scanlatorRangeRules.let(StringListColumnAdapter::encode),
                 isLightNovel = manga.isLightNovel,
                 // KMK <--
+                // KMK --> tachiyomix 1.7 source metadata
+                remoteAltTitles = manga.altTitles.let(StringListJsonColumnAdapter::encode),
+                remoteBanner = manga.banner,
+                remoteLanguage = manga.language,
+                remoteOriginalLanguage = manga.originalLanguage,
+                remoteContentRating = manga.contentRating?.code?.toLong(),
+                remoteRating = manga.rating?.let(MangaRatingColumnAdapter::encode),
+                remoteReadingMode = manga.preferredReadingMode?.code?.toLong(),
+                remoteExternalLinks = manga.externalLinks.let(ExternalLinksColumnAdapter::encode),
+                remoteExtraInfo = manga.extraInfo.let(ExtraInfoColumnAdapter::encode),
+                remoteTrackers = manga.trackers.let(MangaTrackersColumnAdapter::encode),
+                remoteStats = manga.stats.let(MangaStatsColumnAdapter::encode),
+                // KMK <--
             )
         }
         return manga
@@ -456,6 +475,16 @@ class MangaRestorer(
                     url = chapter.url,
                     name = chapter.name,
                     scanlator = chapter.scanlator,
+                    scanlators = chapter.scanlators,
+                    volume = chapter.volume,
+                    number = chapter.number,
+                    language = chapter.language,
+                    contentAccess = chapter.contentAccess.code.toLong(),
+                    unlockAt = (chapter.contentAccess as? tachiyomi.domain.chapter.model.ContentAccess.Scheduled)?.unlockAt,
+                    note = chapter.note,
+                    thumbnail = chapter.thumbnail,
+                    stats = chapter.stats,
+                    hasMusic = chapter.hasMusic,
                     read = chapter.read,
                     bookmark = chapter.bookmark,
                     // KMK -->
@@ -485,6 +514,16 @@ class MangaRestorer(
                     url = null,
                     name = null,
                     scanlator = null,
+                    scanlators = null,
+                    volume = null,
+                    number = null,
+                    language = null,
+                    contentAccess = null,
+                    unlockAt = null,
+                    note = null,
+                    thumbnail = null,
+                    stats = null,
+                    hasMusic = null,
                     read = chapter.read,
                     bookmark = chapter.bookmark,
                     lastPageRead = chapter.lastPageRead,
@@ -559,6 +598,19 @@ class MangaRestorer(
                 rereadStartedAt = manga.rereadStartedAt,
                 scanlatorRangeRules = manga.scanlatorRangeRules,
                 isLightNovel = manga.isLightNovel,
+                // KMK <--
+                // KMK --> tachiyomix 1.7 source metadata
+                remoteAltTitles = manga.altTitles,
+                remoteBanner = manga.banner,
+                remoteLanguage = manga.language,
+                remoteOriginalLanguage = manga.originalLanguage,
+                remoteContentRating = manga.contentRating?.code?.toLong(),
+                remoteRating = manga.rating,
+                remoteReadingMode = manga.preferredReadingMode?.code?.toLong(),
+                remoteExternalLinks = manga.externalLinks,
+                remoteExtraInfo = manga.extraInfo,
+                remoteTrackers = manga.trackers,
+                remoteStats = manga.stats,
                 // KMK <--
             )
             mangaQueries.selectLastInsertedRowId()

@@ -7,9 +7,12 @@ import eu.kanade.tachiyomi.ui.reader.setting.ReaderOrientation
 import eu.kanade.tachiyomi.ui.reader.setting.ReadingMode
 import mihon.app.di.globalAppGraph
 import mihon.core.archive.CbzCrypto
+import mihon.domain.manga.model.toDomain
+import mihon.domain.manga.model.toSManga
 import tachiyomi.core.common.preference.TriState
 import tachiyomi.core.metadata.comicinfo.ComicInfo
 import tachiyomi.core.metadata.comicinfo.ComicInfoPublishingStatus
+import tachiyomi.core.metadata.comicinfo.toComicInfoManga
 import tachiyomi.domain.chapter.model.Chapter
 import tachiyomi.domain.manga.model.Manga
 
@@ -42,10 +45,23 @@ fun Manga.toSManga(): SManga = SManga.create().also {
     it.artist = ogArtist
     it.author = ogAuthor
     it.description = ogDescription
-    it.genre = ogGenre.orEmpty().joinToString()
+    it.genres = ogGenre.orEmpty()
     it.status = ogStatus.toInt()
     // SY <--
     it.thumbnail_url = thumbnailUrl
+    // KMK --> tachiyomix 1.7 metadata
+    it.altTitles = altTitles
+    it.banner = banner
+    it.language = language
+    it.originalLanguage = originalLanguage
+    it.contentRating = contentRating?.toSManga()
+    it.rating = rating?.toSManga()
+    it.externalLinks = externalLinks.toSManga()
+    it.extraInfo = extraInfo.toSManga()
+    it.trackers = trackers.toSManga()
+    it.stats = stats.toSManga()
+    it.readingMode = preferredReadingMode?.toSManga()
+    // KMK <--
     it.initialized = initialized
     it.memo = memo
 }
@@ -56,8 +72,8 @@ fun Manga.copyFrom(other: SManga): Manga {
     val artist = other.artist ?: ogArtist
     val thumbnailUrl = other.thumbnail_url ?: ogThumbnailUrl
     val description = other.description ?: ogDescription
-    val genres = if (other.genre != null) {
-        other.getGenres()
+    val genres = if (other.genres.isNotEmpty()) {
+        other.genres
     } else {
         ogGenre
     }
@@ -95,18 +111,15 @@ fun getComicInfo(
 ) = ComicInfo(
     title = ComicInfo.Title(chapter.name),
     series = ComicInfo.Series(manga.title),
-    number = chapter.chapterNumber.takeIf { it >= 0 }?.let {
-        if ((it.rem(1) == 0.0)) {
-            ComicInfo.Number(it.toInt().toString())
-        } else {
-            ComicInfo.Number(it.toString())
-        }
-    },
+    number = chapter.number?.takeIf { chapter.isRecognizedNumber }?.let { ComicInfo.Number(it) },
+    volume = chapter.volume?.takeIf { it.toIntOrNull() != null }?.let { ComicInfo.Volume(it) },
     web = ComicInfo.Web(urls.joinToString(" ")),
+    languageISO = chapter.language?.let { ComicInfo.LanguageISO(it) },
+    manga = manga.preferredReadingMode?.toSManga()?.toComicInfoManga(),
     summary = manga.description?.let { ComicInfo.Summary(it) },
     writer = manga.author?.let { ComicInfo.Writer(it) },
     penciller = manga.artist?.let { ComicInfo.Penciller(it) },
-    translator = chapter.scanlator?.let { ComicInfo.Translator(it) },
+    translator = chapter.scanlators.joinToString().ifEmpty { null }?.let { ComicInfo.Translator(it) },
     genre = manga.genre?.let { ComicInfo.Genre(it.joinToString()) },
     publishingStatus = ComicInfo.PublishingStatusTachiyomi(
         ComicInfoPublishingStatus.toComicInfoValue(manga.status),

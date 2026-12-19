@@ -89,7 +89,13 @@ class SyncChaptersWithSource(
                             with(ChapterSanitizer) { sChapter.name.sanitize(manga.title) }
                         },
                     )
-                    .copy(mangaId = manga.id, sourceOrder = i.toLong())
+                    .copy(
+                        mangaId = manga.id,
+                        sourceOrder = i.toLong(),
+                        // The chapter's own language, else the entry's, else the source's
+                        language = (sChapter.language?.ifEmpty { null } ?: manga.language ?: source.language)
+                            .lowercase(),
+                    )
             }
 
         val dbChapters = getChaptersByMangaId.await(manga.id)
@@ -104,6 +110,7 @@ class SyncChaptersWithSource(
 
         // Read once here: both the sync and FetchInterval need it, and each used to query it.
         val excludedScanlators = getExcludedScanlators.await(manga.id).toHashSet()
+        fun Chapter.isExcluded() = scanlators.isNotEmpty() && scanlators.all { it in excludedScanlators }
 
         val newChapters = mutableListOf<Chapter>()
         val updatedChapters = mutableListOf<Chapter>()
@@ -124,13 +131,15 @@ class SyncChaptersWithSource(
                 chapter = chapter.copyFromSChapter(sChapter)
             }
 
-            // Recognize chapter number for the chapter.
-            val chapterNumber = ChapterRecognition.parseChapterNumber(
-                manga.title,
-                chapter.name,
-                chapter.chapterNumber,
-            )
-            chapter = chapter.copy(chapterNumber = chapterNumber)
+            // Recognize chapter number for the chapter, only when the source didn't give one.
+            if (chapter.number == null || chapter.number == Chapter.NAN) {
+                val chapterNumber = ChapterRecognition.parseChapterNumber(
+                    manga.title,
+                    chapter.name,
+                    chapter.chapterNumber,
+                )
+                chapter = chapter.copy(number = ChapterRecognition.fromDouble(chapterNumber))
+            }
 
             val dbChapter = dbChaptersByUrl[chapter.url]
 
@@ -163,8 +172,15 @@ class SyncChaptersWithSource(
 
                     var toChangeChapter = dbChapter.copy(
                         name = chapter.name,
-                        chapterNumber = chapter.chapterNumber,
-                        scanlator = chapter.scanlator,
+                        volume = chapter.volume,
+                        number = chapter.number,
+                        scanlators = chapter.scanlators,
+                        language = chapter.language,
+                        contentAccess = chapter.contentAccess,
+                        note = chapter.note,
+                        thumbnail = chapter.thumbnail,
+                        stats = chapter.stats,
+                        hasMusic = chapter.hasMusic,
                         sourceOrder = chapter.sourceOrder,
                         memo = chapter.memo,
                     )
@@ -287,7 +303,7 @@ class SyncChaptersWithSource(
         // were out already, so neither counts as a release (ported from Mihon).
         val foundRelease = dbChapters.isNotEmpty() &&
             updatedToAdd.any { chapter ->
-                chapter.scanlator !in excludedScanlators &&
+                !chapter.isExcluded() &&
                     !(chapter.isRecognizedNumber && chapter.chapterNumber in deletedChapterNumbers)
             }
         updateManga.awaitUpdateFetchInterval(
@@ -302,6 +318,6 @@ class SyncChaptersWithSource(
         // Note that last_update actually represents last time the chapter list changed at all
         updateManga.awaitUpdateLastUpdate(manga.id)
 
-        return updatedToAdd.filterNot { it.url in changedOrDuplicateReadUrls || it.scanlator in excludedScanlators }
+        return updatedToAdd.filterNot { it.url in changedOrDuplicateReadUrls || it.isExcluded() }
     }
 }

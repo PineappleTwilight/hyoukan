@@ -49,6 +49,18 @@ data class Manga(
     val version: Long,
     val notes: String,
     val memo: JsonObject,
+    // KMK --> tachiyomix 1.7 source-provided metadata (captured from the source, never user edits).
+    val altTitles: List<String> = emptyList(),
+    val banner: String? = null,
+    val language: String? = null,
+    val originalLanguage: String? = null,
+    val contentRating: ContentRating? = null,
+    val rating: MangaRating? = null,
+    val preferredReadingMode: PreferredReadingMode? = null,
+    val externalLinks: List<ExternalLink> = emptyList(),
+    val extraInfo: List<ExtraInfo> = emptyList(),
+    val trackers: Map<MangaTracker, String> = emptyMap(),
+    val stats: MangaStats = MangaStats(),
     // KMK -->
     val scanlatorPriority: List<String> = emptyList(),
     val blacklistedChapters: List<String> = emptyList(),
@@ -138,7 +150,18 @@ data class Manga(
             thumbnailUrl == other.thumbnailUrl &&
             description == other.description &&
             genre == other.genre &&
-            status == other.status
+            status == other.status &&
+            altTitles == other.altTitles &&
+            banner == other.banner &&
+            language == other.language &&
+            originalLanguage == other.originalLanguage &&
+            contentRating == other.contentRating &&
+            rating == other.rating &&
+            preferredReadingMode == other.preferredReadingMode &&
+            externalLinks == other.externalLinks &&
+            extraInfo == other.extraInfo &&
+            trackers == other.trackers &&
+            stats == other.stats
     }
 
     override fun hashCode(): Int {
@@ -181,6 +204,17 @@ data class Manga(
         result = 31 * result + description.hashCode()
         result = 31 * result + genre.hashCode()
         result = 31 * result + status.hashCode()
+        result = 31 * result + altTitles.hashCode()
+        result = 31 * result + banner.hashCode()
+        result = 31 * result + language.hashCode()
+        result = 31 * result + originalLanguage.hashCode()
+        result = 31 * result + contentRating.hashCode()
+        result = 31 * result + rating.hashCode()
+        result = 31 * result + preferredReadingMode.hashCode()
+        result = 31 * result + externalLinks.hashCode()
+        result = 31 * result + extraInfo.hashCode()
+        result = 31 * result + trackers.hashCode()
+        result = 31 * result + stats.hashCode()
         return result
     }
     // KMK <--

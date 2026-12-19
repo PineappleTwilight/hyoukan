@@ -262,8 +262,8 @@ class EHentaiUpdateHelper(context: Context) {
                         },
                         dateFetch = chapter.dateFetch,
                         dateUpload = chapter.dateUpload,
-                        chapterNumber = -1.0,
-                        scanlator = null,
+                        number = Chapter.NAN,
+                        scanlators = emptyList(),
                         sourceOrder = -1,
                         lastModifiedAt = 0,
                         version = 0,
@@ -283,7 +283,7 @@ class EHentaiUpdateHelper(context: Context) {
                         -1L -> newChapters.add(
                             chapter.copy(
                                 name = name,
-                                chapterNumber = chapterNumber,
+                                number = ChapterRecognition.fromDouble(chapterNumber),
                                 sourceOrder = sourceOrder,
                             ),
                         )

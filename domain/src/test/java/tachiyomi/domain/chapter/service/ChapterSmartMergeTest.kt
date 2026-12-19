@@ -12,8 +12,8 @@ class ChapterSmartMergeTest {
 
     private fun chapter(id: Long, number: Double, scanlator: String?) = Chapter.create().copy(
         id = id,
-        chapterNumber = number,
-        scanlator = scanlator,
+        number = ChapterRecognition.fromDouble(number),
+        scanlators = listOfNotNull(scanlator),
     )
 
     @Test
@@ -148,7 +148,7 @@ class ChapterSmartMergeTest {
 
     @Test
     fun `isChapterBlacklisted matches on the generated key`() {
-        val ch = Chapter.create().copy(id = 1, mangaId = 1, chapterNumber = 3.0, scanlator = "Scans")
+        val ch = Chapter.create().copy(id = 1, mangaId = 1, number = "3", scanlators = listOf("Scans"))
         isChapterBlacklisted(ch, listOf(scanlatorBlacklistKey(3.0, "Scans"))) shouldBe true
         isChapterBlacklisted(ch, listOf(scanlatorBlacklistKey(3.0, "Other"))) shouldBe false
         isChapterBlacklisted(ch, emptyList()) shouldBe false
@@ -156,14 +156,14 @@ class ChapterSmartMergeTest {
 
     @Test
     fun `isChapterBlacklisted tolerates stray whitespace from the source`() {
-        val ch = Chapter.create().copy(id = 1, mangaId = 1, chapterNumber = 3.0, scanlator = " Scans ")
+        val ch = Chapter.create().copy(id = 1, mangaId = 1, number = "3", scanlators = listOf(" Scans "))
         isChapterBlacklisted(ch, listOf(scanlatorBlacklistKey(3.0, "Scans"))) shouldBe true
     }
 
     @Test
     fun `a narrowed key takes only the upload it names`() {
-        val first = Chapter.create().copy(id = 1, mangaId = 1, chapterNumber = 3.0, scanlator = "Scans", url = "a")
-        val second = Chapter.create().copy(id = 2, mangaId = 1, chapterNumber = 3.0, scanlator = "Scans", url = "b")
+        val first = Chapter.create().copy(id = 1, mangaId = 1, number = "3", scanlators = listOf("Scans"), url = "a")
+        val second = Chapter.create().copy(id = 2, mangaId = 1, number = "3", scanlators = listOf("Scans"), url = "b")
         val blacklist = listOf(scanlatorBlacklistKey(3.0, "Scans", "a"))
 
         isChapterBlacklisted(first, blacklist) shouldBe true
@@ -172,7 +172,7 @@ class ChapterSmartMergeTest {
 
     @Test
     fun `the broad key still covers every upload of that number`() {
-        val ch = Chapter.create().copy(id = 1, mangaId = 1, chapterNumber = 3.0, scanlator = "Scans", url = "a")
+        val ch = Chapter.create().copy(id = 1, mangaId = 1, number = "3", scanlators = listOf("Scans"), url = "a")
         val blacklist = listOf(scanlatorBlacklistKey(3.0, "Scans"))
 
         isChapterBlacklisted(ch, blacklist) shouldBe true
@@ -180,7 +180,7 @@ class ChapterSmartMergeTest {
 
     @Test
     fun `a narrowed key does not match a chapter with no upload url`() {
-        val ch = Chapter.create().copy(id = 1, mangaId = 1, chapterNumber = 3.0, scanlator = "Scans", url = "")
+        val ch = Chapter.create().copy(id = 1, mangaId = 1, number = "3", scanlators = listOf("Scans"), url = "")
         isChapterBlacklisted(ch, listOf(scanlatorBlacklistKey(3.0, "Scans", ""))) shouldBe false
     }
 

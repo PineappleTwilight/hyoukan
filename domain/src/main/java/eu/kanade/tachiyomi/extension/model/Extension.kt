@@ -5,6 +5,7 @@ import eu.kanade.tachiyomi.source.Source
 import mihon.domain.extension.model.ContentWarning
 import mihon.domain.extension.model.ExtensionStore
 import tachiyomi.domain.source.model.StubSource
+import tachiyomi.domain.source.model.languageOf
 
 sealed class Extension {
 
@@ -73,7 +74,7 @@ sealed class Extension {
             fun toStubSource(): StubSource {
                 return StubSource(
                     id = this.id,
-                    lang = this.lang,
+                    language = languageOf(this.lang),
                     name = this.name,
                 )
             }

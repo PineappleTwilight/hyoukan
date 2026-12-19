@@ -25,6 +25,7 @@ import tachiyomi.domain.chapter.interactor.GetChaptersByMangaId
 import tachiyomi.domain.chapter.interactor.UpdateChapter
 import tachiyomi.domain.chapter.model.Chapter
 import tachiyomi.domain.chapter.model.ChapterUpdate
+import tachiyomi.domain.chapter.service.ChapterRecognition
 import tachiyomi.domain.importer.model.ImportEntry
 import tachiyomi.domain.importer.model.ImportTrackingLink
 import tachiyomi.domain.manga.model.Manga
@@ -375,7 +376,7 @@ class MigrateImportEntryUseCaseTest {
     ): Chapter = Chapter.create().copy(
         id = id,
         mangaId = target.id,
-        chapterNumber = number,
+        number = ChapterRecognition.fromDouble(number),
         read = read,
         sourceOrder = id,
     )

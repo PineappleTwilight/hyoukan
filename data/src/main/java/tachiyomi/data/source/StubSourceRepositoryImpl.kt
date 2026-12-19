@@ -24,14 +24,14 @@ class StubSourceRepositoryImpl(
         return handler.awaitOneOrNull { sourceQueries.findOne(id, ::mapStubSource) }
     }
 
-    override suspend fun upsertStubSource(id: Long, lang: String, name: String) {
+    override suspend fun upsertStubSource(id: Long, language: String, name: String) {
         // The two string arguments pass by name: swapping them would still compile
-        handler.await { sourceQueries.upsert(id = id, name = name, language = lang) }
+        handler.await { sourceQueries.upsert(id = id, name = name, language = language) }
     }
 
     private fun mapStubSource(
         id: Long,
         name: String,
-        lang: String,
-    ): StubSource = StubSource(id = id, lang = lang, name = name)
+        language: String,
+    ): StubSource = StubSource(id = id, language = language, name = name)
 }

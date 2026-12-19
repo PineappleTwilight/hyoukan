@@ -60,6 +60,7 @@ import tachiyomi.core.common.i18n.stringResource
 import tachiyomi.domain.manga.model.Manga
 import tachiyomi.domain.source.model.FeedSavedSearch
 import tachiyomi.domain.source.model.SavedSearch
+import tachiyomi.domain.source.model.legacyLang
 import tachiyomi.i18n.MR
 import tachiyomi.i18n.kmk.KMR
 import tachiyomi.i18n.sy.SYMR
@@ -523,7 +524,7 @@ fun FeedAddDialog(
             {
                 val source = DomainSource(
                     id = it.id,
-                    lang = it.lang,
+                    lang = it.legacyLang,
                     name = it.name,
                     supportsLatest = it.supportsLatest,
                     isStub = false,

@@ -154,7 +154,7 @@ class DownloadPendingDeleter(
         id = id,
         url = url,
         name = name,
-        scanlator = scanlator,
+        scanlators = listOfNotNull(scanlator?.trim()?.ifEmpty { null }),
     )
 
     /**

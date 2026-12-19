@@ -459,7 +459,9 @@ class Downloader(
                     throw Exception(context.stringResource(MR.strings.page_list_empty_error))
                 }
                 // Don't trust index from source
-                val reIndexedPages = pages.mapIndexed { index, page -> Page(index, page.url, page.imageUrl, page.uri) }
+                val reIndexedPages = pages.mapIndexed { index, page ->
+                    Page(index, page.url, page.imageUrl, page.musicKey)
+                }
                 download.pages = reIndexedPages
                 reIndexedPages
             }
@@ -478,7 +480,7 @@ class Downloader(
             download.status = Download.State.DOWNLOADING
 
             // Start downloading images, consider we can have downloaded images already
-            pageList.asFlow().flatMapMerge(concurrency = downloadPreferences.parallelPageLimit().get()) { page ->
+            pageList.withIndex().asFlow().flatMapMerge(concurrency = downloadPreferences.parallelPageLimit().get()) { (index, page) ->
                 flow {
                     // Fetch image URL if necessary
                     if (page.imageUrl.isNullOrEmpty()) {
@@ -490,7 +492,7 @@ class Downloader(
                         }
                     }
 
-                    withIOContext { getOrDownloadImage(page, download, tmpDir, dataSaver) }
+                    withIOContext { getOrDownloadImage(page, index + 1, download, tmpDir, dataSaver) }
                     emit(page)
                 }
                     .flowOn(Dispatchers.IO)
@@ -639,17 +641,18 @@ class Downloader(
      * Gets the image from the filesystem if it exists or downloads it otherwise.
      *
      * @param page the page to download.
+     * @param pageNumber the position of the page in the chapter, from 1.
      * @param download the download of the page.
      * @param tmpDir the temporary directory of the download.
      */
-    private suspend fun getOrDownloadImage(page: Page, download: Download, tmpDir: UniFile, dataSaver: DataSaver) {
+    private suspend fun getOrDownloadImage(page: Page, pageNumber: Int, download: Download, tmpDir: UniFile, dataSaver: DataSaver) {
         // If the image URL is empty, do nothing
         if (page.imageUrl == null) {
             return
         }
 
         val digitCount = (download.pages?.size ?: 0).toString().length.coerceAtLeast(3)
-        val filename = "%0${digitCount}d".format(Locale.ENGLISH, page.number)
+        val filename = "%0${digitCount}d".format(Locale.ENGLISH, pageNumber)
         val tmpFile = tmpDir.findFile("$filename.tmp")
 
         // Delete temp file if it exists
@@ -663,17 +666,17 @@ class Downloader(
         try {
             // If the image is already downloaded, do nothing. Otherwise download from network
             val imageUrl = page.imageUrl
-            val file = when {
-                imageFile != null -> imageFile
-                imageUrl != null && chapterCache.isImageInCache(imageUrl) ->
+            if (imageFile == null) {
+                if (imageUrl != null && chapterCache.isImageInCache(imageUrl)) {
                     fileOps.copyImageFromCache(chapterCache.getImageFile(imageUrl), tmpDir, filename)
-                else -> downloadImage(page, download.source, tmpDir, filename, dataSaver)
+                } else {
+                    downloadImage(page, download.source, tmpDir, filename, dataSaver)
+                }
             }
 
-            // When the page is ready, set page path, progress (just in case) and status
+            // When the page is ready, set progress (just in case) and status
             fileOps.splitTallImageIfNeeded(page, tmpDir)
 
-            page.uri = file.uri
             page.progress = 100
             page.status = Page.State.Ready
         } catch (e: Throwable) {

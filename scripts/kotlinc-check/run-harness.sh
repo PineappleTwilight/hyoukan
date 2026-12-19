@@ -580,7 +580,19 @@ for MAIN in "$HARNESS_DIR"/*Harness.kt; do
                 "$REPO_ROOT/domain/src/main/java/tachiyomi/domain/chapter/service/ChapterVisibility.kt"
                 "$REPO_ROOT/domain/src/main/java/tachiyomi/domain/chapter/model/Chapter.kt"
                 "$REPO_ROOT/domain/src/main/java/tachiyomi/domain/chapter/model/BookmarkColor.kt"
+                # tachiyomix 1.7: Chapter's new fields and the number parser it derives chapterNumber from
+                "$REPO_ROOT/domain/src/main/java/tachiyomi/domain/chapter/model/ChapterStats.kt"
+                "$REPO_ROOT/domain/src/main/java/tachiyomi/domain/chapter/model/ChapterThumbnail.kt"
+                "$REPO_ROOT/domain/src/main/java/tachiyomi/domain/chapter/model/ContentAccess.kt"
+                "$REPO_ROOT/domain/src/main/java/tachiyomi/domain/chapter/service/ChapterRecognition.kt"
                 "$REPO_ROOT/domain/src/main/java/tachiyomi/domain/manga/model/Manga.kt"
+                "$REPO_ROOT/domain/src/main/java/tachiyomi/domain/manga/model/ContentRating.kt"
+                "$REPO_ROOT/domain/src/main/java/tachiyomi/domain/manga/model/ExternalLink.kt"
+                "$REPO_ROOT/domain/src/main/java/tachiyomi/domain/manga/model/ExtraInfo.kt"
+                "$REPO_ROOT/domain/src/main/java/tachiyomi/domain/manga/model/MangaRating.kt"
+                "$REPO_ROOT/domain/src/main/java/tachiyomi/domain/manga/model/MangaStats.kt"
+                "$REPO_ROOT/domain/src/main/java/tachiyomi/domain/manga/model/MangaTracker.kt"
+                "$REPO_ROOT/domain/src/main/java/tachiyomi/domain/manga/model/PreferredReadingMode.kt"
                 "$REPO_ROOT/domain/src/main/java/tachiyomi/domain/manga/model/CustomMangaInfo.kt"
                 "$REPO_ROOT/domain/src/main/java/tachiyomi/domain/manga/model/CustomMangaInfoLookup.kt"
                 "$REPO_ROOT/core/common/src/main/kotlin/mihon/core/common/extensions/JsonObject.kt"
@@ -604,6 +616,11 @@ for MAIN in "$HARNESS_DIR"/*Harness.kt; do
             SOURCES+=("$REPO_ROOT/domain/src/main/java/tachiyomi/domain/chapter/service/ChapterVisibility.kt")
             SOURCES+=("$REPO_ROOT/domain/src/main/java/tachiyomi/domain/chapter/model/Chapter.kt")
             SOURCES+=("$REPO_ROOT/domain/src/main/java/tachiyomi/domain/chapter/model/BookmarkColor.kt")
+            # tachiyomix 1.7: Chapter's new fields and the number parser it derives chapterNumber from
+            SOURCES+=("$REPO_ROOT/domain/src/main/java/tachiyomi/domain/chapter/model/ChapterStats.kt")
+            SOURCES+=("$REPO_ROOT/domain/src/main/java/tachiyomi/domain/chapter/model/ChapterThumbnail.kt")
+            SOURCES+=("$REPO_ROOT/domain/src/main/java/tachiyomi/domain/chapter/model/ContentAccess.kt")
+            SOURCES+=("$REPO_ROOT/domain/src/main/java/tachiyomi/domain/chapter/service/ChapterRecognition.kt")
             SOURCES+=("$REPO_ROOT/core/common/src/main/kotlin/mihon/core/common/extensions/JsonObject.kt")
             SOURCES+=("$REPO_ROOT/data/src/main/java/tachiyomi/data/BlacklistColumnAdapter.kt")
             SOURCES+=("$REPO_ROOT/scripts/kotlinc-check/stubs/app/cash/sqldelight/ColumnAdapter.kt") ;;
@@ -633,6 +650,13 @@ for MAIN in "$HARNESS_DIR"/*Harness.kt; do
     if [ "$NAME" = "StorageOverviewHarness" ]; then
         SOURCES+=("$REPO_ROOT/app/src/main/java/eu/kanade/tachiyomi/ui/storage/StorageOverview.kt")
         SOURCES+=("$REPO_ROOT/domain/src/main/java/tachiyomi/domain/manga/model/Manga.kt")
+        SOURCES+=("$REPO_ROOT/domain/src/main/java/tachiyomi/domain/manga/model/ContentRating.kt")
+        SOURCES+=("$REPO_ROOT/domain/src/main/java/tachiyomi/domain/manga/model/ExternalLink.kt")
+        SOURCES+=("$REPO_ROOT/domain/src/main/java/tachiyomi/domain/manga/model/ExtraInfo.kt")
+        SOURCES+=("$REPO_ROOT/domain/src/main/java/tachiyomi/domain/manga/model/MangaRating.kt")
+        SOURCES+=("$REPO_ROOT/domain/src/main/java/tachiyomi/domain/manga/model/MangaStats.kt")
+        SOURCES+=("$REPO_ROOT/domain/src/main/java/tachiyomi/domain/manga/model/MangaTracker.kt")
+        SOURCES+=("$REPO_ROOT/domain/src/main/java/tachiyomi/domain/manga/model/PreferredReadingMode.kt")
         SOURCES+=("$REPO_ROOT/domain/src/main/java/tachiyomi/domain/manga/model/CustomMangaInfo.kt")
         SOURCES+=("$REPO_ROOT/domain/src/main/java/tachiyomi/domain/manga/model/CustomMangaInfoLookup.kt")
         SOURCES+=("$REPO_ROOT/domain/src/main/java/tachiyomi/domain/category/model/Category.kt")

@@ -10,8 +10,10 @@ files moved. See .github/scripts/release_notes.py.
 
 ### New
 
+- Extensions built for the **TachiyomiX 1.7** API now load. Chapter details they provide - text chapter and volume numbers, several scanlators, language, content access, notes, thumbnails and counts - are stored with the chapter, and Settings → Browse has a new **Highest content rating for extensions** option that extensions can read.
 - The library can now be exported as a `.tachibk` backup that **Mihon** or **Komikku** restores (Settings → Data and storage → Library interoperability). This is the way to move the library into those apps: the native backup is not readable there because both apps gave the same field numbers to different data.
-- Three more launcher icons join the set: **Nebula** (a ringed planet over a starfield), **Matcha** (a tea leaf over bamboo), and **Sunset** (a sun over dusk waves). Pick one in Settings → General → App icon & name.
+- Three more launcher icons join the set: **Nebula** (a ringed planet over a starfield), **Matcha** (a tea leaf over bamboo), and **Sunset** (a sun over dusk waves). Pick one in Settings → Appearance → App icon & name.
+- A new **Match app theme to icon** switch (same screen) tints the app with the colours of the selected launcher icon. The palette is generated from the icon itself, so it works on Android 10 and later (and below) instead of only where the system's wallpaper-based dynamic colour exists.
 
 ### Improve
 - The Frozen Book mark sits a little smaller inside the launcher icon, leaving more breathing room around it. The same size is used by the splash screen, the reader loading screen and the notification artwork.
@@ -23,6 +25,7 @@ files moved. See .github/scripts/release_notes.py.
 - AI translation retries a text line that came back empty or low-confidence with a wider crop, an inverted copy of dark text and the other warp interpolation, keeping the most confident read - a clipped box or a dark bubble no longer silently drops a line.
 - When upscaling is enabled for an entry, AI translation now works on the upscaled page instead of the original, so its OCR and typesetting match the image on screen.
 - Translating from Japanese now tells the model that furigana beside a kanji is the same word's reading, so it is translated once instead of twice, and stuttered OCR fragments collapse into one sentence.
+- Reading a local manga takes the volume, language, reading direction and translator credits from its `ComicInfo.xml`, and downloading a chapter writes them back into the file.
 
 ### Fix
 - Restoring a backup made by **Mihon** no longer fails with "backup is corrupted": the fields Mihon added at numbers this app uses for other data (alt titles, banner, a chapter's volume) are skipped instead of aborting the decode. Hyoukan backups are unaffected and keep their exact bytes.

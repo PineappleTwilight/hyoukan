@@ -25,6 +25,7 @@ import tachiyomi.domain.manga.model.MergedMangaReference
 import tachiyomi.domain.manga.model.entryType
 import tachiyomi.domain.manga.model.hasExplicitEntryType
 import tachiyomi.domain.source.model.StubSource
+import tachiyomi.domain.source.model.legacyLang
 import tachiyomi.domain.source.service.SourceManager
 import tachiyomi.i18n.MR
 import tachiyomi.source.local.LocalSource
@@ -78,7 +79,7 @@ object PageLoaderRegistry {
             "Reader: choosing a page loader for '${request.chapter.chapter.name}' " +
                 "(chapter url=${request.chapter.chapter.url}) from " +
                 "source=${request.source::class.java.simpleName}#${request.source.id} " +
-                "lang=${request.source.lang} isTextSource=${request.source is TextSource}"
+                "lang=${request.source.legacyLang} isTextSource=${request.source is TextSource}"
         }
         for (provider in providers.sortedBy { it.order }) {
             val loader = runCatching { provider.create(request) }.getOrNull()

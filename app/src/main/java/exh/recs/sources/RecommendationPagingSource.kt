@@ -18,6 +18,7 @@ import tachiyomi.data.source.BaseSourcePagingSource
 import tachiyomi.data.source.NoResultsException
 import tachiyomi.domain.manga.interactor.NetworkToLocalManga
 import tachiyomi.domain.manga.model.Manga
+import tachiyomi.domain.source.model.legacyLang
 import tachiyomi.domain.source.service.SourceManager
 import tachiyomi.domain.track.interactor.GetTracks
 import tachiyomi.i18n.sy.SYMR
@@ -140,7 +141,7 @@ class RecommendationSource(
     fun isComickSource(): Boolean = id in COMICK_IDS
 
     override val name: String by lazy { delegate?.name ?: "Recommends Source" }
-    override val lang: String by lazy { delegate?.lang ?: "all" }
+    override val lang: String by lazy { delegate?.legacyLang ?: "all" }
     override val supportsLatest by lazy { delegate?.supportsLatest ?: false }
 
     override suspend fun getMangaUpdate(

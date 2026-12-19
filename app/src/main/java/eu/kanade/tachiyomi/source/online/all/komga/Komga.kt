@@ -212,7 +212,6 @@ class Komga(
         val pages = with(json) { response.parseAs<List<PageDto>>() }
         return pages.sortedBy { it.number }.map { page ->
             Page(
-                index = page.number,
                 imageUrl = pageUrlWithConvert(chapter.url, page),
             )
         }

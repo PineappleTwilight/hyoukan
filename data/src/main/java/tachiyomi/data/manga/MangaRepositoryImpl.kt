@@ -12,8 +12,14 @@ import tachiyomi.core.common.util.lang.toLong
 import tachiyomi.core.common.util.system.logcat
 import tachiyomi.data.BlacklistColumnAdapter
 import tachiyomi.data.DatabaseHandler
+import tachiyomi.data.ExternalLinksColumnAdapter
+import tachiyomi.data.ExtraInfoColumnAdapter
+import tachiyomi.data.MangaRatingColumnAdapter
+import tachiyomi.data.MangaStatsColumnAdapter
+import tachiyomi.data.MangaTrackersColumnAdapter
 import tachiyomi.data.MemoColumnAdapter
 import tachiyomi.data.StringListColumnAdapter
+import tachiyomi.data.StringListJsonColumnAdapter
 import tachiyomi.data.UpdateStrategyColumnAdapter
 import tachiyomi.domain.category.model.Category
 import tachiyomi.domain.library.model.LibraryManga
@@ -291,6 +297,19 @@ class MangaRepositoryImpl(
                     scanlatorRangeRules = it.scanlatorRangeRules,
                     isLightNovel = it.isLightNovel,
                     // KMK <--
+                    // KMK --> tachiyomix 1.7 source metadata
+                    remoteAltTitles = it.altTitles,
+                    remoteBanner = it.banner,
+                    remoteLanguage = it.language,
+                    remoteOriginalLanguage = it.originalLanguage,
+                    remoteContentRating = it.contentRating?.code?.toLong(),
+                    remoteRating = it.rating,
+                    remoteReadingMode = it.preferredReadingMode?.code?.toLong(),
+                    remoteExternalLinks = it.externalLinks,
+                    remoteExtraInfo = it.extraInfo,
+                    remoteTrackers = it.trackers,
+                    remoteStats = it.stats,
+                    // KMK <--
                     mapper = MangaMapper::mapManga,
                 )
                     .executeAsOne()
@@ -343,6 +362,19 @@ class MangaRepositoryImpl(
                     rereadStartedAt = value.rereadStartedAt,
                     scanlatorRangeRules = value.scanlatorRangeRules?.let(StringListColumnAdapter::encode),
                     isLightNovel = value.isLightNovel,
+                    // KMK <--
+                    // KMK --> tachiyomix 1.7 source metadata
+                    remoteAltTitles = value.altTitles?.let(StringListJsonColumnAdapter::encode),
+                    remoteBanner = value.banner,
+                    remoteLanguage = value.language,
+                    remoteOriginalLanguage = value.originalLanguage,
+                    remoteContentRating = value.contentRating?.code?.toLong(),
+                    remoteRating = value.rating?.let(MangaRatingColumnAdapter::encode),
+                    remoteReadingMode = value.preferredReadingMode?.code?.toLong(),
+                    remoteExternalLinks = value.externalLinks?.let(ExternalLinksColumnAdapter::encode),
+                    remoteExtraInfo = value.extraInfo?.let(ExtraInfoColumnAdapter::encode),
+                    remoteTrackers = value.trackers?.let(MangaTrackersColumnAdapter::encode),
+                    remoteStats = value.stats?.let(MangaStatsColumnAdapter::encode),
                     // KMK <--
                     mangaId = value.id,
                 )

@@ -120,7 +120,7 @@ internal class HttpPageLoader(
         // SY -->
         val rp = pages.mapIndexed { index, page ->
             // Don't trust sources and use our own indexing
-            ReaderPage(index, page.url, page.imageUrl)
+            ReaderPage(index, page.url, page.imageUrl, page.musicKey)
         }
         if (readerPreferences.aggressivePageLoading().get()) {
             rp.forEach {
@@ -238,7 +238,7 @@ internal class HttpPageLoader(
                 try {
                     // Convert to pages without reader information. Page lists stay dense and whole:
                     // large-image tiling belongs to the decoder/renderer, not the source model.
-                    val pagesToSave = pages.map { Page(it.index, it.url, it.imageUrl) }
+                    val pagesToSave = pages.map { Page(it.index, it.url, it.imageUrl, it.musicKey) }
                     chapterCache.putPageListToCache(chapter.chapter.toDomainChapter()!!, pagesToSave)
                 } catch (e: Throwable) {
                     if (e is CancellationException) {

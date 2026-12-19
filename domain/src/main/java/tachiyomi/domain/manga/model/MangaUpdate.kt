@@ -27,6 +27,19 @@ data class MangaUpdate(
     val version: Long? = null,
     val notes: String? = null,
     val memo: JsonObject? = null,
+    // KMK --> tachiyomix 1.7 source metadata
+    val altTitles: List<String>? = null,
+    val banner: String? = null,
+    val language: String? = null,
+    val originalLanguage: String? = null,
+    val contentRating: ContentRating? = null,
+    val rating: MangaRating? = null,
+    val preferredReadingMode: PreferredReadingMode? = null,
+    val externalLinks: List<ExternalLink>? = null,
+    val extraInfo: List<ExtraInfo>? = null,
+    val trackers: Map<MangaTracker, String>? = null,
+    val stats: MangaStats? = null,
+    // KMK <--
     // KMK -->
     val scanlatorPriority: List<String>? = null,
     val blacklistedChapters: List<String>? = null,
@@ -65,5 +78,18 @@ fun Manga.toMangaUpdate(): MangaUpdate {
         version = version,
         notes = notes,
         memo = memo,
+        // KMK --> tachiyomix 1.7 source metadata
+        altTitles = altTitles,
+        banner = banner,
+        language = language,
+        originalLanguage = originalLanguage,
+        contentRating = contentRating,
+        rating = rating,
+        preferredReadingMode = preferredReadingMode,
+        externalLinks = externalLinks,
+        extraInfo = extraInfo,
+        trackers = trackers,
+        stats = stats,
+        // KMK <--
     )
 }
