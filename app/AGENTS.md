@@ -259,6 +259,18 @@ Code in `eu.kanade.tachiyomi.data.backup.{create,restore}`:
   merged entries**: `restoreEntries` clears the buffer in its `finally`, so a merged chunk
   written with a partial buffer still pending used to silently drop the tail of the library
   (everything when `entries.size % 250 != 0`) and stop the progress bar short of 100%.
+- Cross-app export (issue #194): the backup schema has diverged from Mihon's - its 114/115 and
+  the chapter's 14 are alt titles, banner and volume, which this fork writes as next update,
+  fetch interval and bookmark colour, so a Hyoukan backup fails Mihon's decode ("backup is
+  corrupted"). `data/export/LibraryBackupFormat` writes only the field numbers both apps agree
+  on, plus the target's own extras (106/109 for Komikku, 113 for Mihon), and
+  `LibraryInteropExporter.exportBackup` streams it. Do not "fix" the native backup by
+  renumbering our fields: that breaks every existing Hyoukan and Komikku backup.
+- The same divergence breaks the other direction, so `BackupReader.readEntry` runs
+  `removeForeignFieldShapes` (`BackupEntryCompat.kt`) before decoding: it drops only the foreign
+  wire shapes at the shared numbers (114/115, chapter 14) and returns the entry bytes unchanged
+  when there are none. The foreign values have no column here and are deliberately not
+  remapped; Mihon's 113 (next update) still reads as this fork's last update.
 
 ## Database maintenance and recovery
 

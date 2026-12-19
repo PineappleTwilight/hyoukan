@@ -722,6 +722,9 @@ for MAIN in "$HARNESS_DIR"/*Harness.kt; do
             "$REPO_ROOT/app/src/main/java/eu/kanade/tachiyomi/data/backup/create/BackupEntryStream.kt"
             "$REPO_ROOT/app/src/main/java/eu/kanade/tachiyomi/data/backup/create/BackupOutputCleanup.kt"
             "$REPO_ROOT/app/src/main/java/eu/kanade/tachiyomi/data/backup/BackupReader.kt"
+            # The reader's varint helpers and the foreign-field filter live here; the filter is
+            # part of readEntry now, so the harness walks the same code a restore does.
+            "$REPO_ROOT/app/src/main/java/eu/kanade/tachiyomi/data/backup/BackupEntryCompat.kt"
             # BackupReader's decode of an entry and of the metadata goes through the generated
             # serializers, which need the domain model tree and the serialization plugin. The stub
             # carries the field numbers the reader walks so its framing and ceilings run here; the

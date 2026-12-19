@@ -57,6 +57,7 @@ import eu.kanade.tachiyomi.data.backup.create.BackupCreateJob
 import eu.kanade.tachiyomi.data.backup.restore.BackupRestoreJob
 import eu.kanade.tachiyomi.data.database.DatabaseExporter
 import eu.kanade.tachiyomi.data.download.DownloadBulkDelete
+import eu.kanade.tachiyomi.data.export.LibraryBackupFormat
 import eu.kanade.tachiyomi.data.export.LibraryExporter
 import eu.kanade.tachiyomi.data.export.LibraryExporter.ExportOptions
 import eu.kanade.tachiyomi.data.export.LibraryInteropExporter
@@ -666,9 +667,10 @@ data object SettingsDataRoute : NavKey, SearchableRoute {
     }
     // KMK <--
 
-    // KMK --> Kototoro/Usagi/Aniyomi interop (#106). Off by default: the switch gates both the
-    // extra import formats and these export buttons, so a reader who never turns it on sees a
-    // settings screen that is exactly what it was.
+    // KMK --> Kototoro/Usagi/Aniyomi interop (#106) plus the Mihon/Komikku backup exports
+    // (issue #194). Off by default: the switch gates both the extra import formats and these
+    // export buttons, so a reader who never turns it on sees a settings screen that is exactly
+    // what it was.
     @Composable
     private fun getInteropGroup(backupPreferences: BackupPreferences): Preference.PreferenceGroup {
         val context = LocalContext.current
@@ -677,12 +679,15 @@ data object SettingsDataRoute : NavKey, SearchableRoute {
         val exporter = remember { globalAppGraph.libraryInteropExporter }
 
         @Composable
-        fun exportLauncher(target: LibraryInteropFormat.Target) = rememberLauncherForActivityResult(
-            ActivityResultContracts.CreateDocument("application/zip"),
+        fun exportLauncher(
+            mimeType: String,
+            export: suspend (Uri) -> LibraryInteropExporter.Result,
+        ) = rememberLauncherForActivityResult(
+            ActivityResultContracts.CreateDocument(mimeType),
         ) { uri ->
             if (uri == null) return@rememberLauncherForActivityResult
             scope.launch {
-                when (val result = withIOContext { exporter.export(target, uri) }) {
+                when (val result = withIOContext { export(uri) }) {
                     is LibraryInteropExporter.Result.Success ->
                         context.toast(
                             context.stringResource(
@@ -700,8 +705,18 @@ data object SettingsDataRoute : NavKey, SearchableRoute {
             }
         }
 
-        val kototoroExport = exportLauncher(LibraryInteropFormat.Target.KOTOTORO)
-        val usagiExport = exportLauncher(LibraryInteropFormat.Target.USAGI)
+        val kototoroExport = exportLauncher("application/zip") {
+            exporter.export(LibraryInteropFormat.Target.KOTOTORO, it)
+        }
+        val usagiExport = exportLauncher("application/zip") {
+            exporter.export(LibraryInteropFormat.Target.USAGI, it)
+        }
+        val mihonExport = exportLauncher("application/octet-stream") {
+            exporter.exportBackup(LibraryBackupFormat.Target.MIHON, it)
+        }
+        val komikkuExport = exportLauncher("application/octet-stream") {
+            exporter.exportBackup(LibraryBackupFormat.Target.KOMIKKU, it)
+        }
 
         return Preference.PreferenceGroup(
             title = stringResource(KMR.strings.library_interop),
@@ -722,6 +737,18 @@ data object SettingsDataRoute : NavKey, SearchableRoute {
                     subtitle = if (enabled) stringResource(KMR.strings.library_interop_export_summary) else null,
                     enabled = enabled,
                     onClick = { usagiExport.launch(LibraryInteropFormat.Target.USAGI.fileName) },
+                ),
+                Preference.PreferenceItem.TextPreference(
+                    title = stringResource(KMR.strings.library_interop_export_mihon),
+                    subtitle = if (enabled) stringResource(KMR.strings.library_interop_export_backup_summary) else null,
+                    enabled = enabled,
+                    onClick = { mihonExport.launch(LibraryBackupFormat.Target.MIHON.fileName) },
+                ),
+                Preference.PreferenceItem.TextPreference(
+                    title = stringResource(KMR.strings.library_interop_export_komikku),
+                    subtitle = if (enabled) stringResource(KMR.strings.library_interop_export_backup_summary) else null,
+                    enabled = enabled,
+                    onClick = { komikkuExport.launch(LibraryBackupFormat.Target.KOMIKKU.fileName) },
                 ),
             ),
         )

@@ -6,7 +6,6 @@ import kotlinx.serialization.DeserializationStrategy
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.protobuf.ProtoBuf
 import okio.Buffer
-import okio.BufferedSink
 import okio.BufferedSource
 import java.io.IOException
 
@@ -84,7 +83,9 @@ class BackupReader(
 
     fun readEntry(): BackupManga {
         val bytes = source.readByteArray(takeEntryLength())
-        return decode(BackupManga.serializer(), bytes)
+        // Drop the fields a foreign app writes at numbers this fork uses for another type, so a
+        // Mihon backup restores instead of failing on the first wire-type mismatch (issue #194).
+        return decode(BackupManga.serializer(), removeForeignFieldShapes(bytes))
     }
 
     fun skipEntry() {
@@ -113,44 +114,6 @@ class BackupReader(
         }
     }
 }
-
-private fun BufferedSource.readVarint(): Long {
-    var result = 0L
-    for (shift in 0 until Long.SIZE_BITS step 7) {
-        val byte = readByte().toInt()
-        result = result or ((byte and 0x7F).toLong() shl shift)
-        if ((byte and 0x80) == 0) return result
-    }
-    throw IOException("Malformed varint")
-}
-
-private fun BufferedSource.readLength(max: Long): Long {
-    val length = readVarint()
-    if (length !in 0..max) throw IOException("Invalid length $length (limit $max)")
-    return length
-}
-
-/**
- * Writes [value] back out as a varint, so a tag or length read off the source can be copied into
- * the metadata buffer unchanged.
- *
- * Only the reader needs this, but it is the writing half of [readVarint] and belongs beside it: the
- * metadata buffer has to hold bytes that are byte-for-byte what the file held, so it re-emits the
- * tag verbatim rather than re-encoding a field it deliberately knows nothing about.
- */
-private fun BufferedSink.writeVarint(value: Long) {
-    var remaining = value
-    while ((remaining and 0x7FL.inv()) != 0L) {
-        writeByte((remaining and 0x7F).toInt() or 0x80)
-        remaining = remaining ushr 7
-    }
-    writeByte(remaining.toInt())
-}
-
-private const val WIRE_TYPE_VARINT = 0
-private const val WIRE_TYPE_FIXED64 = 1
-private const val WIRE_TYPE_LENGTH_DELIMITED = 2
-private const val WIRE_TYPE_FIXED32 = 5
 
 // Backup.backupManga is field 1, and each entry is length-delimited
 private const val ENTRY_TAG = 1L shl 3 or WIRE_TYPE_LENGTH_DELIMITED.toLong()

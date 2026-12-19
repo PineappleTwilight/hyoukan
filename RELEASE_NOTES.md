@@ -10,6 +10,8 @@ files moved. See .github/scripts/release_notes.py.
 
 ### New
 
+- The library can now be exported as a `.tachibk` backup that **Mihon** or **Komikku** restores (Settings → Data and storage → Library interoperability). This is the way to move the library into those apps: the native backup is not readable there because both apps gave the same field numbers to different data.
+
 ### Improve
 - AI translation now lays translated text out with Android's own text engine, so wrapping, centering, kerning and mixed Japanese/Latin or right-to-left lines behave like every other text surface instead of being placed character by character.
 - AI translation has an **Auto** text-colour option that matches the original lettering's colour (including coloured shouting and white-on-black bubbles) and picks an outline that stays readable on the paper behind it.
@@ -19,6 +21,7 @@ files moved. See .github/scripts/release_notes.py.
 - Translating from Japanese now tells the model that furigana beside a kanji is the same word's reading, so it is translated once instead of twice, and stuttered OCR fragments collapse into one sentence.
 
 ### Fix
+- Restoring a backup made by **Mihon** no longer fails with "backup is corrupted": the fields Mihon added at numbers this app uses for other data (alt titles, banner, a chapter's volume) are skipped instead of aborting the decode. Hyoukan backups are unaffected and keep their exact bytes.
 - AI translation now actually removes the original text before typesetting: the engine reconstructed a clean background and the result was discarded, so the source text stayed visible underneath the translation.
 - Translated text is now sized to the original glyphs again. It was measured from the detector's shrunken text kernel (3–4× thinner than the real glyphs), which capped every translation at the smallest font size.
 - Tilted speech bubbles no longer get their translation squeezed into a zero-size box at the page corner; the typesetter derives the rotated box when the caller only supplies text lines.

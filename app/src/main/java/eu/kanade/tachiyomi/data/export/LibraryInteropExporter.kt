@@ -7,13 +7,20 @@ import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
 import eu.kanade.tachiyomi.BuildConfig
 import eu.kanade.tachiyomi.data.backup.create.BackupOptions
+import eu.kanade.tachiyomi.data.backup.create.BackupStreamWrite
 import eu.kanade.tachiyomi.data.backup.create.creators.MangaBackupCreator
+import eu.kanade.tachiyomi.data.backup.create.creators.SourcesBackupCreator
 import eu.kanade.tachiyomi.data.backup.models.BackupManga
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import logcat.LogPriority
+import okio.buffer
+import okio.gzip
+import okio.sink
 import tachiyomi.core.common.util.system.logcat
 import tachiyomi.domain.category.interactor.GetCategories
+import tachiyomi.domain.category.model.Category
 import tachiyomi.domain.manga.interactor.GetFavorites
 import tachiyomi.domain.manga.model.Manga
 import tachiyomi.domain.manga.repository.MangaRepository
@@ -86,6 +93,72 @@ class LibraryInteropExporter(
             Result.Success(Summary(exportedEntries = books.size, exportedCategories = categories.size))
         } catch (e: Throwable) {
             logcat(LogPriority.ERROR, e) { "Interop export to $target failed" }
+            Result.Failed(e)
+        }
+    }
+
+    /**
+     * Writes the library as the `.tachibk` backup [target] restores (issue #194).
+     *
+     * Only the fields the target app declares are written (see [LibraryBackupFormat]): the native
+     * backup is unreadable there because Mihon gave 114/115 - and the chapter's 14 - to different
+     * fields than this fork did. App settings, extension stores and source preferences stay
+     * behind: another app cannot use this app's preference keys, and tracker credentials must not
+     * travel. What does travel is the library itself - entries, categories, chapters, tracking and
+     * reading history.
+     */
+    suspend fun exportBackup(target: LibraryBackupFormat.Target, uri: Uri): Result = withContext(Dispatchers.IO) {
+        val mangas = getFavorites.await()
+        if (mangas.isEmpty()) return@withContext Result.EmptyLibrary
+
+        try {
+            val backupOptions = BackupOptions(
+                libraryEntries = true,
+                categories = true,
+                chapters = true,
+                tracking = true,
+                history = true,
+                readEntries = false,
+                appSettings = false,
+                extensionStores = false,
+                sourceSettings = false,
+                privateSettings = false,
+                // Komikku restores the edited metadata; Mihon has no field for it.
+                customInfo = target == LibraryBackupFormat.Target.KOMIKKU,
+                savedSearchesFeeds = false,
+                customCovers = false,
+            )
+            val backupMangas = MangaBackupCreator()(mangas, backupOptions)
+            // getCategories is already ordered by the stored order; filtering the system
+            // category leaves the list whose index becomes the export's order key. The key only
+            // joins an entry to its categories inside this file, so renumbering it is safe - and
+            // necessary, because per-parent sort values repeat once subcategories exist.
+            val categories = getCategories.await().filterNot(Category::isSystemCategory)
+            val categoryOrderById = categories.toLibraryBackupCategoryOrder()
+            val sources = SourcesBackupCreator().fromLibrary(mangas)
+
+            val stream = context.contentResolver.openOutputStream(uri)
+                ?: throw IOException("Could not open the picked file for writing")
+            stream.sink().gzip().buffer().use { compressed ->
+                val write = BackupStreamWrite(compressed)
+                backupMangas.forEach { manga ->
+                    write.writeEntry(
+                        LibraryBackupFormat.encodeEntry(target, manga.toLibraryBackup(categoryOrderById)),
+                    )
+                }
+                write.writeRest(
+                    LibraryBackupFormat.encodeRest(
+                        categories = categories.toLibraryBackupCategories(),
+                        sources = sources.map { it.toLibraryBackup() },
+                    ),
+                )
+            }
+            Result.Success(
+                Summary(exportedEntries = backupMangas.size, exportedCategories = categories.size),
+            )
+        } catch (e: Throwable) {
+            if (e is CancellationException) throw e
+            logcat(LogPriority.ERROR, e) { "Backup export to $target failed" }
             Result.Failed(e)
         }
     }

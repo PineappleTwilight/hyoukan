@@ -737,10 +737,13 @@
   <string name="database_recovery_no_backup">The library database failed its integrity check, but no database backup is available. Nothing has been changed.</string>
   <string name="database_recovery_restore_quit">Restore and quit</string>
   <string name="library_interop">Library interoperability</string>
-  <string name="library_interop_summary">Import from and export to Kototoro, Usagi and Aniyomi. Off by default; turning it on adds those formats to library import and shows the two export actions.</string>
+  <string name="library_interop_summary">Import from and export to Kototoro, Usagi and Aniyomi, and export a backup Mihon or Komikku can restore. Off by default; turning it on adds those formats to library import and shows the export actions.</string>
   <string name="library_interop_export_kototoro">Export to Kototoro</string>
   <string name="library_interop_export_usagi">Export to Usagi</string>
+  <string name="library_interop_export_mihon">Export to Mihon</string>
+  <string name="library_interop_export_komikku">Export to Komikku</string>
   <string name="library_interop_export_summary">Writes a backup in the Kotatsu-compatible format: entries, categories, covers and the last read chapter of each series.</string>
+  <string name="library_interop_export_backup_summary">Writes a .tachibk backup Mihon or Komikku can restore: entries, categories, chapters, tracking and reading history.</string>
   <string name="library_interop_export_done">Exported %1$d entries</string>
   <string name="library_interop_export_empty">The library has no entries to export</string>
   <string name="library_interop_export_failed">Export failed</string>
