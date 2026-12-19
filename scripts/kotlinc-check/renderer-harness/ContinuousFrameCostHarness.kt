@@ -128,6 +128,37 @@ private fun checkZeroHeightBoundary() {
     println("ok: zero-height page stops a large fling at its top without carrying the remainder")
 }
 
+private fun checkUnsizedRunDoesNotExtendTheWalk() {
+    // A chapter boundary starts as a run of unmeasured pages: fresh shells whose height is
+    // still 0. scrollBy cannot advance past the first one (WAIT_FOR_SIZE), so walking on only
+    // creates and evicts the whole 24-page cap every frame - the churn that decoded the same
+    // pages 40+ times on the emulator.
+    val fixture = FrameFixture(listOf(1_000) + List(40) { 0 })
+    fixture.capture()
+    println(
+        "measured: unsized run after the anchor fetched=${fixture.fetchCalls} " +
+            "below=${fixture.state.pagesBelow}",
+    )
+    check(fixture.fetchCalls <= 3) {
+        "An unsized page after the anchor must end the forward walk, " +
+            "but it fetched ${fixture.fetchCalls} pages"
+    }
+    check(fixture.state.pagesBelow <= 1) {
+        "An unsized run must not inflate pagesBelow into the decode window: ${fixture.state.pagesBelow}"
+    }
+}
+
+private fun checkUnsizedAnchorStillReachesVisiblePages() {
+    // The anchor itself may be unsized (a live Compose loader). Its neighbours are already on
+    // screen below it, so the walk must still reach them.
+    val fixture = FrameFixture(listOf(0, 1_000, 1_000, 1_000))
+    fixture.capture()
+    check(fixture.fetchCalls >= 3) {
+        "The walk must still reach past an unsized anchor, but it fetched ${fixture.fetchCalls} pages"
+    }
+    println("ok: an unsized anchor does not hide the pages already visible below it")
+}
+
 private fun checkDocumentEndAndBackwardClamp() {
     val fixture = FrameFixture(List(3) { 1_000 })
     fixture.state.renderer.height = 1_200
@@ -183,6 +214,8 @@ fun main() {
 
         val (unchangedFetches, movingFetches) = measureSteadyState()
         checkZeroHeightBoundary()
+        checkUnsizedRunDoesNotExtendTheWalk()
+        checkUnsizedAnchorStillReachesVisiblePages()
         checkDocumentEndAndBackwardClamp()
         checkResizeAndDecodeGrowth()
 
