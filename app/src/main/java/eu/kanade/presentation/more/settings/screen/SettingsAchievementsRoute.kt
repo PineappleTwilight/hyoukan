@@ -1,5 +1,8 @@
 package eu.kanade.presentation.more.settings.screen
 
+import android.os.SystemClock
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -27,6 +30,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.navigation3.runtime.NavKey
@@ -47,6 +52,7 @@ import tachiyomi.i18n.MR
 import tachiyomi.i18n.kmk.KMR
 import tachiyomi.presentation.core.i18n.stringResource
 import tachiyomi.presentation.core.util.collectAsState
+import kotlin.math.abs
 
 @Serializable
 data object SettingsAchievementsRoute : NavKey, SearchableRoute {
@@ -56,15 +62,24 @@ data object SettingsAchievementsRoute : NavKey, SearchableRoute {
 
     @Composable
     override fun getPreferences(): List<Preference> {
-        return listOf(
-            getHeader(),
+        // Revealed by the Konami code: the Herobrine row is not in the list until the egg is
+        // entered, and it stays after being used ("try to remove it again").
+        var showHerobrine by remember { mutableStateOf(false) }
+        return listOfNotNull(
+            getHeader(onKonami = { showHerobrine = true }),
             getGeneralGroup(),
             getAchievementsGridGroup(),
+            if (showHerobrine) getHerobrineGroup() else null,
         )
     }
 
     @Composable
-    private fun getHeader(): Preference.PreferenceGroup {
+    private fun getHeader(onKonami: () -> Unit): Preference.PreferenceGroup {
+        val manager = remember { globalAppGraph.achievementManager }
+        val konami = remember { KonamiDetector() }
+        val rapidTaps = remember { RapidTapDetector() }
+        val scope = rememberCoroutineScope()
+        var flicker by remember { mutableStateOf(false) }
         return Preference.PreferenceGroup(
             title = "",
             preferenceItems = persistentListOf(
@@ -77,15 +92,100 @@ data object SettingsAchievementsRoute : NavKey, SearchableRoute {
                         val countableTotal = Achievements.countable.size
                         val countableUnlocked = unlockedSet.count { Achievements.forId(it)?.countsTowardsProgress == true }
                         val stats = prefs.computeStats(countableTotal)
-                        AchievementsHeaderCompact(
-                            stats = stats,
-                            unlocked = countableUnlocked,
-                            total = countableTotal,
-                        )
+                        Box(
+                            modifier = Modifier
+                                .alpha(if (flicker) 0.35f else 1f)
+                                .achievementEggGestures(
+                                    onTap = {
+                                        if (rapidTaps.tap(SystemClock.uptimeMillis())) {
+                                            // The "flicker" is real, then the unlock lands.
+                                            scope.launch {
+                                                repeat(3) {
+                                                    flicker = true
+                                                    delay(70)
+                                                    flicker = false
+                                                    delay(70)
+                                                }
+                                                manager.tryUnlockDirect("secret_alt_f4")
+                                            }
+                                        }
+                                        if (konami.input(EggGesture.TAP)) {
+                                            manager.tryUnlockDirect("secret_konami")
+                                            onKonami()
+                                        }
+                                    },
+                                    onSwipe = { gesture ->
+                                        if (konami.input(gesture)) {
+                                            manager.tryUnlockDirect("secret_konami")
+                                            onKonami()
+                                        }
+                                    },
+                                ),
+                        ) {
+                            AchievementsHeaderCompact(
+                                stats = stats,
+                                unlocked = countableUnlocked,
+                                total = countableTotal,
+                            )
+                        }
                     },
                 ),
             ),
         )
+    }
+
+    @Composable
+    private fun getHerobrineGroup(): Preference.PreferenceGroup {
+        val context = LocalContext.current
+        return Preference.PreferenceGroup(
+            title = "???",
+            preferenceItems = persistentListOf(
+                Preference.PreferenceItem.TextPreference(
+                    title = stringResource(KMR.strings.achievement_herobrine_row),
+                    subtitle = stringResource(KMR.strings.achievement_herobrine_subtitle),
+                    onClick = {
+                        globalAppGraph.achievementManager.tryUnlockDirect("secret_herobrine")
+                        context.toast(KMR.strings.achievement_herobrine_removed)
+                    },
+                ),
+            ),
+        )
+    }
+
+    /**
+     * Feeds swipes and taps to the easter-egg detectors without consuming them, so the list
+     * still scrolls under the header. Raw position deltas are used rather than
+     * [androidx.compose.ui.input.pointer.PointerInputChange.positionChange], which reads as zero
+     * once the scrollable parent has consumed the drag.
+     */
+    private fun Modifier.achievementEggGestures(
+        onTap: () -> Unit,
+        onSwipe: (EggGesture) -> Unit,
+    ): Modifier = pointerInput(Unit) {
+        // Keyed on Unit on purpose: the lambdas are recreated on every recomposition (the
+        // flicker animation recomposes this header), and a lambda key would restart the
+        // pointer handler mid-gesture. What they close over - the remembered detectors, the
+        // manager and the state setter - is stable for the screen's lifetime.
+        val slop = viewConfiguration.touchSlop
+        awaitEachGesture {
+            val down = awaitFirstDown(requireUnconsumed = false)
+            var total = Offset.Zero
+            while (true) {
+                val change = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: break
+                if (!change.pressed) break
+                total += change.position - change.previousPosition
+            }
+            if (total.getDistance() > slop) {
+                val gesture = if (abs(total.x) > abs(total.y)) {
+                    if (total.x > 0) EggGesture.RIGHT else EggGesture.LEFT
+                } else {
+                    if (total.y > 0) EggGesture.DOWN else EggGesture.UP
+                }
+                onSwipe(gesture)
+            } else {
+                onTap()
+            }
+        }
     }
 
     @Composable
@@ -253,9 +353,12 @@ data object SettingsAchievementsRoute : NavKey, SearchableRoute {
     }
 
     @Composable
-    private fun rememberUnlockedSet(raw: String): Set<String> {
-        if (raw.isBlank()) return emptySet()
-        return raw.split(",").map { it.trim() }.filter { it.isNotBlank() }.toSet()
+    private fun rememberUnlockedSet(raw: String): Set<String> = remember(raw) {
+        if (raw.isBlank()) {
+            emptySet()
+        } else {
+            raw.split(",").map { it.trim() }.filter { it.isNotBlank() }.toSet()
+        }
     }
 
     @Composable

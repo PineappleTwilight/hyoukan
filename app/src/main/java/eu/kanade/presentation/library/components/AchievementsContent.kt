@@ -140,9 +140,12 @@ fun AchievementsContent(
 }
 
 @Composable
-private fun rememberUnlockedSet(raw: String): Set<String> {
-    if (raw.isBlank()) return emptySet()
-    return raw.split(",").map { it.trim() }.filter { it.isNotBlank() }.toSet()
+private fun rememberUnlockedSet(raw: String): Set<String> = remember(raw) {
+    if (raw.isBlank()) {
+        emptySet()
+    } else {
+        raw.split(",").map { it.trim() }.filter { it.isNotBlank() }.toSet()
+    }
 }
 
 @Composable

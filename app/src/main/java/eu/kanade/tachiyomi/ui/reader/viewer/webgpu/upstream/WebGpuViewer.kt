@@ -697,6 +697,13 @@ open class WebGpuViewer(
                 cleanupImage(page.imagePage)
                 val action = recoveredPageAction(wasCurrent = currentPage === page, requeue = requeue)
                 if (action.installReplacement) {
+                    // KMK --> A page that was stuck and is being replaced by a live one is the
+                    // rescue the "GPU Survivor" achievement counts. Nothing else produced its
+                    // counter, so it could never be earned.
+                    runCatching {
+                        mihon.app.di.globalAppGraph.achievementManager.incrementCounter("webgpu_rescues")
+                    }
+                    // KMK <--
                     val replacement = getPage(page.page) as ViewerReaderPage
                     if (action.updateCurrent) currentPage = replacement
                     if (action.queue) queueForDecode(replacement, prioritize = true)

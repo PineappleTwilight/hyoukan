@@ -2,7 +2,9 @@ package eu.kanade.tachiyomi.data.achievement
 
 import eu.kanade.domain.connections.service.ConnectionsPreferences
 import eu.kanade.domain.connections.service.WebhookPreferences
+import eu.kanade.domain.track.service.TrackPreferences
 import eu.kanade.domain.ui.UiPreferences
+import eu.kanade.tachiyomi.data.track.TrackerManager
 import eu.kanade.tachiyomi.ui.reader.setting.ReaderPreferences
 import exh.log.xLogE
 import exh.yakuyomi.TranslationPreferences
@@ -45,6 +47,8 @@ class FeatureAchievementHooks(
     private val libraryPreferences: LibraryPreferences,
     // KMK --> Tracker-connect achievements: they count the trackers the DB actually holds.
     private val trackRepository: TrackRepository,
+    private val trackPreferences: TrackPreferences,
+    private val trackerManager: TrackerManager,
     // KMK <--
 ) {
 
@@ -61,13 +65,29 @@ class FeatureAchievementHooks(
                 }
             }.onFailure { xLogE("Tracker-connect achievement watcher failed", it) }
         }
+        // Logged-in accounts, not just tracked rows: connecting a service writes no manga_sync
+        // row until a manga is tracked, so the DB watcher alone never saw a login. This is the
+        // same count the tracking settings show, and it re-emits on every login and logout.
+        scope.launch {
+            runCatching {
+                trackerManager.loggedInTrackersFlow().collect { trackers ->
+                    manager.onTrackerConnected(trackers.size)
+                }
+            }.onFailure { xLogE("Tracker-login achievement watcher failed", it) }
+        }
+        // "Definitive source": a preferred tracker per manga or category is a stored choice, so
+        // it is watched like the other settings - seeded, so one restored from a backup counts.
+        watch(scope, { trackPreferences.preferredTrackerForManga() }, { it.isNotBlank() }, "definitive_tracker")
+        watch(scope, { trackPreferences.preferredTrackerForCategory() }, { it.isNotBlank() }, "definitive_tracker")
         // KMK <--
         watch(scope, { uiPreferences.censorLewdManga() }, { it }, "censor_toggle")
         watch(scope, { connectionsPreferences.enableDiscordRPC() }, { it }, "discord_rpc")
         watch(scope, { readerPreferences.chapterCompletionSound() }, { it }, "moan_enabled")
         watch(scope, { translationPreferences.autoTranslateOnDownload() }, { it }, "mtl_auto_download")
         watch(scope, { webhookPreferences.enabled() }, { it }, "webhook")
-        watch(scope, { libraryPreferences.smartScanlatorMerge() }, { it }, "smart_filter")
+        // Seeded: smart scanlator merge ships enabled, so a seed read would hand this out at
+        // every start to users who never touched it. Only a user's own change to true counts.
+        watch(scope, { libraryPreferences.smartScanlatorMerge() }, { it }, "smart_filter", seeded = false)
         watch(
             scope,
             { libraryPreferences.displayMode() },

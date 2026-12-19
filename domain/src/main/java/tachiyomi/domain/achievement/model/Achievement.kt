@@ -189,7 +189,6 @@ object Achievements {
             a("sources_ten", "Source Conqueror", "Add 10 sources", AchievementTier.GOLD, AchievementCategory.EXPLORATION, icon = "🚩"),
             a("eh_enabled", "Forbidden Library", "Enable E-Hentai/ExHentai", AchievementTier.BRONZE, AchievementCategory.EXPLORATION, icon = "🔞"),
             a("decensored", "Uncensored Eye", "Find a decensored/uncensored manga", AchievementTier.BRONZE, AchievementCategory.EXPLORATION, icon = "👁️"),
-            a("mihon_port", "Mihon Pilgrim", "Use a Mihon-backported feature", AchievementTier.BRONZE, AchievementCategory.EXPLORATION, icon = "⛩️"),
             a("webgpu", "GPU Reader", "Read with WebGPU viewer", AchievementTier.BRONZE, AchievementCategory.EXPLORATION, icon = "🎮"),
             a("data_saver", "Data Saver", "Enable Data Saver for a source", AchievementTier.BRONZE, AchievementCategory.EXPLORATION, icon = "📉"),
             a("search_ast", "AST Searcher", "Use advanced search (AST) with filters", AchievementTier.BRONZE, AchievementCategory.EXPLORATION, icon = "🔎"),
@@ -298,7 +297,6 @@ object Achievements {
             a("secret_mango_double", "Double Mango", "Find the mango easter egg twice", AchievementTier.GOLD, AchievementCategory.SOCIAL, isSecret = true, icon = "🥭"),
             a("secret_jxl", "JXL Pioneer", "Open a JPG-XL image", AchievementTier.SILVER, AchievementCategory.EXPLORATION, isSecret = true, icon = "🖼️"),
             a("secret_webgpu_rescue", "GPU Survivor", "Recover from a WebGPU black-screen preload", AchievementTier.BRONZE, AchievementCategory.EXPLORATION, isSecret = true, icon = "🚑"),
-            a("secret_anki", "Anki Overlord", "Export 100 vocabulary words from translations", AchievementTier.GOLD, AchievementCategory.TRANSLATION, isSecret = true, icon = "🧠", requiresMtl = true),
             a("secret_all_secret", "Secret Hunter", "Unlock 10 secret achievements", AchievementTier.PLATINUM, AchievementCategory.SOCIAL, isSecret = true, icon = "🕵️"),
             a("secret_platinum_club", "Platinum Club", "Unlock every PLATINUM achievement", AchievementTier.LEGENDARY, AchievementCategory.SOCIAL, isSecret = true, icon = "🏆"),
             a("secret_100_percent", "Hyoukan 100%", "Unlock all non-secret achievements", AchievementTier.MYTHIC, AchievementCategory.SOCIAL, isSecret = true, icon = "🌟"),
@@ -323,4 +321,11 @@ object Achievements {
     val negatives get() = all.filter { it.isNegative }
     val rotating get() = all.filter { it.isRotating }
     val countable get() = all.filter { it.countsTowardsProgress }
+
+    // KMK --> Targets for the two "unlock N" ultimates, clamped to what the catalogue can
+    // actually yield. MTL-only entries are filtered out on nomtl builds, and the fixed 200/20
+    // then exceeded what remained - the achievement stayed on screen with no way to earn it.
+    val perfectionTarget: Int get() = minOf(200, countable.size)
+    val secretHunterTarget: Int get() = minOf(20, secrets.size)
+    // KMK <--
 }

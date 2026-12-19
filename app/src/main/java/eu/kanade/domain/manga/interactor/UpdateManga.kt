@@ -102,6 +102,11 @@ class UpdateManga(
                     graph.rotatingAchievementPool.markProgress("rotating_daily_library_add_3")
                     graph.rotatingAchievementPool.markProgress("rotating_weekly_library_10")
                     graph.rotatingAchievementPool.markProgress("rotating_weekly_extra_8")
+                    // onLibraryCountChanged documents that its caller refreshes the backlog,
+                    // because the count is a query it cannot run synchronously. Nobody did:
+                    // the stale-unstarted figures (and the backlog tiers built on them) stayed
+                    // frozen until the next app start or chapter read.
+                    graph.achievementManager.refreshBacklog(force = true)
                 }
             }
         }

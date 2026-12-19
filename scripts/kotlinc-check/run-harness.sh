@@ -356,6 +356,20 @@ for MAIN in "$HARNESS_DIR"/*Harness.kt; do
     if [ "$NAME" = "SequelPrequelLibraryMatchingHarness" ]; then
         SOURCES+=("$REPO_ROOT/app/src/main/java/eu/kanade/tachiyomi/ui/manga/SequelPrequelLibraryMatching.kt")
     fi
+    # Achievement policy: the streak rule shared by the unlock check and the progress bar, and
+    # the rotating target table shared by the unlock and the UI. Both are pure Kotlin with no
+    # Android or project imports, which is exactly why they were split out of their consumers.
+    if [ "$NAME" = "AchievementPolicyHarness" ]; then
+        SOURCES=(
+            "$REPO_ROOT/domain/src/main/java/tachiyomi/domain/achievement/service/ReadingStreak.kt"
+            "$REPO_ROOT/domain/src/main/java/tachiyomi/domain/achievement/service/RotatingAchievementTargets.kt"
+        )
+    fi
+    # Achievement easter-egg matchers: the Konami sequence and the rapid-tap burst. Pure Kotlin,
+    # so the gesture rules are asserted even though the touch surface cannot be run here.
+    if [ "$NAME" = "AchievementEggHarness" ]; then
+        SOURCES=("$REPO_ROOT/app/src/main/java/eu/kanade/presentation/more/settings/screen/AchievementEggs.kt")
+    fi
     SOURCES+=("$MAIN")
 
     # Download batching packs measured pages into stitched runs bounded by the native limits and

@@ -385,7 +385,15 @@ open class BrowseSourceViewModel(
         }
         try {
             mihon.app.di.globalAppGraph.rotatingAchievementPool.markProgress("rotating_daily_search_5")
-            mihon.app.di.globalAppGraph.rotatingAchievementPool.markProgress("rotating_daily_genre_explore")
+            // "Browse 3 different sources today" counts sources, not searches: three searches
+            // inside one source used to fill it. The distinct set is kept per day by the
+            // achievement layer, and at-least keeps a revisit from counting the same source twice.
+            val distinct = mihon.app.di.globalAppGraph.achievementManager
+                .markDailyDistinct("browse_sources", source.id.toString())
+            if (distinct > 0) {
+                mihon.app.di.globalAppGraph.rotatingAchievementPool
+                    .markProgressAtLeast("rotating_daily_genre_explore", distinct)
+            }
         } catch (_: Exception) {}
     }
 

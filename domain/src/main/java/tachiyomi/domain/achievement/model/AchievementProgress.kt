@@ -2,6 +2,7 @@ package tachiyomi.domain.achievement.model
 
 import tachiyomi.domain.achievement.service.AchievementPreferences
 import tachiyomi.domain.achievement.service.RotatingAchievementPool
+import tachiyomi.domain.achievement.service.readingStreak
 
 /**
  * Pseudo-framework: per-achievement progress tracking.
@@ -114,6 +115,22 @@ object AchievementProgress {
         // Ultimate perfection
         "ultimate_perfection" to 200,
         "ultimate_secret_hunter_ultimate" to 20,
+        // KMK --> Counter-backed tiers that had a counter but no bar. The threshold is the
+        // tier's own target and the current value is read from the same counter the unlock
+        // is evaluated against, so the bar cannot disagree with the unlock.
+        "weekend_warrior" to 20,
+        "secret_flip_phone" to 20,
+        "secret_midnight_100" to 100,
+        "negative_midnight_oil" to 5,
+        "secret_pillow" to 50,
+        "secret_404" to 5,
+        "negative_rage_quit" to 10,
+        "negative_spoiled" to 1,
+        "negative_do_not_disturb" to 20,
+        "secret_webgpu_rescue" to 1,
+        "secret_mango_double" to 2,
+        "secret_uwu" to 10,
+        // KMK <--
     )
 
     fun thresholdFor(id: String): Long? {
@@ -124,6 +141,13 @@ object AchievementProgress {
         Achievements.forId(id)?.takeIf { it.isRotating }?.let {
             return RotatingAchievementPool.thresholdFor(id).toLong()
         }
+        // The catalogue-derived targets move between builds (nomtl hides MTL achievements), so
+        // they are read from the catalogue rather than frozen in the table above.
+        when (id) {
+            "ultimate_perfection" -> return Achievements.perfectionTarget.toLong()
+            "ultimate_secret_hunter_ultimate" -> return Achievements.secretHunterTarget.toLong()
+        }
+        // KMK <--
         return thresholds[id]
     }
 
@@ -163,7 +187,25 @@ object AchievementProgress {
         in setOf("binge_10", "binge_50", "binge_100") ->
             prefs.dailyCounter("binge").get().coerceAtLeast(0)
         in setOf("streak_3", "streak_7", "streak_30", "streak_100") ->
-            prefs.readDays().size.toLong().coerceAtLeast(0)
+            // The streak itself, not the number of days ever read: the bar used to show the
+            // lifetime day count, so a single day of reading already filled a "3 days in a row"
+            // bar to a third and a long-time reader saw 100/100 forever.
+            readingStreak(prefs.readDays(), java.time.LocalDate.now().toEpochDay()).toLong().coerceAtLeast(0)
+        // KMK <--
+        // KMK --> Counter-backed tiers that had no current-value mapping. Each reads the same
+        // counter its tier is evaluated against.
+        "weekend_warrior" -> prefs.weekendReadCount().get().coerceAtLeast(0)
+        "secret_flip_phone" -> prefs.directionStreakCount().get().toLong().coerceAtLeast(0)
+        "secret_midnight_100" -> prefs.dailyCounter("midnight_reads").get().coerceAtLeast(0)
+        "negative_midnight_oil" -> prefs.dailyCounter("late_night_reads").get().coerceAtLeast(0)
+        "secret_pillow" -> prefs.counter("moans").get().coerceAtLeast(0)
+        "secret_404" -> prefs.counter("empty_searches").get().coerceAtLeast(0)
+        "negative_rage_quit" -> prefs.counter("dropped_unfinished").get().coerceAtLeast(0)
+        "negative_spoiled" -> prefs.counter("spoiler_jumps").get().coerceAtLeast(0)
+        "secret_webgpu_rescue" -> prefs.counter("webgpu_rescues").get().coerceAtLeast(0)
+        "negative_do_not_disturb" -> prefs.counter("ignored_updates").get().coerceAtLeast(0)
+        "secret_mango_double" -> prefs.counter("mango_easter").get().coerceAtLeast(0)
+        "secret_uwu" -> prefs.counter("language_changes").get().coerceAtLeast(0)
         // KMK <--
         // KMK --> Read off the same counters the tiers are evaluated against, so a bar and a tier can
         // never disagree: rereads from `rereads`, translations from `translated_chapters`,
@@ -178,7 +220,8 @@ object AchievementProgress {
         "night_owl" -> prefs.dailyCounter("after_midnight_reads").get().coerceAtLeast(0)
         in setOf("upscale_first", "upscale_ten", "upscale_hundred") ->
             prefs.upscalesServed().get().coerceAtLeast(0)
-        "tracker_connected", "tracker_two", "tracker_three", "tracker_five", "tracker_all" -> 0
+        "tracker_connected", "tracker_two", "tracker_three", "tracker_five", "tracker_all" ->
+            prefs.trackerCount().get().toLong().coerceAtLeast(0)
         "ultimate_perfection" -> prefs.getUnlockedIds().count { Achievements.forId(it)?.countsTowardsProgress == true }.toLong()
         "ultimate_secret_hunter_ultimate" -> prefs.getUnlockedIds().count { Achievements.forId(it)?.isSecret == true }.toLong()
         // KMK --> Rotating progress is neither a lifetime counter nor derived from one: it is

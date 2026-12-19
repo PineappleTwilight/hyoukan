@@ -80,6 +80,8 @@ class AchievementPreferences(
     fun mangaFinishedCount() = preferenceStore.getLong("pref_achievement_manga_finished", 0)
     fun mangaCaughtUpCount() = preferenceStore.getLong("pref_achievement_manga_caught_up", 0)
     fun libraryMangaCount() = preferenceStore.getLong("pref_achievement_library_count", 0)
+    // Last known number of connected trackers, so the tracker tiers can draw a real bar.
+    fun trackerCount() = preferenceStore.getInt("pref_achievement_tracker_count", 0)
     fun unlockedTimestamps() = preferenceStore.getString("pref_achievement_timestamps", "")
     fun totalReadingTimeMinutes() = preferenceStore.getLong("pref_achievement_reading_time_minutes", 0)
     fun backlogClearedCount() = preferenceStore.getLong("pref_achievement_backlog_cleared", 0)
@@ -228,6 +230,13 @@ class AchievementPreferences(
      * today and unlocked at, say, four chapters instead of ten.
      */
     fun dailyCounterDay(name: String) = preferenceStore.getLong("pref_achievement_day_epoch_$name", 0)
+
+    // KMK --> Per-day distinct-value sets, for tiers whose unit is "different X today" (sources
+    // browsed). Stored as a CSV beside the day it belongs to, so a new day starts empty without
+    // a scheduled cleanup.
+    fun dailyDistinct(name: String) = preferenceStore.getString("pref_achievement_distinct_$name", "")
+    fun dailyDistinctDay(name: String) = preferenceStore.getLong("pref_achievement_distinct_day_$name", 0)
+    // KMK <--
 
     @Synchronized
     fun incrementCounter(name: String, amount: Int = 1) {
@@ -478,7 +487,11 @@ class AchievementPreferences(
      * the tier had already been "consumed" against a counter that was never reset.
      */
     @Synchronized
-    fun wipe(counterNames: Collection<String> = emptyList(), dailyCounterNames: Collection<String> = emptyList()) {
+    fun wipe(
+        counterNames: Collection<String> = emptyList(),
+        dailyCounterNames: Collection<String> = emptyList(),
+        distinctCounterNames: Collection<String> = emptyList(),
+    ) {
         // Only touch counters that hold something, so a wipe does not materialise preferences
         // for tiers the user never came near.
         counterNames.forEach { if (counter(it).get() != 0L) counter(it).set(0) }
@@ -487,6 +500,11 @@ class AchievementPreferences(
         dailyCounterNames.forEach {
             if (dailyCounter(it).get() != 0L) dailyCounter(it).set(0)
             dailyCounterDay(it).set(0)
+        }
+        // Same for the distinct sets: the values are the day's, so the stamp goes too.
+        distinctCounterNames.forEach {
+            if (dailyDistinct(it).get().isNotBlank()) dailyDistinct(it).set("")
+            dailyDistinctDay(it).set(0)
         }
         directionStreakDir().set(-1)
         directionStreakCount().set(0)
@@ -498,6 +516,7 @@ class AchievementPreferences(
         mangaFinishedCount().set(0)
         mangaCaughtUpCount().set(0)
         libraryMangaCount().set(0)
+        trackerCount().set(0)
         totalReadingTimeMinutes().set(0)
         backlogClearedCount().set(0)
         // KMK -->

@@ -96,6 +96,9 @@ open class FeedViewModel(
     init {
         // KMK -->
         mutableState.update { it.copy(enhancementsEnabled = sourcePreferences.feedEnhancements().get()) }
+        // "Open Feed today" is about opening the feed, not about adding a search to it: the
+        // mark used to sit in createFeed, so the tier only advanced on the rarer action.
+        runCatching { globalAppGraph.rotatingAchievementPool.markProgress("rotating_daily_extra_3") }
         // KMK <--
         getFeedSavedSearchGlobal.subscribe()
             .distinctUntilChanged()
@@ -226,7 +229,6 @@ open class FeedViewModel(
             )
             runCatching {
                 globalAppGraph.achievementManager.tryUnlockDirect("feed_user")
-                globalAppGraph.rotatingAchievementPool.markProgress("rotating_daily_extra_3")
             }
         }
     }

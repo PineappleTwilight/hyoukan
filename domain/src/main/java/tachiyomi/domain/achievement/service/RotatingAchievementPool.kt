@@ -91,6 +91,23 @@ class RotatingAchievementPool(
     @Synchronized
     fun markProgress(id: String, progress: Int = 1) {
         if (progress <= 0) return
+        advance(id) { current -> current + progress }
+    }
+
+    /**
+     * Raises [id] to at least [progress] instead of adding to it.
+     *
+     * For tiers whose unit is "how many distinct things" - a source count recomputed on every
+     * browse - adding would count the same source again on every visit.
+     */
+    @Synchronized
+    fun markProgressAtLeast(id: String, progress: Int) {
+        if (progress <= 0) return
+        advance(id) { current -> maxOf(current, progress) }
+    }
+
+    /** Shared read-modify-write; the public entry points hold the monitor for it. */
+    private fun advance(id: String, next: (Int) -> Int) {
         val ach = Achievements.forId(id) ?: return
         if (!ach.isRotating) return
         val alreadyUnlocked = prefs.getUnlockedIds().contains(id)
@@ -101,7 +118,12 @@ class RotatingAchievementPool(
         if (id !in drawnActiveIds()) return
 
         val map = prefs.rotatingProgressMap().toMutableMap()
-        val current = ((map[id] ?: 0) + progress).coerceAtMost(PROGRESS_CEILING)
+        val previous = map[id] ?: 0
+        val current = next(previous).coerceAtMost(PROGRESS_CEILING)
+        // An already-claimed card at its threshold would otherwise re-announce itself on every
+        // repeat of an at-least mark. Below threshold, or not yet claimed, the write still runs:
+        // a refused unlock (onboarding hold, disabled system) must be retried.
+        if (current <= previous && alreadyUnlocked) return
         map[id] = current
         prefs.setRotatingProgress(map)
 
@@ -241,86 +263,7 @@ class RotatingAchievementPool(
         /** Cap on retained day stamps; see [pruneDayStamps]. */
         const val DAY_STAMP_LIMIT = 120
 
-        /**
-         * Target count for a rotating achievement, keyed by id.
-         *
-         * These have to agree with the catalogue's own descriptions, and they drifted: two ids
-         * sat in the threshold-1 list below while their descriptions said "2 days in a row" and
-         * "10 chapters", so both unlocked on the first qualifying read. Anything not named here
-         * is a one-shot achievement and unlocks on its first mark.
-         *
-         * Public because the UI needs the same number to draw a progress bar - two tables that
-         * have to agree should not be two tables.
-         */
-        private val THRESHOLDS: Map<String, Int> = buildMap {
-            // Explicit where the target is not 1.
-            //
-            // Every count in the id belongs here. The suffix table below only carries ids whose
-            // target is *not* the number in the id (`_tracker_5` covers the weekly tracker tier
-            // and would also match a hypothetical `_tracker_5` daily), so relying on it for
-            // `_read_5`, `_library_add_3`, `_search_5`, `_genre_explore`, `_webtoon_5` and
-            // `_data_saver_5` left all six at the default of 1: the first chapter, the first
-            // search, the first browse of the day unlocked a tier described as five or three.
-            put("rotating_daily_read_5", 5)
-            put("rotating_daily_read_15", 15)
-            put("rotating_daily_library_add_3", 3)
-            put("rotating_daily_search_5", 5)
-            put("rotating_daily_genre_explore", 3)
-            put("rotating_daily_webtoon_5", 5)
-            put("rotating_daily_data_saver_5", 5)
-            put("rotating_weekly_read_30", 30)
-            put("rotating_weekly_read_75", 75)
-            put("rotating_weekly_library_10", 10)
-            put("rotating_weekly_finish_3", 3)
-            put("rotating_weekly_translate_10", 10)
-            put("rotating_weekly_upscale_20", 20)
-            put("rotating_weekly_data_saver_20", 20)
-            put("rotating_daily_tracker_update_3", 3)
-            put("rotating_weekly_tracker_5", 5)
-            put("rotating_weekly_night_owl", 3)
-            put("rotating_weekly_reread_2", 2)
-            put("rotating_weekly_ltr_3", 3)
-            put("rotating_weekly_category_2", 2)
-            put("rotating_weekly_upload_cover_3", 3)
-            put("rotating_weekly_backup", 1)
-            put("rotating_daily_extra_4", 2)
-            put("rotating_daily_extra_10", 10)
-            put("rotating_weekly_extra_4", 5)
-            put("rotating_weekly_extra_5", 7)
-            put("rotating_weekly_extra_6", 2)
-            put("rotating_weekly_extra_7", 300)
-            put("rotating_weekly_extra_8", 15)
-            put("rotating_weekly_extra_3", 1)
-            put("rotating_weekly_extra_9", 1)
-            // "Read 2 days in a row this week" - the description, not the old threshold of 1.
-            put("rotating_daily_streak_bonus", 2)
-        }
-
-        /** Tiers whose id states the target; keeps the named list above short. */
-        private val SUFFIX_TARGETS = listOf(
-            "_read_5" to 5,
-            "_read_15" to 15,
-            "_read_30" to 30,
-            "_read_75" to 75,
-            "_translate_2" to 2,
-            "_translate_10" to 10,
-            "_library_10" to 10,
-            "_finish_3" to 3,
-            "_reread_2" to 2,
-            "_ltr_3" to 3,
-            "_category_2" to 2,
-            "_upload_cover_3" to 3,
-            "_tracker_5" to 5,
-            "_tracker_update_3" to 3,
-        )
-
-        /** Target for [id]; 1 for the one-shot majority of the catalogue. */
-        fun thresholdFor(id: String): Int {
-            THRESHOLDS[id]?.let { return it }
-            for ((suffix, target) in SUFFIX_TARGETS) {
-                if (id.endsWith(suffix)) return target
-            }
-            return 1
-        }
+        /** Target for [id], from the shared table the UI also reads. */
+        fun thresholdFor(id: String): Int = RotatingAchievementTargets.thresholdFor(id)
     }
 }

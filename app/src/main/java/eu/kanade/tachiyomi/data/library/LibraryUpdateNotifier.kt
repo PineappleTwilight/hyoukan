@@ -249,6 +249,10 @@ class LibraryUpdateNotifier(
 
             setContentIntent(getNotificationIntent())
             setAutoCancel(true)
+            // KMK --> Swiping the update notification away is the "ignore" the achievement
+            // counts; without a delete intent the dismissal never reaches the app.
+            setDeleteIntent(NotificationReceiver.ignoredUpdatePendingBroadcast(context))
+            // KMK <--
         }
 
         // Per-manga notification
@@ -299,6 +303,9 @@ class LibraryUpdateNotifier(
             // Open first chapter on tap
             setContentIntent(NotificationReceiver.openChapterPendingActivity(context, manga, chapters.first()))
             setAutoCancel(true)
+            // KMK --> Same "ignored" report as the group notification.
+            setDeleteIntent(NotificationReceiver.ignoredUpdatePendingBroadcast(context))
+            // KMK <--
 
             // Mark chapters as read action
             addAction(

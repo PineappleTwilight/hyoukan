@@ -103,6 +103,17 @@ object ReaderTranslation : PageTranslator {
             globalAppGraph.rotatingAchievementPool.markProgress("rotating_daily_translate_2")
             globalAppGraph.rotatingAchievementPool.markProgress("rotating_weekly_translate_10")
             markTranslationSprint(mangaId)
+            // "Eagle Eye": a chapter finished translating while the on-device provider was the
+            // picked one and its model carries an mmproj projector. The pipeline does not report
+            // which provider served each page, so this is the closest observable condition - the
+            // configuration under which the vision context was available.
+            runCatching {
+                if (globalAppGraph.translationPreferences.provider().get().lowercase() == "local" &&
+                    globalAppGraph.localLlmManager.resolveModel()?.supportsVision == true
+                ) {
+                    globalAppGraph.achievementManager.tryUnlockDirect("mtl_vision")
+                }
+            }
         }
     }
 

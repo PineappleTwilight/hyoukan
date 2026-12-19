@@ -297,6 +297,8 @@ class App : Application(), DefaultLifecycleObserver, SingletonImageLoader.Factor
                     libraryPreferences = globalAppGraph.libraryPreferences,
                     // KMK --> tracker-connect achievements count DB-held trackers too
                     trackRepository = globalAppGraph.trackRepository,
+                    trackPreferences = globalAppGraph.trackPreferences,
+                    trackerManager = globalAppGraph.trackerManager,
                     // KMK <--
                 ).install(this)
             }.onFailure { xLogE("Failed to install feature achievement hooks", it) }

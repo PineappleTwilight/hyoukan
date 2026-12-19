@@ -57,8 +57,9 @@ interface DataSaver {
             try {
                 try {
                     mihon.app.di.globalAppGraph.achievementManager.tryUnlockDirect("data_saver")
-                    mihon.app.di.globalAppGraph.rotatingAchievementPool.markProgress("rotating_daily_data_saver_5")
-                    mihon.app.di.globalAppGraph.rotatingAchievementPool.markProgress("rotating_weekly_data_saver_20")
+                    // The two rotating data-saver tiers are marked on the chapter read instead:
+                    // this fetcher runs once per page, and their unit is a chapter (see
+                    // ReaderAchievementHandler.onChapterRead).
                 } catch (_: Exception) {}
                 return compressedResponse
             } finally {

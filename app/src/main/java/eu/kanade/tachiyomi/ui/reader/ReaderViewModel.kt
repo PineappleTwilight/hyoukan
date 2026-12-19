@@ -1190,7 +1190,7 @@ class ReaderViewModel(
                 val mangaIdValue = manga?.id ?: 0L
                 val readingMode = getMangaReadingMode()
                 viewModelScope.launchNonCancellable {
-                    readerAchievementHandler.onChapterRead(readingMode, incognitoMode, mangaIdValue)
+                    readerAchievementHandler.onChapterRead(readingMode, incognitoMode, mangaIdValue, manga?.source ?: 0L)
                 }
             }
         }

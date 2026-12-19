@@ -105,12 +105,17 @@ class WebhookNotifier(
         }
         if (!enabledForEvent.get()) return
 
-        runCatching {
-            globalAppGraph.rotatingAchievementPool.markProgress("rotating_daily_extra_8")
-        }
-
         notifyScope.launch {
             if (isSuppressed(sourceId, mangaId)) return@launch
+            // Marked here, off the caller's thread, rather than synchronously above: notify()
+            // is reached from inside AchievementManager's monitor when an unlock sends its own
+            // webhook, and markProgress takes the rotating pool's monitor. Waiting for the pool
+            // while holding the manager lock - while another thread holds the pool and waits
+            // for the manager - is a lock-order deadlock. The mark is a side effect of a
+            // webhook having been sent, not part of deciding to send it.
+            runCatching {
+                globalAppGraph.rotatingAchievementPool.markProgress("rotating_daily_extra_8")
+            }
             val coverUrl = mangaId?.let { resolveCoverUrl(it) }
             sendToAll(event, data, coverUrl)
         }

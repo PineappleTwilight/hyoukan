@@ -3,6 +3,7 @@ package eu.kanade.tachiyomi.data.achievement
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
+import eu.kanade.domain.source.service.SourcePreferences
 import eu.kanade.tachiyomi.ui.reader.setting.ReadingMode
 import exh.log.xLogE
 import kotlinx.coroutines.CoroutineScope
@@ -37,6 +38,10 @@ class ReaderAchievementHandler(
     // so the manager must not depend back on the pool - the rotating marks belong at the call
     // site for that reason, not just for tidiness.
     private val rotatingPool: RotatingAchievementPool,
+    // KMK --> "Read N chapters with Data Saver" is measured per chapter here, where a chapter
+    // is the unit. It used to be marked inside the DataSaver image fetcher, once per compressed
+    // page, so five pages of one chapter filled a five-chapter tier.
+    private val sourcePreferences: SourcePreferences,
 ) {
     // KMK --> Own scope: starting a chapter is what pulls an entry out of the stale-unstarted
     // backlog, and the query has to leave the reader's call site. refreshBacklog throttles
@@ -51,9 +56,9 @@ class ReaderAchievementHandler(
      * reading still apply. Only the counters that describe a library - organic chapters read,
      * reading days, streaks - are skipped.
      */
-    fun onChapterRead(readingModeFlag: Int, incognito: Boolean = false, mangaId: Long = 0L) {
+    fun onChapterRead(readingModeFlag: Int, incognito: Boolean = false, mangaId: Long = 0L, sourceId: Long = 0L) {
         if (!incognito) {
-            step("organic read") { achievementManager.onOrganicChapterRead(0) }
+            step("organic read") { achievementManager.onOrganicChapterRead() }
             // Day state first, so the streak tiers see today, then the per-day binge count.
             // Both are the only path to streak_*/binge_* - nothing else counts a read.
             step("reading day") { achievementManager.onReadingDay() }
@@ -86,7 +91,9 @@ class ReaderAchievementHandler(
         // night-owl tier counts, so the two describe one habit at two cadences.
         if (isNightReading(hour)) {
             mark("rotating_daily_midnight_read")
-            mark("rotating_weekly_night_owl")
+            // "Read after midnight 3 nights this week" counts nights, not chapters: a plain mark
+            // here gave one night's three chapters the whole weekly tier.
+            markOnce("rotating_weekly_night_owl")
         }
 
         // Read tiers, all off the one read event, so no extra tracking is needed.
@@ -94,6 +101,12 @@ class ReaderAchievementHandler(
         mark("rotating_daily_read_15")
         mark("rotating_weekly_read_30")
         mark("rotating_weekly_read_75")
+        // Data Saver is a per-source setting, so a chapter read while it is on is the event the
+        // two data-saver tiers describe. One mark per chapter, not per compressed page.
+        if (dataSaverActive(sourceId)) {
+            mark("rotating_daily_data_saver_5")
+            mark("rotating_weekly_data_saver_20")
+        }
 
         // Whether a chapter was *read in webtoon* is a property of the read, not of finishing
         // the series, so this one stays on the chapter read.
@@ -132,27 +145,40 @@ class ReaderAchievementHandler(
         // (GetStaleUnstartedBacklog), so a series the user never shelved does not clear it -
         // completing one used to bank a "backlog cleared" for free.
         // KMK <--
+        var counted = false
+        var permanent = true
         step("manga completion") {
-            if (achievementManager.isPermanentStatus(status)) {
+            permanent = achievementManager.isPermanentStatus(status)
+            val outcome = if (permanent) {
                 achievementManager.onMangaFinished(mangaId, countBacklogClear = inLibrary)
             } else {
                 achievementManager.onMangaCaughtUp(mangaId, countBacklogClear = inLibrary)
-                if (inLibrary) {
-                    mark("rotating_daily_backlog_clear_1")
-                    mark("rotating_weekly_extra_4")
-                }
+            }
+            counted = outcome.counted
+        }
+        // KMK --> Completion-only tiers run only when this completion was actually credited.
+        // Reaching the last page of an already finished series re-runs this whole path on every
+        // visit, and it used to mark a finish day and a rotating finish tier each time: seven
+        // revisits across seven days earned "complete 7 manga in 7 days" without finishing
+        // anything, and reopening one series three times filled the weekly tier. The reading-mode
+        // tiers below stay outside, because finishing the same series again in another mode is
+        // exactly what "both pager and webtoon" is about.
+        if (counted) {
+            step("finished-on-day") { achievementManager.onMangaFinishedOnDay() }
+            mark("rotating_daily_finish_1")
+            mark("rotating_weekly_finish_3")
+            if (totalChapters == 1L) mark("rotating_daily_extra_1")
+            if (totalChapters >= 50L) mark("rotating_weekly_extra_10")
+            if (!permanent && inLibrary) {
+                mark("rotating_daily_backlog_clear_1")
+                mark("rotating_weekly_extra_4")
             }
         }
-        // KMK --> Both completion paths count: the description is "complete 7 manga in 7 days",
-        // and only permanent ones were being routed before.
-        step("finished-on-day") { achievementManager.onMangaFinishedOnDay() }
-        // Length tiers are about the series, not the finish, so they take the chapter count
-        // rather than the status. 0 means the caller did not know it - no tiers fire.
+        // Length tiers are one-time unlocks keyed by the series itself, so a re-display cannot
+        // farm them - and keeping them outside the counted gate means a series that was first
+        // caught up (claiming it) and only later completed still earns them.
         step("completion length tiers") { achievementManager.onMangaCompletedWithCount(totalChapters) }
-        mark("rotating_daily_finish_1")
-        mark("rotating_weekly_finish_3")
-        if (totalChapters == 1L) mark("rotating_daily_extra_1")
-        if (totalChapters >= 50L) mark("rotating_weekly_extra_10")
+        // KMK <--
 
         // KMK --> Speedrun, read before the run clock is cleared: the elapsed time is only
         // available while the stamp still exists.
@@ -241,6 +267,13 @@ class ReaderAchievementHandler(
     private fun markOnce(id: String) {
         runCatching { rotatingPool.markOncePerDay(id) }
             .onFailure { xLogE("Rotating daily mark failed: $id", it) }
+    }
+
+    /** Same gate the DataSaver factory applies when it decides whether to compress a source's pages. */
+    private fun dataSaverActive(sourceId: Long): Boolean {
+        if (sourceId <= 0L) return false
+        if (sourcePreferences.dataSaver().get() == SourcePreferences.DataSaver.NONE) return false
+        return sourceId.toString() !in sourcePreferences.dataSaverExcludedSources().get()
     }
 
     private companion object {

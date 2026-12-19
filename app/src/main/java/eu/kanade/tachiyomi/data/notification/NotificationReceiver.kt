@@ -74,6 +74,8 @@ class NotificationReceiver : BroadcastReceiver() {
             // KMK -->
             // Stop Discord RPC service
             ACTION_STOP_DISCORD_RPC -> stopDiscordRPC(context)
+            // A new-chapters notification was swiped away: the user ignored it.
+            ACTION_IGNORED_UPDATE -> ignoredUpdate()
             // <-- KMK
 
             // Open reader activity
@@ -119,6 +121,14 @@ class NotificationReceiver : BroadcastReceiver() {
     private fun dismissNotification(context: Context, notificationId: Int) {
         context.cancelNotification(notificationId)
     }
+
+    // KMK --> "Ignore 20 update notifications": the delete intent on the new-chapters
+    // notifications lands here, i.e. only when the user actively swipes one away (or clears the
+    // group). Acting on a notification cancels it programmatically, which does not fire it.
+    private fun ignoredUpdate() {
+        runCatching { globalAppGraph.achievementManager.incrementCounter("ignored_updates") }
+    }
+    // KMK <--
 
     /**
      * Called to start share intent to share image
@@ -275,6 +285,7 @@ class NotificationReceiver : BroadcastReceiver() {
 
         // KMK -->
         private const val ACTION_STOP_DISCORD_RPC = "$ID.$NAME.STOP_DISCORD_RPC"
+        private const val ACTION_IGNORED_UPDATE = "$ID.$NAME.ACTION_IGNORED_UPDATE"
         // <-- KMK
 
         private const val EXTRA_URI = "$ID.$NAME.URI"
@@ -357,6 +368,24 @@ class NotificationReceiver : BroadcastReceiver() {
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
             )
         }
+
+        // KMK -->
+        /**
+         * Returns the [PendingIntent] a new-chapters notification uses as its delete intent, so
+         * a swipe-away is reported as "ignored" instead of vanishing silently.
+         */
+        internal fun ignoredUpdatePendingBroadcast(context: Context): PendingIntent {
+            val intent = Intent(context, NotificationReceiver::class.java).apply {
+                action = ACTION_IGNORED_UPDATE
+            }
+            return PendingIntent.getBroadcast(
+                context,
+                0,
+                intent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+            )
+        }
+        // KMK <--
 
         /**
          * Returns [PendingIntent] that starts a service which dismissed the notification

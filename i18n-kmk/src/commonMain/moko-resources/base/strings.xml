@@ -1181,6 +1181,10 @@
   <string name="achievements_negative_badge">Negative · no rank points</string>
   <string name="achievements_rotating_badge">Rotating</string>
   <string name="achievements_all_title">All achievements</string>
+  <!-- KMK: hidden achievement easter eggs -->
+  <string name="achievement_herobrine_row">Remove Herobrine</string>
+  <string name="achievement_herobrine_subtitle">It will come back.</string>
+  <string name="achievement_herobrine_removed">Herobrine removed.</string>
   <!-- KMK: Translation sessions -->
     <string name="translation_sessions_title">Translation sessions</string>
   <string name="translation_sessions_summary">Manage on-the-fly and download translations. Stop cancels pending pages, Pause keeps the queue, Retry re-queues failed pages.</string>

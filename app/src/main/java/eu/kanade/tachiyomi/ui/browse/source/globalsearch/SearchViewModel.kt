@@ -229,6 +229,11 @@ abstract class SearchViewModel(
         this.lastSourceCategory = sourceCategory
         this.lastExactAuthorMatch = exactAuthorMatch
 
+        // KMK --> "Search 5 times today" counts global searches too; it only advanced when the
+        // search happened inside a single source before.
+        runCatching { globalAppGraph.rotatingAchievementPool.markProgress("rotating_daily_search_5") }
+        // KMK <--
+
         searchJob?.cancel()
 
         val sources = getSelectedSources()
@@ -253,7 +258,7 @@ abstract class SearchViewModel(
             sources.map { source ->
                 async {
                     if (state.value.items[source] !is SearchItemResult.Loading) {
-                        return@async
+                        return@async null
                     }
 
                     try {
@@ -269,15 +274,9 @@ abstract class SearchViewModel(
                             .distinctBy { it.url }
                             .let { networkToLocalManga(it) }
 
-                        // KMK --> Counts a source that answered with nothing. On the Success
-                        // branch only, so a source that errored does not read as an empty hit.
-                        if (titles.isEmpty()) {
-                            runCatching { globalAppGraph.achievementManager.incrementCounter("empty_searches") }
-                        }
-                        // KMK <--
-
-                        // KMK --> Narrowed after the counter above, so a source that answered and was
-                        // then filtered out is not scored as one that had nothing to say.
+                        // KMK --> Narrowed after the emptiness is recorded, so a source that
+                        // answered and was then filtered out is not scored as one that had
+                        // nothing to say.
                         val matches = if (exactAuthorMatch) {
                             titles.filter { it.matchesCreatorExactly(query) }
                         } else {
@@ -294,6 +293,12 @@ abstract class SearchViewModel(
                             }
                             // KMK <--
                         }
+                        // KMK --> Whether this source answered with nothing, for the counter
+                        // below. Per source used to be the unit, so one fruitless global search
+                        // over five sources counted five times and "5 zero-result searches" was
+                        // earned by a single search.
+                        titles.isEmpty()
+                        // KMK <--
                     } catch (e: Exception) {
                         // KMK --> Recorded but never prompted. A global search queries every source
                         // at once, so each broken one raises its own popup and they queue up over the
@@ -305,10 +310,19 @@ abstract class SearchViewModel(
                         if (isActive) {
                             updateItem(source, SearchItemResult.Error(e))
                         }
+                        // An error is not a zero-result answer, so it blocks the count.
+                        null
                     }
                 }
             }
                 .awaitAll()
+                // KMK --> One count per search, and only when every source that answered came
+                // back empty. A null (skipped or errored source) blocks it.
+                .takeIf { outcomes -> outcomes.isNotEmpty() && outcomes.all { it == true } }
+                ?.let {
+                    runCatching { globalAppGraph.achievementManager.incrementCounter("empty_searches") }
+                }
+            // KMK <--
         }
     }
 

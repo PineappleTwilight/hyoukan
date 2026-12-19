@@ -28,9 +28,8 @@ class AchievementManager(
     private val backlogQueryInFlight = AtomicBoolean(false)
 
     @Synchronized
-    fun onOrganicChapterRead(totalRead: Long): List<String> {
+    fun onOrganicChapterRead(): List<String> {
         if (!prefs.achievementsEnabled().get()) return emptyList()
-        if (totalRead < 0) return emptyList()
         prefs.incrementOrganicRead()
         val count = prefs.organicChaptersRead().get().coerceAtLeast(0L)
         val r = checkThresholds(count).toMutableList()
@@ -151,22 +150,11 @@ class AchievementManager(
     /**
      * Consecutive reading days ending today, tolerating [STREAK_GRACE_DAYS] missed days.
      *
-     * Each day is compared against the one *before it*, not against today. Comparing every entry
-     * to today broke at the third day of any perfect run - `days = [1,2,3]`, today = 3, and the
-     * entry two days back is 2 away, which exceeds the grace - so "Three Day Run" and every
-     * longer tier were unreachable no matter how consistent the reader was.
+     * The rule itself lives in [readingStreak] because the progress bar reads the same number;
+     * it is kept here as a one-line adapter over the stored day list.
      */
-    private fun readingStreak(today: Long): Int {
-        val days = prefs.readDays().filter { it <= today }.sortedDescending()
-        var streak = 0
-        var previous = today
-        for (day in days) {
-            if (previous - day > STREAK_GRACE_DAYS) break
-            streak++
-            previous = day
-        }
-        return streak
-    }
+    private fun readingStreak(today: Long): Int =
+        readingStreak(prefs.readDays(), today)
 
     // KMK <--
 
@@ -182,6 +170,30 @@ class AchievementManager(
         if (!prefs.achievementsEnabled().get()) return emptyList()
         prefs.incrementCounter(name, amount)
         return evaluateCounter(name, prefs.counter(name).get())
+    }
+
+    /**
+     * Records [value] in today's distinct set for [name] and returns how many distinct values
+     * today now holds.
+     *
+     * For tiers whose unit is "different X today" rather than "X events": browsing one source
+     * three times is not browsing three sources. The set resets with its day stamp, so no
+     * scheduled cleanup is needed.
+     */
+    @Synchronized
+    fun markDailyDistinct(name: String, value: String): Int {
+        if (!prefs.achievementsEnabled().get()) return 0
+        if (name.isBlank() || value.isBlank()) return 0
+        val today = currentEpochDay()
+        val values = if (prefs.dailyDistinctDay(name).get() == today) {
+            prefs.dailyDistinct(name).get().split(',').filter { it.isNotBlank() }.toMutableSet()
+        } else {
+            mutableSetOf()
+        }
+        values += value
+        prefs.dailyDistinctDay(name).set(today)
+        prefs.dailyDistinct(name).set(values.joinToString(","))
+        return values.size
     }
 
     /**
@@ -252,7 +264,10 @@ class AchievementManager(
         }
         if (hour in 0..3) unlocked += incrementDailyCounterQuiet("midnight_reads")
         if (hour == 3) unlocked += incrementDailyCounterQuiet("late_night_reads")
-        if (hour == 0) unlocked += incrementDailyCounterQuiet("after_midnight_reads")
+        // "Read 10 chapters after midnight" is the same 00:00-04:00 window the midnight
+        // marathon counts, not just the 00:xx hour: counting only hour 0 meant a reader who
+        // read at 1 AM never advanced it, and the tier needed ten reads inside sixty minutes.
+        if (hour in 0..3) unlocked += incrementDailyCounterQuiet("after_midnight_reads")
         if (unlocked.isNotEmpty()) notifyIfNeeded(unlocked)
         return unlocked
     }
@@ -404,17 +419,12 @@ class AchievementManager(
     fun onBacklogChanged(staleUnstarted: Long): List<String> {
         if (!prefs.achievementsEnabled().get()) return emptyList()
         val backlog = staleUnstarted.coerceAtLeast(0L)
-        val finishedCount = prefs.mangaFinishedCount().get()
         val unlocked = mutableListOf<String>()
         if (backlog >= 10) tryUnlock("backlog_10", unlocked)
         if (backlog >= 25) tryUnlock("backlog_25", unlocked)
         if (backlog >= 50) tryUnlock("backlog_50", unlocked)
         if (backlog >= 100) tryUnlock("backlog_100", unlocked)
         if (backlog >= 250) tryUnlock("backlog_250", unlocked)
-        if (backlog >= 500) {
-            tryUnlock("negative_hoarder_shame", unlocked)
-            if (finishedCount == 0L) tryUnlock("negative_abandoned", unlocked)
-        }
         if (unlocked.isNotEmpty()) notifyIfNeeded(unlocked)
         return unlocked
     }
@@ -471,13 +481,13 @@ class AchievementManager(
     }
 
     @Synchronized
-    fun onMangaFinished(mangaId: Long = 0L, countBacklogClear: Boolean = true): List<String> {
-        if (!prefs.achievementsEnabled().get()) return emptyList()
-        if (prefs.suppressOrganicForImport) return emptyList()
+    fun onMangaFinished(mangaId: Long = 0L, countBacklogClear: Boolean = true): CompletionOutcome {
+        if (!prefs.achievementsEnabled().get()) return CompletionOutcome(emptyList(), false)
+        if (prefs.suppressOrganicForImport) return CompletionOutcome(emptyList(), false)
         // KMK --> Reached every time the reader lands on the last page of a series that is
         // already finished, so without this the tiers counted page views rather than series.
         // 0 means "no id supplied" and keeps counting, for callers that genuinely cannot tell.
-        if (mangaId > 0L && !prefs.claimFinishedManga(mangaId)) return emptyList()
+        if (mangaId > 0L && !prefs.claimFinishedManga(mangaId)) return CompletionOutcome(emptyList(), false)
         prefs.incrementMangaFinished()
         val count = prefs.mangaFinishedCount().get().coerceAtLeast(0L)
         val unlocked = mutableListOf<String>()
@@ -498,17 +508,17 @@ class AchievementManager(
         // KMK <--
         if (countBacklogClear) unlocked += onBacklogClearedQuiet()
         if (unlocked.isNotEmpty()) notifyIfNeeded(unlocked)
-        return unlocked
+        return CompletionOutcome(unlocked, true)
     }
 
     @Synchronized
-    fun onMangaCaughtUp(mangaId: Long = 0L, countBacklogClear: Boolean = true): List<String> {
-        if (!prefs.achievementsEnabled().get()) return emptyList()
-        if (prefs.suppressOrganicForImport) return emptyList()
+    fun onMangaCaughtUp(mangaId: Long = 0L, countBacklogClear: Boolean = true): CompletionOutcome {
+        if (!prefs.achievementsEnabled().get()) return CompletionOutcome(emptyList(), false)
+        if (prefs.suppressOrganicForImport) return CompletionOutcome(emptyList(), false)
         // KMK --> Same claim as onMangaFinished. Kept in one shared set rather than two: a
         // series that is completed as "caught up" can later be completed for real, and that is
         // still the same piece of work, so it should be claimed once either way.
-        if (mangaId > 0L && !prefs.claimFinishedManga(mangaId)) return emptyList()
+        if (mangaId > 0L && !prefs.claimFinishedManga(mangaId)) return CompletionOutcome(emptyList(), false)
         prefs.incrementMangaCaughtUp()
         val count = prefs.mangaCaughtUpCount().get().coerceAtLeast(0L)
         val unlocked = mutableListOf<String>()
@@ -523,8 +533,18 @@ class AchievementManager(
         // KMK <--
         if (countBacklogClear) unlocked += onBacklogClearedQuiet()
         if (unlocked.isNotEmpty()) notifyIfNeeded(unlocked)
-        return unlocked
+        return CompletionOutcome(unlocked, true)
     }
+
+    /**
+     * What a completion event actually did.
+     *
+     * [counted] is false when the series had already been credited - the reader re-displays the
+     * last page of a finished series on every visit - or when the event was suppressed. Callers
+     * use it to keep completion-only side effects (finish days, rotating finish tiers, length
+     * tiers) from being farmed by reopening the same series.
+     */
+    data class CompletionOutcome(val unlocked: List<String>, val counted: Boolean)
 
     fun isPermanentStatus(status: Long): Boolean {
         return when (status.toInt()) {
@@ -552,6 +572,16 @@ class AchievementManager(
         if (safe >= 250) tryUnlock("library_250", unlocked)
         if (safe >= 500) tryUnlock("library_500", unlocked)
         if (safe >= 1000) tryUnlock("library_1000", unlocked)
+        // KMK --> Shame collection: both are defined over the library count together with
+        // "nothing finished yet". They used to be judged from the backlog count instead - a
+        // different population - so "Abandoned" (50 in the library) could not fire until 500
+        // stale entries existed, while "Hoarder's Shame" (500 in the library, 0 finished)
+        // ignored the finished half entirely and could unlock for an active reader.
+        if (prefs.mangaFinishedCount().get() == 0L) {
+            if (safe >= 50) tryUnlock("negative_abandoned", unlocked)
+            if (safe >= 500) tryUnlock("negative_hoarder_shame", unlocked)
+        }
+        // KMK <--
         // KMK --> Library membership changed, so the stale-unstarted set did too - but that needs
         // a query, and this entry point is synchronous and called from the library's own flows.
         // The caller refreshes with force = true instead.
@@ -567,6 +597,9 @@ class AchievementManager(
     fun onTrackerConnected(totalTrackers: Int): List<String> {
         if (!prefs.achievementsEnabled().get()) return emptyList()
         val safe = totalTrackers.coerceIn(0, 20)
+        // Stored so the tracker tiers can show a bar: their current value is not derivable
+        // from any synchronous preference.
+        prefs.trackerCount().set(safe)
         val unlocked = mutableListOf<String>()
         if (safe >= 1) tryUnlock("tracker_connected", unlocked)
         if (safe >= 2) tryUnlock("tracker_two", unlocked)
@@ -675,7 +708,7 @@ class AchievementManager(
         val countable = prefs.getUnlockedIds().count { Achievements.forId(it)?.countsTowardsProgress == true }
         // The private tryUnlock, not tryUnlockDirect: this runs inside another event's batch, and
         // notifying here would split one event into two toast batches.
-        if (countable >= 200) tryUnlock(ULTIMATE_PERFECTION, out)
+        if (countable >= Achievements.perfectionTarget) tryUnlock(ULTIMATE_PERFECTION, out)
         if (prefs.libraryMangaCount().get() >= 2000) tryUnlock(ULTIMATE_ETERNAL_LIBRARY, out)
     }
 
@@ -717,7 +750,7 @@ class AchievementManager(
 
         val secrets = unlocked.count { it in SECRET_IDS }
         if (secrets >= 10) unlockQuietly("secret_all_secret", out)
-        if (secrets >= 20) unlockQuietly("ultimate_secret_hunter_ultimate", out)
+        if (secrets >= Achievements.secretHunterTarget) unlockQuietly("ultimate_secret_hunter_ultimate", out)
 
         if (unlocked.count { it in MYTHIC_IDS } >= 5) unlockQuietly("secret_mythic_hoard", out)
 
@@ -791,8 +824,6 @@ class AchievementManager(
         const val ULTIMATE_ETERNAL_LIBRARY = "ultimate_eternal_library"
 
         const val REFRESH_THROTTLE_MS = 15L * 60L * 1000L
-        // A single missed day does not end a streak, so "read N days in a row" tolerates one gap.
-        const val STREAK_GRACE_DAYS = 1L
 
         // "Complete 7 manga in 7 days": the window is inclusive of today, hence `0 until N`.
         const val PERFECT_WEEK_DAYS = 7L
@@ -806,8 +837,12 @@ class AchievementManager(
          * is a property of the enum that does not change: LTR, RTL and vertical are pagers,
          * webtoon and continuous vertical are the continuous viewers. `DEFAULT` (0) is in
          * neither, because a resolved default is not a viewer the user chose.
+         *
+         * RTL (2) was missing, and it is the default for most manga: a series completed in RTL
+         * and later in webtoon mode read as webtoon-then-webtoon, so "finish a manga in both
+         * pager and webtoon mode" could never unlock for the most common reader.
          */
-        val PAGER_MODE_FLAGS = setOf(1, 3)
+        val PAGER_MODE_FLAGS = setOf(1, 2, 3)
         val WEBTOON_MODE_FLAGS = setOf(4, 5)
 
         /**
@@ -858,6 +893,8 @@ class AchievementManager(
             "dropped_unfinished" to listOf(10L to "negative_rage_quit"),
             "spoiler_jumps" to listOf(1L to "negative_spoiled"),
             "webgpu_rescues" to listOf(1L to "secret_webgpu_rescue"),
+            // New-chapter notifications swiped away without being opened.
+            "ignored_updates" to listOf(20L to "negative_do_not_disturb"),
             // KMK --> Lifetime rereads. These were compared against the per-action count instead,
             // so reread_five needed one call carrying five and nothing ever passed one.
             "rereads" to listOf(
@@ -878,6 +915,9 @@ class AchievementManager(
             "late_night_reads" to listOf(5L to "negative_midnight_oil"),
             "after_midnight_reads" to listOf(10L to "night_owl"),
         )
+
+        /** Distinct-value sets that reset daily; wiped with the rest of the achievement data. */
+        val DISTINCT_COUNTERS: Set<String> = setOf("browse_sources")
     }
     // KMK <--
 
@@ -889,6 +929,7 @@ class AchievementManager(
         prefs.wipe(
             counterNames = COUNTER_TIERS.keys,
             dailyCounterNames = DAILY_COUNTER_TIERS.keys,
+            distinctCounterNames = DISTINCT_COUNTERS,
         )
         return true
     }

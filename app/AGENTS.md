@@ -163,6 +163,11 @@ whether the network or the database was.
   with one `FlowRow` containing the whole catalogue, which also starts every off-screen animation.
   The active daily/weekly draw is ordered first with `orderActiveAchievementsFirst`, and
   `RotatingAchievementPoolTest` verifies epoch redraws and same-period stability.
+- Achievement policy that decides something a user sees lives in Android-free files so the offline
+  harness can assert it: `ReadingStreak.kt` (the streak rule shared by the unlock check and the
+  progress bar), `RotatingAchievementTargets.kt` (rotating targets shared by the unlock and the UI)
+  and `presentation/.../AchievementEggs.kt` (Konami and rapid-tap matchers). Run them with
+  `scripts/kotlinc-check/run-harness.sh AchievementPolicy` and `AchievementEgg`.
 
 ## Dependency injection
 

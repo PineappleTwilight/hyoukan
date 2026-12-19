@@ -114,7 +114,6 @@ class MangaUpdates(id: Long) : BaseTracker(id, "MangaUpdates"), DeletableTracker
                 track.total_chapters = rec.totalChapters()
                 // KMK <--
             }
-            runCatching { mihon.app.di.globalAppGraph.achievementManager.onTrackerConnected(1) }
             track
         } catch (e: Exception) {
             track.score = 0.0
@@ -125,7 +124,6 @@ class MangaUpdates(id: Long) : BaseTracker(id, "MangaUpdates"), DeletableTracker
                 track.total_chapters = rec.totalChapters()
                 // KMK <--
             }
-            runCatching { mihon.app.di.globalAppGraph.achievementManager.onTrackerConnected(1) }
             track
         }
     }

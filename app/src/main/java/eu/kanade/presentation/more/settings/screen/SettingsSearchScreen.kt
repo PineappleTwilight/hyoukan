@@ -177,7 +177,13 @@ private fun SearchResult(
             return@produceState
         }
 
-        fun matches(text: String): Boolean = tokens.all { text.contains(it, ignoreCase = true) }
+            // "Look for Lovense support": searching for it is the look. There is deliberately
+            // nothing to find, which is the joke.
+            if (tokens.any { it == "lovense" }) {
+                runCatching { mihon.app.di.globalAppGraph.achievementManager.tryUnlockDirect("secret_lovense") }
+            }
+
+            fun matches(text: String): Boolean = tokens.all { text.contains(it, ignoreCase = true) }
 
         val hits = mutableListOf<ScoredResultItem>()
 

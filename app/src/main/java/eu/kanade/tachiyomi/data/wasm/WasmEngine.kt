@@ -118,7 +118,14 @@ class WasmEngine(
         }
 
         if (isAvailable()) {
-            runCatching { executeViaJ2V8(wasmBytes, jsGlue, input) }.getOrNull()
+            val result = runCatching { executeViaJ2V8(wasmBytes, jsGlue, input) }.getOrNull()
+            // "WASM Whisperer": only a module that actually produced a result counts. The
+            // achievement unlocked on every trigger when this function returned the input
+            // reversed, which is exactly the failure mode a non-null check avoids.
+            if (result != null) {
+                runCatching { mihon.app.di.globalAppGraph.achievementManager.tryUnlockDirect("secret_wasm") }
+            }
+            result
         } else {
             logcat(LogPriority.WARN) { "WasmEngine J2V8 unavailable, no WebView fallback in headless; returning null" }
             null
