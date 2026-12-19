@@ -56,7 +56,7 @@ data class NetworkLegacyExtension(
                     Extension.Available.Source(
                         id = source.id,
                         name = source.name,
-                        lang = source.legacyLang,
+                        lang = source.lang,
                         baseUrl = source.baseUrl,
                     )
                 }

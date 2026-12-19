@@ -17,7 +17,6 @@ import eu.kanade.tachiyomi.extension.ExtensionManager
 import eu.kanade.tachiyomi.util.system.LocaleHelper
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
-import tachiyomi.domain.source.model.legacyLang
 
 @Inject
 class GetExtensionLanguages(
@@ -31,7 +30,7 @@ class GetExtensionLanguages(
         ) { enabledLanguage, availableExtensions ->
             availableExtensions
                 .flatMap { ext ->
-                    ext.sources.map { it.legacyLang }
+                    ext.sources.map { it.lang }
                 }
                 .distinct()
                 .sortedWith(

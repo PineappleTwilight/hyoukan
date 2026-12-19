@@ -4,6 +4,9 @@ package eu.kanade.tachiyomi.data.database.models
 
 import eu.kanade.tachiyomi.source.model.SChapter
 import tachiyomi.domain.chapter.model.BookmarkColor
+import tachiyomi.domain.chapter.model.ChapterStats
+import tachiyomi.domain.chapter.model.ChapterThumbnail
+import tachiyomi.domain.chapter.model.ContentAccess
 import java.io.Serializable
 import tachiyomi.domain.chapter.model.Chapter as DomainChapter
 
@@ -57,8 +60,20 @@ fun Chapter.toDomainChapter(): DomainChapter? {
         url = url,
         name = name,
         dateUpload = date_upload,
-        chapterNumber = chapter_number.toDouble(),
-        scanlator = scanlator,
+        volume = volume,
+        number = number,
+        scanlators = scanlators,
+        language = language,
+        contentAccess = when (val access = contentAccess) {
+            SChapter.ContentAccess.Open -> ContentAccess.Open
+            SChapter.ContentAccess.Unlocked -> ContentAccess.Unlocked
+            SChapter.ContentAccess.Locked -> ContentAccess.Locked
+            is SChapter.ContentAccess.Scheduled -> ContentAccess.Scheduled(access.unlockAt)
+        },
+        note = note,
+        thumbnail = thumbnail?.let { ChapterThumbnail.of(it.url, it.aspectRatio) },
+        stats = ChapterStats(views = stats.views, likes = stats.likes),
+        hasMusic = hasMusic,
         lastModifiedAt = last_modified,
         version = version,
         memo = memo,

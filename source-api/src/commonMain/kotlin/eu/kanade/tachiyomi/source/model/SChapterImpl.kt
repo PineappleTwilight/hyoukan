@@ -6,7 +6,7 @@ import kotlinx.serialization.json.JsonObject
 import mihon.core.common.extensions.EMPTY
 import java.math.RoundingMode
 
-class SChapterImpl : SChapter {
+open class SChapterImpl : SChapter {
 
     override lateinit var url: String
 

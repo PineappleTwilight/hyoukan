@@ -14,7 +14,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import eu.kanade.domain.source.model.installedExtension
 import eu.kanade.tachiyomi.util.system.LocaleHelper
 import tachiyomi.domain.source.model.Source
-import tachiyomi.domain.source.model.legacyLang
 import tachiyomi.presentation.core.components.material.padding
 import tachiyomi.presentation.core.icons.FlagEmoji
 import tachiyomi.presentation.core.util.secondaryItemAlpha
@@ -30,7 +29,7 @@ fun BaseSourceItem(
     action: @Composable RowScope.(Source) -> Unit = {},
     content: @Composable RowScope.(Source, String?, /* KMK --> */ String /* KMK <-- */) -> Unit = defaultContent,
 ) {
-    val sourceLangString = LocaleHelper.getSourceDisplayName(source.legacyLang, LocalContext.current).takeIf {
+    val sourceLangString = LocaleHelper.getSourceDisplayName(source.lang, LocalContext.current).takeIf {
         showLanguageInContent
     }
     BaseBrowseItem(
@@ -39,7 +38,7 @@ fun BaseSourceItem(
         onLongClickItem = onLongClickItem,
         icon = { icon.invoke(this, source) },
         action = { action.invoke(this, source) },
-        content = { content.invoke(this, source, sourceLangString, /* KMK --> */ source.legacyLang /* KMK <-- */) },
+        content = { content.invoke(this, source, sourceLangString, /* KMK --> */ source.lang /* KMK <-- */) },
     )
 }
 

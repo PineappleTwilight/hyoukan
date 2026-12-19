@@ -25,10 +25,11 @@ import mihon.app.di.globalAppGraph
 import okio.buffer
 import okio.sink
 import tachiyomi.core.common.util.system.logcat
-import tachiyomi.data.Chapter
 import tachiyomi.data.DatabaseHandler
+import tachiyomi.data.chapter.ChapterMapper
 import tachiyomi.data.manga.MangaMapper.mapManga
 import tachiyomi.domain.category.interactor.GetCategories
+import tachiyomi.domain.chapter.model.Chapter
 import tachiyomi.domain.manga.model.Manga
 import java.io.File
 import java.io.IOException
@@ -387,6 +388,7 @@ class SyncManager(
                 Manga.CHAPTER_SHOW_NOT_BOOKMARKED,
                 Manga.CHAPTER_SHOW_BOOKMARKED,
                 // KMK <--
+                ChapterMapper::mapChapter,
             ).executeAsList()
         }
         val localCategories = getCategories.await(localManga.id).map { it.order }
@@ -407,7 +409,7 @@ class SyncManager(
     }
 
     private fun areChaptersDifferent(localChapters: List<Chapter>, remoteChapters: List<BackupChapter>): Boolean {
-        val localChapterMap = localChapters.associateBy { it.remote_url }
+        val localChapterMap = localChapters.associateBy { it.url }
         val remoteChapterMap = remoteChapters.associateBy { it.url }
 
         if (localChapterMap.size != remoteChapterMap.size) {

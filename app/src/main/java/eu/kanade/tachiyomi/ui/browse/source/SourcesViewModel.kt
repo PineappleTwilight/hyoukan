@@ -46,7 +46,6 @@ import mihon.domain.extension.model.ContentWarning
 import tachiyomi.core.common.util.system.logcat
 import tachiyomi.domain.source.model.Pin
 import tachiyomi.domain.source.model.Source
-import tachiyomi.domain.source.model.legacyLang
 import java.util.TreeMap
 
 @AssistedInject
@@ -164,7 +163,7 @@ class SourcesViewModel(
                     // SY <--
                     it.isUsedLast -> LAST_USED_KEY
                     Pin.Actual in it.pin -> PINNED_KEY
-                    else -> it.legacyLang
+                    else -> it.lang
                 }
             }
 

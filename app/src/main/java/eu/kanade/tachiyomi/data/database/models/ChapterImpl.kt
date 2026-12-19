@@ -2,10 +2,11 @@
 
 package eu.kanade.tachiyomi.data.database.models
 
+import eu.kanade.tachiyomi.source.model.SChapterImpl
 import kotlinx.serialization.json.JsonObject
 import mihon.core.common.extensions.EMPTY
 
-class ChapterImpl : Chapter {
+class ChapterImpl : SChapterImpl(), Chapter {
 
     override var id: Long? = null
 
@@ -14,8 +15,6 @@ class ChapterImpl : Chapter {
     override lateinit var url: String
 
     override lateinit var name: String
-
-    override var scanlator: String? = null
 
     override var read: Boolean = false
 
@@ -26,8 +25,6 @@ class ChapterImpl : Chapter {
     override var date_fetch: Long = 0
 
     override var date_upload: Long = 0
-
-    override var chapter_number: Float = 0f
 
     override var source_order: Int = 0
 

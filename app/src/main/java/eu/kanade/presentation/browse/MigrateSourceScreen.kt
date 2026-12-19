@@ -49,7 +49,6 @@ import exh.source.eHentaiSourceIds
 import kotlinx.collections.immutable.ImmutableList
 import mihon.app.di.globalAppGraph
 import tachiyomi.domain.source.model.Source
-import tachiyomi.domain.source.model.legacyLang
 import tachiyomi.i18n.MR
 import tachiyomi.i18n.kmk.KMR
 import tachiyomi.presentation.core.components.Badge
@@ -258,7 +257,7 @@ private fun MigrateSourceItem(
     BaseSourceItem(
         modifier = modifier,
         source = source,
-        showLanguageInContent = source.legacyLang != "",
+        showLanguageInContent = source.lang != "",
         onClickItem = onClickItem,
         onLongClickItem = onLongClickItem,
         icon = { SourceIcon(source = source) },

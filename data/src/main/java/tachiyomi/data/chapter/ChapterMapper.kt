@@ -9,6 +9,8 @@ import tachiyomi.domain.chapter.model.ContentAccess
 import kotlin.time.Instant
 
 object ChapterMapper {
+    // KMK --> Parameters follow the SELECT list's order: the chapter's own columns, then the
+    // tachiyomix 1.7 ones where the legacy remote_scanlator / remote_chapter_number sat.
     fun mapChapter(
         id: Long,
         mangaId: Long,

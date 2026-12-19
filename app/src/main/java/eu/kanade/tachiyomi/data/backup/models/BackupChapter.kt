@@ -96,6 +96,7 @@ val backupChapterMapper = {
         _: Long,
         url: String,
         name: String,
+        // KMK --> tachiyomix 1.7 source data
         scanlators: List<String>,
         volume: String?,
         number: String?,
@@ -106,6 +107,7 @@ val backupChapterMapper = {
         thumbnail: ChapterThumbnail?,
         stats: ChapterStats,
         hasMusic: Boolean,
+        // KMK <--
         dateUpload: Long,
         sourceOrder: Long,
         memo: JsonObject,
