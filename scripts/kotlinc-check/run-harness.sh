@@ -458,6 +458,9 @@ for MAIN in "$HARNESS_DIR"/*Harness.kt; do
             SOURCES+=("$WEBGPU_DIR/PriorityDecodeQueue.kt" "$WEBGPU_DIR/WebGpuDecodePriority.kt") ;;
         ResidencyHarness)
             SOURCES+=("$WEBGPU_DIR/WebGpuResidencyPolicy.kt") ;;
+        ChapterResidencyHarness)
+            # A continuous reader unloads the chapter it left instead of preloading it behind.
+            SOURCES+=("$WEBGPU_DIR/WebGpuChapterResidency.kt") ;;
         PageSwapHarness)
             SOURCES+=("$WEBGPU_DIR/WebGpuPageSwapPolicy.kt") ;;
         StuckLadderHarness)

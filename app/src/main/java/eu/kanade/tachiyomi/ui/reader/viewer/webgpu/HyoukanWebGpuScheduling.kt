@@ -9,6 +9,10 @@ internal fun WebGpuViewer.noteFeatureScrollDirection(delta: Int) {
     if (delta != 0) synchronized(scrollDirections) { scrollDirections[this] = if (delta > 0) 1 else -1 }
 }
 
+/** The side the reader last travelled toward: +1 forward, -1 back. Forward until a real move. */
+internal fun WebGpuViewer.featureScrollDirection(): Int =
+    synchronized(scrollDirections) { scrollDirections[this] ?: 1 }
+
 /**
  * Signed distance to [page], measured across the seam into the adjacent chapter.
  *

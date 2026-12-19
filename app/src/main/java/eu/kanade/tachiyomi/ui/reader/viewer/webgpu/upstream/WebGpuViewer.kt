@@ -589,20 +589,70 @@ open class WebGpuViewer(
         val toRemove = candidates.firstOrNull() ?: farthest ?: return false
 
         pageCache.remove(pageKey(toRemove))
+        releaseCachedPage(toRemove)
+        return true
+    }
+
+    /** Releases everything [page] owns, once it is out of [pageCache]. Must be called under [lock]. */
+    private fun releaseCachedPage(page: ViewerPage) {
         // KMK --> Reviewed Hyoukan compatibility hook; see FEATURE_LEDGER.md.
-        recordFeatureEviction(toRemove)
-        (toRemove as? ViewerReaderPage)?.let {
+        recordFeatureEviction(page)
+        (page as? ViewerReaderPage)?.let {
             resetSpreadHeightRetry(it)
             it.clearSpreadSideState()
             decodeQueue.remove(it)
         }
         // KMK <--
-        toRemove.state = PageState.IDLE
+        page.state = PageState.IDLE
         // Through the pin: a decode that swapped this page's image leaves its spread unguarded.
-        (toRemove as? ViewerReaderPage)?.let { replaceSpreadPage(it, null) }
-        cleanupImage(toRemove.imagePage)
-        return true
+        (page as? ViewerReaderPage)?.let { replaceSpreadPage(it, null) }
+        cleanupImage(page.imagePage)
     }
+
+    // KMK --> Continuous reading unloads the chapter it has left once its pages are off screen;
+    // WebGpuChapterResidency.kt owns the predicate.
+    /**
+     * Which chapter a cached page reads as for chapter-scoped residency. A transition belongs to
+     * the chapter it is leaving, so the page between the chapter just finished and the current one
+     * retires with the finished one, while the one ahead stays with the current chapter.
+     */
+    private fun residencyChapterId(page: ViewerPage): Long? = when (page) {
+        is ViewerReaderPage -> page.page.chapter.chapter.id
+        is ViewerTransitionPage -> page.prevChapter?.chapter?.id
+        else -> null
+    }
+
+    /** Drops cached pages of chapters outside the current one and the next, once unprotected. */
+    internal fun retireDepartedChapterPages() {
+        if (!isContinuous) return
+        // Travelling back makes the chapter behind the reader the one being read next; it keeps
+        // its pages until the travel turns forward again.
+        if (!mayRetireDepartedChapters(featureScrollDirection())) return
+        val chapters = viewerChapters ?: return
+        val currentChapterId = chapters.currChapter.chapter.id
+        val nextChapterId = chapters.nextChapter?.chapter?.id
+        synchronized(lock) {
+            val iterator = pageCache.values.iterator()
+            while (iterator.hasNext()) {
+                val page = iterator.next()
+                if (!retiresAfterChapterChange(
+                        pageChapterId = residencyChapterId(page),
+                        currentChapterId = currentChapterId,
+                        nextChapterId = nextChapterId,
+                        isOnScreen = page.imagePage.isOnScreen,
+                        isCurrent = page === currentPage,
+                        isPinned = isPinned(page),
+                        isInFlight = page.state == PageState.LOADING || page.state == PageState.DECODING,
+                    )
+                ) {
+                    continue
+                }
+                iterator.remove()
+                releaseCachedPage(page)
+            }
+        }
+    }
+    // KMK <--
 
     // KMK --> Byte-budget eviction uses the same protected-page rules as normal residency.
     /** Re-pair existing decoded images after the transient spread-shift action; no re-decode. */
@@ -2556,10 +2606,22 @@ open class WebGpuViewer(
         // prev, then next, then current+partner - the last prioritized call ends up highest.
         val prevPages = mutableListOf<ViewerPage>()
         var p: ViewerPage? = cachedPage
+        // KMK --> The behind window never crosses into another chapter; see continuousMayPreloadBehind.
+        val anchorChapterId = (cachedPage as? ViewerReaderPage)?.page?.chapter?.chapter?.id
         for (i in 0 until preloadBehind) {
-            p = p?.prev ?: break
+            val candidate = p ?: break
+            if (isContinuous && !continuousMayPreloadBehind(
+                    candidateChapterId = (candidate as? ViewerReaderPage)?.page?.chapter?.chapter?.id,
+                    candidateIndex = (candidate as? ViewerReaderPage)?.page?.index,
+                    anchorChapterId = anchorChapterId,
+                )
+            ) {
+                break
+            }
+            p = candidate.prev ?: break
             prevPages.add(p)
         }
+        // KMK <--
         prevPages.asReversed().forEach { preloadPage(it) }
 
         val nextPages = mutableListOf<ViewerPage>()
@@ -2579,6 +2641,11 @@ open class WebGpuViewer(
 
         cachedPage.next?.let { preloadPage(it, prioritize = true) }
         preloadPage(cachedPage, prioritize = true)
+
+        // KMK --> Runs on every page crossing, so a page that just left the viewport is unloaded
+        // on the next one; see retireDepartedChapterPages.
+        retireDepartedChapterPages()
+        // KMK <--
     }
 
     /**

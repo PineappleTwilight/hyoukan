@@ -38,7 +38,7 @@
         "upstream": "app/src/main/java/eu/kanade/tachiyomi/ui/reader/viewer/webgpu/WebGpuViewer.kt",
         "local": "app/src/main/java/eu/kanade/tachiyomi/ui/reader/viewer/webgpu/upstream/WebGpuViewer.kt",
         "baseSha256": "ffed60646da7ea14875ee74c196fbb86fdd3f7d1e50e44d96fadbf40bdab3f8e",
-        "overlaySha256": "b49a029947c334671658b6c1d294d0e9d6e7e16fa2ffa79dfd9877d96ad39a0e"
+        "overlaySha256": "f91bbb04e9efb1ca54d5cd10e2d8fea6556c898e1ac766122a8ecb4e5c235bc8"
       },
       {
         "upstream": "app/src/main/java/eu/kanade/tachiyomi/ui/reader/viewer/webgpu/WebGpuViewerContinuous.kt",

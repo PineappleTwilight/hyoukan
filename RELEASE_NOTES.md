@@ -13,3 +13,4 @@ files moved. See .github/scripts/release_notes.py.
 ### Improve
 
 ### Fix
+- The WebGPU continuous reader now unloads the chapter you have left once its pages scroll off screen, instead of keeping it preloaded behind you. Scrolling back keeps (or reloads) those pages on demand, and chapter transitions no longer stutter while the old chapter competes with the new one for decoding.

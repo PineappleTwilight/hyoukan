@@ -200,6 +200,19 @@ a Compose placeholder without a captured snapshot costs zero instead of creating
 Page lists are never rewritten by a mid-session split, so there is no list-version cache reset or
 parallel page graph.
 
+Continuous reading is chapter-scoped, not just page-scoped. It keeps the chapter being read and the
+one ahead (the render walk preloads into it for a seamless entry), and unloads anything else once it
+is off screen: `WebGpuChapterResidency.kt` owns both predicates, `retireDepartedChapterPages` runs
+from `preloadPages` (so a page that just left the viewport goes on the next crossing), and the
+behind-preload window stops at the chapter's first page (`continuousMayPreloadBehind`) instead of
+re-creating, downloading and decoding the chapter just finished. Travelling back suspends that
+retirement (`mayRetireDepartedChapters`): the chapter behind is the one being read then, so it is
+kept until the travel turns forward again. On-screen, current, pinned and
+in-flight pages keep ordinary residency protection; scrolling back asks for the old pages again
+through the ordinary render walk. Keeping the finished chapter loaded competed with the new one for
+the decode workers and showed up as jitter at the transition. `ChapterResidencyHarness` and
+`WebGpuChapterResidencyTest` pin both rules.
+
 ## Stuck-page ladder
 
 The watchdog is observational between actions and never joins a native decode while holding `lock`.
@@ -542,6 +555,7 @@ nested class through a type alias - so `PageKey.Reader` does not compile.
 | Repeated same-page placeholders | `DecodeTrace` stage, `recordEviction` churn, `ResidencyHarness`, cache resets and queue priority |
 | Tiles blur/reload every polling interval | `MemoryBudgetHarness`: steady pressure must not repeat `onLowMemory`; check `actedAtPressure` and recovery re-arming |
 | Stutter for a few seconds when scrolling into a new chapter | The adjacent chapter's preload window must be measured, not OTHER: `crossChapterDecodeDistance` continues the signed distance across the seam, and `DecodePriorityHarness` asserts that the entering chapter outranks a far-behind page. A chapter-local distance puts the whole new chapter below everything already read. |
+| Visible jitter at a chapter transition, with the old chapter still loading or decoding | `ChapterResidencyHarness`: the behind-preload stops at the chapter boundary (`continuousMayPreloadBehind`), and off-screen pages of the chapter left are retired from the cache (`retireDepartedChapterPages`) instead of competing with the new chapter. |
 | Continuous scrolling latency on every device | `ContinuousPageFetchHarness`: the two ordinary render walks cost 24 first-frame navigation steps, not 600, and zero additional steps when unchanged; cache validation must stay scoped (98, not 1,300, on that unchanged pair), and evicted shells must fail the identity check |
 | Continuous frames rejected for a Stencil8 attachment mismatch | `ContinuousRenderPassHarness`; cache-off passes and every page/fade pipeline must agree |
 | Thin flickering black line between continuous pages | `ContinuousPageSeamHarness`; fast and cached pages must share the snapped camera and original-input page band, including long-document offsets. During entry animation, `continuousPageDrawPlan` must suppress static tiles entirely and the fade veil must use the same transformed band; drawing both paths causes a stationary/animated double image and doubles GPU work |
