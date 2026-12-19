@@ -142,6 +142,11 @@ data object SettingsAppIdentityRoute : NavKey, SearchableRoute {
                             }
                         },
                     ),
+                    Preference.PreferenceItem.SwitchPreference(
+                        preference = globalAppGraph.uiPreferences.matchThemeToIcon(),
+                        title = stringResource(KMR.strings.pref_app_icon_match_theme),
+                        subtitle = stringResource(KMR.strings.pref_app_icon_match_theme_summary),
+                    ),
                 ),
             ),
             Preference.PreferenceGroup(

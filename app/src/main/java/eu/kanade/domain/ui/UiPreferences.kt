@@ -47,6 +47,14 @@ class UiPreferences(
 
     fun themeCoverBasedStyle() = preferenceStore.getEnum("pref_theme_cover_based_style_key", PaletteStyle.Vibrant)
 
+    /**
+     * Follows the launcher icon's palette instead of [appTheme]. The scheme is generated from the
+     * icon's own seed on every API level, so it works on Android 10 (and below) where the system
+     * has no dynamic colour at all - the system palette, where it exists, follows the wallpaper
+     * and could never match the app icon.
+     */
+    fun matchThemeToIcon() = preferenceStore.getBoolean("pref_theme_match_icon_key", false)
+
     fun preloadLibraryColor() = preferenceStore.getBoolean("pref_preload_library_color_key", true)
 
     // KMK --> Covers outlive a library removal by this much, so re-adding a title does not re-download

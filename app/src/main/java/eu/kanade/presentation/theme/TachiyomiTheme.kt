@@ -6,6 +6,7 @@ import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Typography
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
@@ -36,6 +37,7 @@ import eu.kanade.presentation.theme.colorscheme.YinYangColorScheme
 import eu.kanade.presentation.theme.colorscheme.YotsubaColorScheme
 import eu.kanade.presentation.theme.colorscheme.rememberWallpaperSeed
 import mihon.app.di.globalAppGraph
+import tachiyomi.presentation.core.util.collectAsState
 
 @Composable
 fun TachiyomiTheme(
@@ -44,11 +46,46 @@ fun TachiyomiTheme(
     content: @Composable () -> Unit,
 ) {
     val uiPreferences = globalAppGraph.uiPreferences
-    BaseTachiyomiTheme(
-        appTheme = appTheme ?: uiPreferences.appTheme().get(),
-        isAmoled = amoled ?: uiPreferences.themeDarkAmoled().get(),
-        content = content,
-    )
+    // An explicit appTheme means a preview (the theme picker), which must keep showing the theme
+    // it names rather than repainting every entry with the icon-matched override.
+    val iconSeed = if (appTheme == null) rememberIconThemeSeed() else null
+    if (iconSeed != null) {
+        DynamicMaterialExpressiveTheme(
+            seedColor = iconSeed,
+            isAmoled = amoled ?: uiPreferences.themeDarkAmoled().get(),
+            style = uiPreferences.themeCoverBasedStyle().get(),
+            typography = MaterialTheme.typography,
+            animate = true,
+            content = content,
+        )
+    } else {
+        BaseTachiyomiTheme(
+            appTheme = appTheme ?: uiPreferences.appTheme().get(),
+            isAmoled = amoled ?: uiPreferences.themeDarkAmoled().get(),
+            content = content,
+        )
+    }
+}
+
+/**
+ * Seed of the icon-matched theme, or null when the toggle is off.
+ *
+ * Android's own dynamic palette is deliberately not used, not even on Android 12+: it is derived
+ * from the wallpaper, not from the app icon, so it cannot match the icon the user picked. Generating
+ * the scheme from the icon's seed with materialkolor works on every API level instead, which is what
+ * keeps the feature available on Android 10 and below.
+ */
+@Composable
+private fun rememberIconThemeSeed(): Color? {
+    val iconManager = globalAppGraph.appIconManager
+    // getBoolean builds a new Preference on every call; remembering it keeps collectAsState from
+    // resubscribing on every recomposition of the theme root.
+    val matchThemeToIcon = remember { globalAppGraph.uiPreferences.matchThemeToIcon() }
+    val enabled by matchThemeToIcon.collectAsState()
+    val iconId by iconManager.selectedIconId.collectAsState()
+    return remember(enabled, iconId) {
+        if (enabled) Color(iconManager.themeSeedFor(iconId)) else null
+    }
 }
 
 // KMK -->

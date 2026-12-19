@@ -55,6 +55,8 @@ class AppIconManager(
         val id: String,
         val component: ComponentName,
         @DrawableRes val preview: Int,
+        /** ARGB seed for the optional app theme that follows this icon. */
+        val themeSeed: Int,
         val labelRes: StringResource,
         val defaultEnabled: Boolean = false,
     )
@@ -121,6 +123,7 @@ class AppIconManager(
             id = definition.id,
             component = ComponentName(context, "$aliasPackage.${definition.componentSuffix}"),
             preview = definition.preview,
+            themeSeed = definition.themeSeed,
             labelRes = definition.labelRes,
             defaultEnabled = definition.defaultEnabled,
         )
@@ -132,6 +135,9 @@ class AppIconManager(
         if (selected != null && isEnabled(selected)) return selected
         return builtInIcons.firstOrNull(::isEnabled) ?: builtInIcons.first()
     }
+
+    /** ARGB seed for the icon-matched app theme; unknown ids keep the default icon's colours. */
+    fun themeSeedFor(iconId: String): Int = appIconThemeSeed(iconId)
 
     fun apply(icon: BuiltInIcon): Boolean {
         return runCatching {

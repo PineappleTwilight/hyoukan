@@ -1082,6 +1082,8 @@
   <string name="pref_app_icon_nebula">Nebula</string>
   <string name="pref_app_icon_matcha">Matcha</string>
   <string name="pref_app_icon_sunset">Sunset</string>
+  <string name="pref_app_icon_match_theme">Match app theme to icon</string>
+  <string name="pref_app_icon_match_theme_summary">Tint the app with the colours of the selected launcher icon. Overrides the chosen theme.</string>
   <string name="pref_app_icon_legacy">Hyoukan (legacy)</string>
   <string name="pref_app_icon_applied">Launcher icon updated</string>
   <string name="pref_app_icon_failed">Could not change the launcher icon</string>

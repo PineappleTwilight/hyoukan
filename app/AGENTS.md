@@ -25,7 +25,9 @@ Adding a built-in icon means three edits, no behaviour code:
 1. an `<activity-alias>` named `.ui.main.MainActivity<Name>` with its own `android:icon` and
    `android:roundIcon`, `android:enabled="false"`;
 2. a mipmap resource for it (an `adaptive-icon` reusing `@drawable/ic_launcher_foreground`);
-3. one `AppIconDefinition` entry in `AppIconCatalog.kt`, carrying its mipmap name, preview, and KMR label.
+3. one `AppIconDefinition` entry in `AppIconCatalog.kt`, carrying its mipmap name, preview, theme seed and KMR label.
+
+**Icon-matched theme (KMK).** Each catalog entry's `themeSeed` feeds the `Match app theme to icon` switch (`UiPreferences.matchThemeToIcon()`): `TachiyomiTheme` then generates the app scheme from the selected icon instead of the chosen theme. It deliberately does not use the system dynamic palette even on Android 12+, because that palette follows the wallpaper rather than the app icon; materialkolor generates it on every API level, so Android 10 (and the app's lower minSdk) is covered. The seed is read through `Preference.collectAsState`, so picking another icon or flipping the switch re-themes immediately, while an explicitly passed `appTheme` (the theme picker's previews) bypasses the override.
 
 `AppIconManager` maps that resource-only catalog to `ComponentName`s; `AppIconCatalogTest` and
 `AppIconResourceTest` keep the catalog, aliases, adaptive icons, and labels in sync. The default

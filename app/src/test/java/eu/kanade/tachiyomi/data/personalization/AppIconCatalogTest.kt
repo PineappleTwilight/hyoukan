@@ -37,6 +37,16 @@ class AppIconCatalogTest {
     }
 
     @Test
+    fun `every icon has an opaque distinct theme seed and unknown ids keep the default`() {
+        appIconDefinitions.map(AppIconDefinition::themeSeed).distinct().size shouldBe appIconDefinitions.size
+        appIconDefinitions.forEach { definition ->
+            definition.themeSeed ushr 24 shouldBe 0xFF
+        }
+        appIconThemeSeed("sakura") shouldBe appIconDefinitions.single { it.id == "sakura" }.themeSeed
+        appIconThemeSeed("custom-shortcut-only") shouldBe appIconDefinitions.first().themeSeed
+    }
+
+    @Test
     fun `custom preset preference is registered independently from alias selection`() {
         AppIdentitySettingKeys.customIconPreset.key shouldBe "pref_app_custom_icon_preset"
         AppIdentitySettingKeys.customIconPreset.default shouldBe ""
