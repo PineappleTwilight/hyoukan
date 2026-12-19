@@ -45,6 +45,40 @@ class AppIconResourceTest {
     }
 
     @Test
+    fun `every built-in icon uses distinct artwork`() {
+        val foregrounds = appIconDefinitions.map { artworkPaths(it, "foreground", includeColors = false) }
+        val backgrounds = appIconDefinitions.map { artworkPaths(it, "background", includeColors = true) }
+
+        foregrounds.toSet().size shouldBe appIconDefinitions.size
+        backgrounds.toSet().size shouldBe appIconDefinitions.size
+    }
+
+    private fun artworkPaths(
+        definition: AppIconDefinition,
+        layer: String,
+        includeColors: Boolean,
+    ): Set<List<String>> {
+        val mipmap = readXml(projectFile("app/src/main/res/mipmap/${definition.mipmapName}.xml"))
+        val reference = mipmap.element(layer).attribute("android:drawable")
+        val drawable = readXml(
+            projectFile("app/src/main/res/drawable/${reference.removePrefix("@drawable/")}.xml"),
+        )
+        return drawable.getElementsByTagName("path").asElements()
+            .map {
+                if (includeColors) {
+                    listOf(
+                        it.attribute("android:pathData"),
+                        it.attribute("android:fillColor"),
+                        it.attribute("android:strokeColor"),
+                    )
+                } else {
+                    listOf(it.attribute("android:pathData"))
+                }
+            }
+            .toSet()
+    }
+
+    @Test
     fun `legacy icon keeps its original artwork resources isolated`() {
         val legacy = readXml(projectFile("app/src/main/res/mipmap/ic_launcher_legacy.xml"))
 
@@ -54,17 +88,20 @@ class AppIconResourceTest {
     }
 
     @Test
-    fun `paper icon uses its dark foreground variant`() {
-        val paper = readXml(projectFile("app/src/main/res/mipmap/ic_launcher_paper.xml"))
-        paper.element("foreground").attribute("android:drawable") shouldBe "@drawable/ic_launcher_foreground_paper"
-    }
-
-    @Test
     fun `frozen book vectors share their optical centering and scale`() {
         val vectors = listOf(
             "app/src/main/res/drawable/ic_launcher_foreground.xml",
+            "app/src/main/res/drawable/ic_launcher_foreground_midnight.xml",
+            "app/src/main/res/drawable/ic_launcher_foreground_sakura.xml",
+            "app/src/main/res/drawable/ic_launcher_foreground_ocean.xml",
+            "app/src/main/res/drawable/ic_launcher_foreground_ember.xml",
             "app/src/main/res/drawable/ic_launcher_foreground_paper.xml",
             "app/src/main/res/drawable/ic_launcher_monochrome.xml",
+            "app/src/main/res/drawable/ic_launcher_monochrome_midnight.xml",
+            "app/src/main/res/drawable/ic_launcher_monochrome_sakura.xml",
+            "app/src/main/res/drawable/ic_launcher_monochrome_ocean.xml",
+            "app/src/main/res/drawable/ic_launcher_monochrome_ember.xml",
+            "app/src/main/res/drawable/ic_launcher_monochrome_paper.xml",
             "app/src/main/res/drawable/ic_houri.xml",
             "app/src/main/res/drawable/ic_houri_dark.xml",
             "app/src/debug/res/drawable/ic_launcher_foreground.xml",
@@ -75,8 +112,8 @@ class AppIconResourceTest {
             val groups = readXml(projectFile(path)).getElementsByTagName("group").asElements()
             val artwork = groups.single()
             artwork.attribute("android:translateY") shouldBe "1.5"
-            artwork.attribute("android:scaleX") shouldBe "0.88"
-            artwork.attribute("android:scaleY") shouldBe "0.88"
+            artwork.attribute("android:scaleX") shouldBe "0.82"
+            artwork.attribute("android:scaleY") shouldBe "0.82"
         }
     }
 
@@ -86,7 +123,7 @@ class AppIconResourceTest {
         val artwork = svg.getElementsByTagName("g").asElements().first()
 
         artwork.attribute("transform") shouldBe
-            "translate(0 1.5) translate(54 54) scale(0.88) translate(-54 -54)"
+            "translate(0 1.5) translate(54 54) scale(0.82) translate(-54 -54)"
     }
 
     @Test

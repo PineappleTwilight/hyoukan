@@ -132,7 +132,7 @@
           alias and disabling the rest. The aliases all target MainActivity; only the component the
           launcher shows differs.
 
-          Keep the ids in AppIconManager's list in sync with the names below. A new built-in icon is
+          Keep the ids in AppIconCatalog's list in sync with the names below. A new built-in icon is
           a new alias here, a mipmap resource, and one entry in that list - nothing else.
         -->
         <activity-alias

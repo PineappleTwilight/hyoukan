@@ -42,7 +42,7 @@ import kotlin.math.roundToInt
  * rather than imply the app icon itself changed.
  *
  * Adding a built-in icon later: add a `<activity-alias>` in `AndroidManifest.xml`, a mipmap resource,
- * and one entry in [builtInIcons]. Nothing else reads the list by name.
+ * and one entry in [appIconDefinitions]. Nothing else reads the list by name.
  */
 @SingleIn(AppScope::class)
 @Inject
