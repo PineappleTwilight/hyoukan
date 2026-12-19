@@ -13,6 +13,7 @@ files moved. See .github/scripts/release_notes.py.
 - The library can now be exported as a `.tachibk` backup that **Mihon** or **Komikku** restores (Settings → Data and storage → Library interoperability). This is the way to move the library into those apps: the native backup is not readable there because both apps gave the same field numbers to different data.
 
 ### Improve
+- Library updates do less work per entry on large libraries: the fetch-interval calculation reuses the chapter list the sync already loaded instead of querying it again, and source chapters are matched against the local ones by URL in one pass instead of a scan per chapter.
 - AI translation now lays translated text out with Android's own text engine, so wrapping, centering, kerning and mixed Japanese/Latin or right-to-left lines behave like every other text surface instead of being placed character by character.
 - AI translation has an **Auto** text-colour option that matches the original lettering's colour (including coloured shouting and white-on-black bubbles) and picks an outline that stays readable on the paper behind it.
 - AI translation now reconstructs each cleaned area at the page's own resolution instead of squeezing the whole page into one model pass, so erased text leaves sharper artwork behind it. Dense pages keep the whole-page pass.

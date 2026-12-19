@@ -137,11 +137,17 @@ translator credits, `,` as `", "`. `Default libraries` narrows `getSeriesPage` w
 ## Library updates
 
 `LibraryUpdateJob` delegates entry scheduling to the Android-free `LibraryUpdateScheduler`. Entries
-from one source run serially and in queue order; different sources run concurrently, bounded at five.
-Do not flatten the source groups into independently scheduled entries: overlapping challenges clear
-or replace one another's `cf_clearance`, reopening the visible Cloudflare popup for every entry
-(issue #121). `LibraryUpdateHarness` pins the scheduling contract without Gradle, and
-`LibraryUpdateSchedulerTest` covers it in the unit-test suite.
+are visited round-robin across sources, five at once overall and two per source in the update job
+(the scheduler defaults to one per source, which keeps a source's entries strictly in queue order).
+Do not flatten the source groups into independently scheduled entries without a per-source
+allowance: overlapping challenges clear or replace one another's `cf_clearance`, reopening the
+visible Cloudflare popup for every entry (issue #121). `LibraryUpdateHarness` pins the scheduling
+contract without Gradle, and `LibraryUpdateSchedulerTest` covers it in the unit-test suite.
+
+The end-of-run timing report (`UpdateTimings`) splits each source's total into the source round trip
+and the local sync, so a multi-hour update can be attributed from logcat (issue #181). Keep the
+split when changing the update path: without it the report only says which source was slow, not
+whether the network or the database was.
 
 ## Global search and achievements
 

@@ -47,6 +47,7 @@ import logcat.LogPriority
 import mihon.app.di.globalAppGraph
 import mihon.domain.chapter.interactor.FilterChaptersForDownload
 import mihon.domain.source.interactor.UpdateMangaFromRemote
+import mihon.domain.source.models.RemoteMangaUpdate
 import tachiyomi.core.common.i18n.stringResource
 import tachiyomi.core.common.preference.getAndSet
 import tachiyomi.core.common.util.lang.withIOContext
@@ -483,20 +484,27 @@ class LibraryUpdateJob(private val context: Context, workerParams: WorkerParamet
                 ) {
                     try {
                         // KMK --> Timed so a long update can be attributed per source (#181).
+                        // The split says whether the source's round trip or the local sync is
+                        // what a slow entry spent its time on.
                         val updateStartedAt = System.nanoTime()
-                        val newChapters = try {
-                            updateManga(manga, fetchWindow)
-                                .sortedByDescending { it.sourceOrder }
+                        var remoteUpdate: RemoteMangaUpdate? = null
+                        try {
+                            remoteUpdate = updateManga(manga, fetchWindow)
                         } finally {
                             val elapsedMs = (System.nanoTime() - updateStartedAt) / 1_000_000
-                            timings.record(manga.source, elapsedMs)
+                            val sourceMs = remoteUpdate?.sourceMs ?: 0L
+                            val syncMs = remoteUpdate?.syncMs ?: 0L
+                            timings.record(manga.source, elapsedMs, sourceMs, syncMs)
                             if (elapsedMs >= SLOW_ENTRY_THRESHOLD_MS) {
                                 logcat {
                                     "Library update: ${manga.title} took ${elapsedMs}ms " +
-                                        "(source ${manga.source})"
+                                        "(round trip ${sourceMs}ms, sync ${syncMs}ms, " +
+                                        "source ${manga.source})"
                                 }
                             }
                         }
+                        val newChapters = remoteUpdate!!.newChapters
+                            .sortedByDescending { it.sourceOrder }
                         // KMK <--
 
                         if (newChapters.isNotEmpty()) {
@@ -575,6 +583,7 @@ class LibraryUpdateJob(private val context: Context, workerParams: WorkerParamet
             val report = timings.report().joinToString(separator = "; ") { timing ->
                 val name = sourceManager.getOrStub(timing.sourceId).name
                 "$name: ${timing.entries} entries, ${timing.totalMs}ms total, " +
+                    "${timing.sourceMs}ms round trip, ${timing.syncMs}ms sync, " +
                     "${timing.slowestMs}ms slowest"
             }
             logcat { "Library update timings: $report" }
@@ -633,7 +642,7 @@ class LibraryUpdateJob(private val context: Context, workerParams: WorkerParamet
      * @param manga the manga to update.
      * @return a pair of the inserted and removed chapters.
      */
-    private suspend fun updateManga(manga: Manga, fetchWindow: Pair<Long, Long>): List<Chapter> {
+    private suspend fun updateManga(manga: Manga, fetchWindow: Pair<Long, Long>): RemoteMangaUpdate {
         val source = sourceManager.getOrStub(manga.source)
 
         val update = updateMangaFromRemote(
@@ -645,7 +654,7 @@ class LibraryUpdateJob(private val context: Context, workerParams: WorkerParamet
         )
             .getOrThrow()
 
-        return if (update.manga.favorite) update.newChapters else emptyList()
+        return if (update.manga.favorite) update else update.copy(newChapters = emptyList())
     }
     // SY <--
 

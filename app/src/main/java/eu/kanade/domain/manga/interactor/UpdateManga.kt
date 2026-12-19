@@ -4,6 +4,7 @@ import dev.zacsweers.metro.Inject
 import eu.kanade.tachiyomi.data.event.AppEvent
 import eu.kanade.tachiyomi.data.event.AppEventBus
 import mihon.app.di.globalAppGraph
+import tachiyomi.domain.chapter.model.Chapter
 import tachiyomi.domain.manga.interactor.FetchInterval
 import tachiyomi.domain.manga.model.Manga
 import tachiyomi.domain.manga.model.MangaUpdate
@@ -34,17 +35,33 @@ class UpdateManga(
         dateTime: ZonedDateTime = ZonedDateTime.now(),
         window: Pair<Long, Long> = fetchInterval.getWindow(dateTime),
         foundRelease: Boolean = false,
+        // A caller that already holds the chapter list (and the entry's excluded scanlators)
+        // passes them in; otherwise FetchInterval reads the whole chapter list back and this
+        // reads the excluded scanlators, two extra database queries per library entry.
+        chapters: List<Chapter>? = null,
+        excludedScanlators: Set<String>? = null,
     ): Boolean {
-        return mangaRepository.update(
+        // Excluded scanlators are user-preference, not release cadence
+        val excluded = excludedScanlators ?: getExcludedScanlators.await(manga.id).toSet()
+        val mangaUpdate = if (chapters != null) {
+            fetchInterval.toMangaUpdate(
+                manga = manga,
+                dateTime = dateTime,
+                window = window,
+                chapters = chapters,
+                foundRelease = foundRelease,
+                excludedScanlators = excluded,
+            )
+        } else {
             fetchInterval.toMangaUpdate(
                 manga = manga,
                 dateTime = dateTime,
                 window = window,
                 foundRelease = foundRelease,
-                // Excluded scanlators are user-preference, not release cadence
-                excludedScanlators = getExcludedScanlators.await(manga.id),
-            ),
-        )
+                excludedScanlators = excluded,
+            )
+        }
+        return mangaRepository.update(mangaUpdate)
     }
 
     suspend fun awaitUpdateLastUpdate(mangaId: Long): Boolean {

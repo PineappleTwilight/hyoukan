@@ -94,13 +94,20 @@ class SyncChaptersWithSource(
 
         val dbChapters = getChaptersByMangaId.await(manga.id)
 
+        // URL is a chapter's identity here, so both lookups below key on it instead of scanning
+        // the other list per element - that was two O(db x source) passes over every entry's
+        // whole chapter list. The map keeps the first row per URL, which is what find() returned
+        // when the table still allowed duplicate URLs.
+        val dbChaptersByUrl = HashMap<String, Chapter>(dbChapters.size)
+        dbChapters.forEach { dbChapter -> dbChaptersByUrl.getOrPut(dbChapter.url) { dbChapter } }
+        val sourceChapterUrls = sourceChapters.mapTo(HashSet(sourceChapters.size)) { it.url }
+
+        // Read once here: both the sync and FetchInterval need it, and each used to query it.
+        val excludedScanlators = getExcludedScanlators.await(manga.id).toHashSet()
+
         val newChapters = mutableListOf<Chapter>()
         val updatedChapters = mutableListOf<Chapter>()
-        val removedChapters = dbChapters.filterNot { dbChapter ->
-            sourceChapters.any { sourceChapter ->
-                dbChapter.url == sourceChapter.url
-            }
-        }
+        val removedChapters = dbChapters.filterNot { it.url in sourceChapterUrls }
 
         // Used to not set upload date of older chapters
         // to a higher value than newer chapters
@@ -125,7 +132,7 @@ class SyncChaptersWithSource(
             )
             chapter = chapter.copy(chapterNumber = chapterNumber)
 
-            val dbChapter = dbChapters.find { it.url == chapter.url }
+            val dbChapter = dbChaptersByUrl[chapter.url]
 
             if (dbChapter == null) {
                 val toAddChapter = if (chapter.dateUpload == 0L) {
@@ -177,6 +184,10 @@ class SyncChaptersWithSource(
                     manga,
                     now,
                     fetchWindow,
+                    // Nothing was written to the chapter table on this path, so the rows
+                    // already in hand are exactly what FetchInterval would read back.
+                    chapters = dbChapters,
+                    excludedScanlators = excludedScanlators,
                 )
             }
             return emptyList()
@@ -270,8 +281,6 @@ class SyncChaptersWithSource(
             val chapterUpdates = updatedChapters.map { it.toChapterUpdate() }
             updateChapter.awaitAll(chapterUpdates)
         }
-        val excludedScanlators = getExcludedScanlators.await(manga.id).toHashSet()
-
         // KMK: a schedule re-counts from the release this check found, which differs from a metadata
         // refresh that changed only the details of chapters already on the device (issue #81).
         // A first fetch lists the back catalogue, and chapters coming back under a deleted number
@@ -281,7 +290,13 @@ class SyncChaptersWithSource(
                 chapter.scanlator !in excludedScanlators &&
                     !(chapter.isRecognizedNumber && chapter.chapterNumber in deletedChapterNumbers)
             }
-        updateManga.awaitUpdateFetchInterval(manga, now, fetchWindow, foundRelease)
+        updateManga.awaitUpdateFetchInterval(
+            manga,
+            now,
+            fetchWindow,
+            foundRelease,
+            excludedScanlators = excludedScanlators,
+        )
 
         // Set this manga as updated since chapters were changed
         // Note that last_update actually represents last time the chapter list changed at all

@@ -91,6 +91,10 @@ class UpdateMangaFromRemote(
         return try {
             val chapters = chapterRepository.getChapterByMangaId(manga.id)
                 .sortedBy { it.sourceOrder }
+            // KMK --> Timed for the split in the library update's per-source report (#181):
+            // the source round trip and the local sync are what a slow entry has to divide between.
+            val sourceStartedAt = System.nanoTime()
+            // KMK <--
             val update = withIOContext {
                 // SY -->
                 if (source is EHentai) {
@@ -112,6 +116,8 @@ class UpdateMangaFromRemote(
                 }
             }
             // KMK -->
+            val sourceMs = (System.nanoTime() - sourceStartedAt) / 1_000_000
+            val syncStartedAt = System.nanoTime()
             val updateResult = withIOContext {
                 // KMK <--
                 awaitUpdateFromSource(manga, update.manga, manualFetch)
@@ -132,7 +138,8 @@ class UpdateMangaFromRemote(
                 // KMK -->
                 RemoteMangaUpdate(manga = updatedManga, newChapters = newChapters)
             }
-            Result.success(updateResult)
+            val syncMs = (System.nanoTime() - syncStartedAt) / 1_000_000
+            Result.success(updateResult.copy(sourceMs = sourceMs, syncMs = syncMs))
             // KMK <--
         } catch (e: Exception) {
             logcat(LogPriority.ERROR, e)
