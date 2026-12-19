@@ -6,6 +6,7 @@
  <h1 align="center">Hyoukan</h1>
 
 *A new approach to Komikku.*
+<br>
 *Formerly known as Houri.*
 
 [![Discord](https://img.shields.io/discord/1540509997719355545.svg?label=&labelColor=6A7EC2&color=7389D8&logo=discord&logoColor=FFFFFF)](https://discord.gg/JcQZYvCbYH)
