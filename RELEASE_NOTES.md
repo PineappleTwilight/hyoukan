@@ -11,6 +11,15 @@ files moved. See .github/scripts/release_notes.py.
 ### New
 
 ### Improve
+- AI translation now lays translated text out with Android's own text engine, so wrapping, centering, kerning and mixed Japanese/Latin or right-to-left lines behave like every other text surface instead of being placed character by character.
+- AI translation has an **Auto** text-colour option that matches the original lettering's colour (including coloured shouting and white-on-black bubbles) and picks an outline that stays readable on the paper behind it.
+- AI translation now reconstructs each cleaned area at the page's own resolution instead of squeezing the whole page into one model pass, so erased text leaves sharper artwork behind it. Dense pages keep the whole-page pass.
+- AI translation retries a text line that came back empty or low-confidence with a wider crop, an inverted copy of dark text and the other warp interpolation, keeping the most confident read - a clipped box or a dark bubble no longer silently drops a line.
+- When upscaling is enabled for an entry, AI translation now works on the upscaled page instead of the original, so its OCR and typesetting match the image on screen.
+- Translating from Japanese now tells the model that furigana beside a kanji is the same word's reading, so it is translated once instead of twice, and stuttered OCR fragments collapse into one sentence.
 
 ### Fix
+- AI translation now actually removes the original text before typesetting: the engine reconstructed a clean background and the result was discarded, so the source text stayed visible underneath the translation.
+- Translated text is now sized to the original glyphs again. It was measured from the detector's shrunken text kernel (3–4× thinner than the real glyphs), which capped every translation at the smallest font size.
+- Tilted speech bubbles no longer get their translation squeezed into a zero-size box at the page corner; the typesetter derives the rotated box when the caller only supplies text lines.
 - The WebGPU continuous reader now unloads the chapter you have left once its pages scroll off screen, instead of keeping it preloaded behind you. Scrolling back keeps (or reloads) those pages on demand, and chapter transitions no longer stutter while the old chapter competes with the new one for decoding.

@@ -177,12 +177,41 @@ are each already single-concern; do not split them for line count alone.
   `compiled without support for GPU offload` and runs on the CPU. `LlamaCppLlmBackend` therefore
   forces `gpuLayers` to 0 unless `LocalLlmAccelerator` says offload is real.
 - Renderer caps translated text at the original glyph size (`originalFontSize` = median
-  line-quad thickness, measured on `TextLine.tightQuad` — the **pre-unclip** rect, since
-  DBNet's 2.3x unclip inflates a 30x200 line to ~90x260); `RenderConfig.fixedTextColor` +
-  `"fixed"` colorMode override it.
+  line-quad thickness, measured on the **unclipped** `TextLine.quad`): DBNet's probability map is
+  the text kernel (the annotation shrunk by the training shrink ratio), and `unclip(2.3)` is the
+  calibrated inverse of that shrink, so the unclipped rect lands back on the glyph box. The
+  kernel (`TextLine.tightQuad`) measures 3–4x thinner than the real glyphs (5–8 px against
+  16–26 px stroke extents on real pages) - anchoring the font size on it rendered every
+  translation at `fontSizeMin`. `RenderConfig.fixedTextColor` + `"fixed"` colorMode override the
+  size anchor's colour only.
 - Inpainting removes **glyph strokes**, not region boxes: `buildSegMask` intersects DBNet's
   stroke mask with the region boxes. Masking whole boxes hands AOT-GAN a hole several times
   the glyph area, which returns as a flat light patch over artwork.
+- `Inpainter.inpaint` reconstructs into a **new** raster and never writes through to the page
+  it was given. The mtl adapter must composite that result back onto the page
+  (`NativeVisionStages`); dropping it leaves the source glyphs under the translation, which is
+  exactly the "translated but not cleaned" report.
+- AOT runs per local patch around the regions being reconstructed (`InpaintPatchPlanner`),
+  each letterboxed into its own square so a bubble is rebuilt near page resolution; dense
+  pages and many scattered regions fall back to the whole-page pass. The geometry is pure and
+  harnessed (`InpaintPatchHarness`).
+- OCR gets retries per failed line (`OcrRetryPolicy`): an empty or below-`minProb` read is
+  re-run with a wider pad (capped at 12 px), with the strip inverted when it is dark (the
+  recognizer is trained on dark-on-light), and with the other warp interpolation; the most
+  confident answer wins (`OcrRetryHarness`). A line that read fine is never re-run. This is
+  arbitration over one model's passes - the engine ships a single OCR model, so there is no
+  second engine to arbitrate across.
+- Horizontal typesetting runs through `StaticLayout` (bidi, shaping, kerning, CJK breaking), with
+  the largest font size that fits the region box, bounded by the original glyph size. The
+  vertical CJK path is still the cell-based one, and the rotated portrait path lays out
+  horizontally and rotates the canvas.
+- `colorMode = "auto"` colours the text from the *original* ink: the Inpainter samples the stroke
+  mask's mean colour before erasing (`TextRegion.inkColor`) and `TextColorPolicy` keeps a
+  chromatic ink while choosing the outline by contrast. The color preference value
+  `TranslationPreferences.AUTO_TEXT_COLOR` (0) selects it; a parseable hex override still wins.
+- The shared translation prompt carries a Japanese-OCR guard: furigana beside a kanji is the
+  same word's reading (translate once) and stuttered fragments collapse. It is added in
+  `Prompt.kt` for every provider, never in a backend (`PromptPolicyTest`).
 - The **removal** set is every detected region (m-i-t parity — unreadable text is erased too,
   so no raw source script survives beside the English); the **translation** set is only regions
   with readable OCR. Removal's per-region box fallback is gated on readable text, so false

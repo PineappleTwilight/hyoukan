@@ -1798,6 +1798,9 @@ open class WebGpuViewer(
                         ImageDecoder.open(ByteArrayInputStream(displayBytes)),
                         streaming = false,
                         sourceBytes = sourceBytes,
+                        // Translation sees what the reader sees: when a byte transform
+                        // (upscaling) replaced the display copy, OCR the enhanced image too.
+                        translationBytes = if (displayBytes !== sourceBytes) displayBytes else null,
                         trace = trace,
                     ) { false }
                     done = true
@@ -1994,6 +1997,7 @@ open class WebGpuViewer(
         streaming: Boolean,
         // KMK --> Reviewed Hyoukan compatibility hook; see FEATURE_LEDGER.md.
         sourceBytes: ByteArray? = null,
+        translationBytes: ByteArray? = null,
         trace: DecodeTrace? = null,
         // KMK <--
         feed: () -> Boolean,
@@ -2001,7 +2005,7 @@ open class WebGpuViewer(
         var kept = false
         try {
             // KMK --> Reviewed Hyoukan compatibility hook; see FEATURE_LEDGER.md.
-            decodeInto(page, dec, streaming, sourceBytes, trace, feed) { kept = true }
+            decodeInto(page, dec, streaming, sourceBytes, translationBytes, trace, feed) { kept = true }
             // KMK <--
         } finally {
             if (!kept) dec.close()
@@ -2014,6 +2018,7 @@ open class WebGpuViewer(
         streaming: Boolean,
         // KMK --> Reviewed Hyoukan compatibility hook; see FEATURE_LEDGER.md.
         sourceBytes: ByteArray?,
+        translationBytes: ByteArray?,
         trace: DecodeTrace?,
         // KMK <--
         feed: () -> Boolean,
@@ -2376,7 +2381,8 @@ open class WebGpuViewer(
                     // KMK <--
                 }
             }
-            // KMK --> Post-adoption compartment; translation sees original bytes, not transforms.
+            // KMK --> Post-adoption compartment; translation sees the enhanced bytes when a byte
+            // transform produced them, the original otherwise.
             if (decoded) {
                 val originalBytes = sourceBytes ?: page.sourceBytes()
                 page.spreadBytes = if (
@@ -2389,7 +2395,10 @@ open class WebGpuViewer(
                     null
                 }
                 publishLoadStage(page, PageStage.ADOPT)
-                runPageDecodedExtensions(page, originalBytes)
+                // MTL gets the enhanced bytes when a transform produced them: OCR and
+                // inpainting on the upscaled image match the page the reader is looking at,
+                // and the translated overlay comes back at the same scale.
+                runPageDecodedExtensions(page, translationBytes ?: originalBytes)
             }
             // KMK <--
         } finally {

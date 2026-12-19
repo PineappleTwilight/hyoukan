@@ -63,6 +63,22 @@ private fun sfxDirective(value: String): String = when (value.trim().lowercase()
     else -> "Keep iconic SFX as SFX or transliterate them; do not invent new sound effects."
 }
 
+/**
+ * Extra guard for Japanese OCR input: the recognizer frequently captures a kanji together
+ * with its ruby/furigana reading, and CTC decoding can repeat a fragment it saw twice. Both
+ * arrive as duplicate "words" in one source line, and a literal model then translates them
+ * twice or stutters. The hint describes the input, so it is added here once for every
+ * provider instead of in each backend.
+ */
+private fun japaneseOcrDirective(sourceLang: String): String? {
+    val lang = sourceLang.trim().lowercase()
+    val japanese = lang == "ja" || lang == "jp" || lang == "jpn" || lang.contains("japanese")
+    if (!japanese) return null
+    return "Japanese OCR input: a kanji may appear together with its furigana/ruby reading, " +
+        "and a fragment may be repeated. The reading is the pronunciation of the same word - " +
+        "translate it once - and collapse stutters into one clean sentence."
+}
+
 /** Stable per-region IDs: the model echoes `<|n|>` so reordered/dropped lines map back one-to-one. */
 private fun protocol(isEnFix: Boolean, target: String): String = if (isEnFix) {
     "Return each corrected line as `<|n|> correction` with its original ID, one per input line, no extra commentary, no quotes."
@@ -99,6 +115,7 @@ fun buildTranslationPrompt(
         }
         add(formalityDirective(policy.formality))
         add(sfxDirective(policy.sfxPolicy))
+        if (!isEnFix) japaneseOcrDirective(safeSource)?.let { add(it) }
         val glossaryText = buildString {
             append("Glossary (use exactly as given):\n")
             policy.glossary.entries

@@ -88,9 +88,11 @@ closing a reader drops that buffer, not the HTTP download.
 7. PowerVR upload pacing is sampled before upload. Device generation is sampled before and after;
    `uploadIsOnCurrentDevice` rejects a rebuild-straddling result. A rejected result is cleaned and
    requeued, never adopted or shown as an error page.
-8. The upstream cache adopts the page and `runPageDecodedExtensions` fires. Translation receives the
-   original bytes, not the display-transformed bytes. Translation/compare and height-match output are
-   selected at composition time and never replace the cache's original behind its back.
+8. The upstream cache adopts the page and `runPageDecodedExtensions` fires. Translation
+   receives the enhanced bytes when a byte transform produced them (upscaling), the original
+   otherwise - it should OCR the image the reader sees, at the same scale. Translation/compare
+   and height-match output are selected at composition time and never replace the cache's
+   original behind its back.
 
 The custom loading screen remains on the v60 Compose host: `HyoukanLoadingScreen` rotates master's
 `R.drawable.ic_houri` book/crystal vector with the splash's 1200 ms cubic easing, tints it with the

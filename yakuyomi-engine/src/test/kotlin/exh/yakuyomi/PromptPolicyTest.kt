@@ -60,6 +60,36 @@ class PromptPolicyTest {
     }
 
     @Test
+    fun `japanese OCR guard rides only Japanese source prompts`() {
+        val japanese = buildTranslationPrompt(
+            texts = listOf("雷夏だ"),
+            sourceLang = "JA",
+            targetLang = "en",
+            breadcrumb = "",
+            isEnFix = false,
+        )
+        japanese.contains("furigana/ruby reading") shouldBe true
+
+        val english = buildTranslationPrompt(
+            texts = listOf("Thunder!"),
+            sourceLang = "EN",
+            targetLang = "ja",
+            breadcrumb = "",
+            isEnFix = false,
+        )
+        english.contains("furigana/ruby reading") shouldBe false
+
+        val enFix = buildTranslationPrompt(
+            texts = listOf("Thunder!"),
+            sourceLang = "JA",
+            targetLang = "en",
+            breadcrumb = "",
+            isEnFix = true,
+        )
+        enFix.contains("furigana/ruby reading") shouldBe false
+    }
+
+    @Test
     fun `parser accepts dash numbered fenced and plain responses`() {
         parseTranslationLines("```text\n- first\n- second\n```") shouldBe listOf("first", "second")
         parseTranslationLines("1. first\n2) second") shouldBe listOf("first", "second")

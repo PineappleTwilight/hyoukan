@@ -7,6 +7,12 @@
       "text": "Verify GitHub issue #177 on a real Android device: install a bsan debug build, open a multi-section EPUB in continuous novel mode, fling through several section boundaries in both directions, and confirm no section repeats. Local red/green regression checks, all 86 offline harnesses, and the full bsan sweep are green; no local device was available.",
       "completed": false,
       "createdAt": 1797130474463
+    },
+    {
+      "id": "0b200356-3043-48c6-98c8-177eaf1e6e85",
+      "text": "Verify the MTL fixes visually on a real device: install the bsan debug build, enable Translate Manga for one entry, open a page and confirm (1) the original text is erased before typesetting, (2) the translation is sized to the glyphs, (3) a tilted bubble keeps its rotated box. The 102-case harness suite and the full bsan sweep are green, and the app installs and starts the MTL job on the ARM-translated emulator, but that emulator did not finish a page in ~50 minutes (upscale stage 95-190s/page, then native detect/OCR under ARM translation, plus a ReaderActivity ANR under memory pressure), so the rendered result was not confirmed on device.",
+      "completed": false,
+      "createdAt": 1797658468455
     }
   ]
 }

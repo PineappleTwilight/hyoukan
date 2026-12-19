@@ -203,8 +203,9 @@ class PagerPageHolder(
                         null
                     }
                 }
-                // Display-time upscale of the original bytes (translation below keeps the
-                // originals). Null falls back to the untouched stream.
+                // Display-time upscale of the original bytes. Null falls back to the untouched
+                // stream. MTL consumes the upscaled copy when there is one - it should OCR what
+                // the reader is looking at, so upscaling enabled for this entry runs first.
                 val displayBytes: ByteArray? = translationBytes?.let { bytes ->
                     val chapterId = page.chapter.chapter.id ?: return@let bytes
                     UpscaleReaderBridge.upscaleDisplayBytes(
@@ -214,6 +215,7 @@ class PagerPageHolder(
                         bytes = bytes,
                     )
                 }
+                if (displayBytes != null) translationBytes = displayBytes
                 // Reuse the captured bytes when we have them, so the source is never read twice.
                 val byteSource: okio.BufferedSource = when {
                     displayBytes != null -> Buffer().write(displayBytes)

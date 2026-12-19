@@ -31,6 +31,11 @@ class AndroidCodec : PageCodec {
         val opts = BitmapFactory.Options().apply {
             inSampleSize = sampleSize.coerceAtLeast(1)
             inPreferredConfig = Bitmap.Config.ARGB_8888
+            // The inpaint stage writes the engine's cleaned raster back into this bitmap:
+            // InpaintHandle's contract is that it mutates the page it is handed, and the
+            // engine reconstructs into a fresh copy. An immutable decode would make that
+            // write impossible (Canvas on an immutable bitmap throws).
+            inMutable = true
         }
         val bitmap = BitmapFactory.decodeByteArray(imageBytes, 0, imageBytes.size, opts) ?: return null
         return BitmapPageImage(bitmap, ownsBitmap = true)

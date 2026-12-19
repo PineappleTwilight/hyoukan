@@ -171,4 +171,9 @@ class TranslationPreferences(
 
     fun isConfigured(): Boolean = false
     fun hasApiKey(): Boolean = false
+
+    companion object {
+        /** Mirrors the real module's [AUTO_TEXT_COLOR] - the settings screen reads it in both flavors. */
+        const val AUTO_TEXT_COLOR = 0
+    }
 }

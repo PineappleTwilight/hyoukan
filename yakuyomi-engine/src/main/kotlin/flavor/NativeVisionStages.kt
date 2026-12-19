@@ -2,6 +2,9 @@ package mtl.provider
 
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.PorterDuff
+import android.graphics.PorterDuffXfermode
 import android.graphics.Rect
 import exh.yakuyomi.LongPageSlicer
 import exh.yakuyomi.YakuyomiEngine
@@ -262,9 +265,25 @@ class NativeInpaintStage(
             }
             val nativeRegions = regions.map { it.toNativeRegion() }
             try {
-                // Mutates the page raster in place, exactly like the old pipeline's inpaint
-                // stage; the returned bitmap is the same instance and is ignored.
-                vision.components.inpainter.inpaint(page, nativeRegions, mask, vision.renderConfig)
+                // The engine reconstructs into a fresh raster and returns it; it does not
+                // touch the page it was given. The stage contract is the reverse - the
+                // renderer downstream reads the same page bitmap - so land the result back
+                // on the page before dropping it. Dropping it was the bug that made text
+                // removal never happen: the original glyphs stayed under the translation.
+                val cleaned = vision.components.inpainter.inpaint(page, nativeRegions, mask, vision.renderConfig)
+                if (cleaned !== page) {
+                    try {
+                        check(page.isMutable) { "inpaint target bitmap is immutable" }
+                        Canvas(page).drawBitmap(
+                            cleaned,
+                            0f,
+                            0f,
+                            Paint().apply { xfermode = PorterDuffXfermode(PorterDuff.Mode.SRC) },
+                        )
+                    } finally {
+                        cleaned.recycle()
+                    }
+                }
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             } catch (e: Exception) {

@@ -236,6 +236,7 @@ data object SettingsYakuyomiRoute : NavKey, SearchableRoute {
                         Preference.PreferenceItem.ListPreference(
                             preference = prefs.translationTextColor(),
                             entries = persistentMapOf(
+                                exh.yakuyomi.TranslationPreferences.AUTO_TEXT_COLOR to "Auto (match original ink)",
                                 0xFF000000.toInt() to "Black (default)",
                                 0xFFFFFFFF.toInt() to "White",
                                 0xFF0000FF.toInt() to "Blue",

@@ -53,10 +53,16 @@ class EngineConfigFactory(
         val defaults = EngineConfig().render
         val max = prefs.renderFontSizeMax().get().coerceIn(30, 100)
         val min = prefs.renderFontSizeMin().get().coerceIn(6, 20).coerceAtMost(max - 2)
+        // "Auto" is the sentinel: keep the original ink's colour and pick the outline by
+        // contrast. A parseable hex override still wins over the preset, exactly as
+        // resolveTextColor decides it.
+        val hexOverride = prefs.translationTextColorHex().get().trim().removePrefix("#").toLongOrNull(16)
+        val autoColor = hexOverride == null &&
+            prefs.translationTextColor().get() == TranslationPreferences.AUTO_TEXT_COLOR
         return defaults.copy(
             // "fixed" makes outline resolve to the fill colour on light backgrounds; the renderer
             // then skips the outline there, because stroking black-on-black closes glyph counters.
-            colorMode = "fixed",
+            colorMode = if (autoColor) "auto" else "fixed",
             fixedTextColor = resolveTextColor(),
             fontScale = prefs.renderFontScale().get().coerceIn(0.6f, 1.2f),
             expandW = prefs.renderExpandW().get().coerceIn(1.0f, 2.0f),

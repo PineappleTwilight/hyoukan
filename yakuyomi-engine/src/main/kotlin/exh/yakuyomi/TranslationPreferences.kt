@@ -142,6 +142,10 @@ class TranslationPreferences(
      * Color of the translated text rendered onto the page, as an ARGB int. Defaults to
      * opaque black. The outline is still chosen from the background luminance so the
      * text stays readable on any bubble/panel color.
+     *
+     * [AUTO_TEXT_COLOR] (0) instead means "match the original ink": the renderer keeps a
+     * coloured source text's colour and picks the outline by contrast. Any other value is a
+     * fixed fill colour.
      */
     fun translationTextColor() = preferenceStore.getInt("pref_yakuyomi_text_color", 0xFF000000.toInt())
 
@@ -270,4 +274,13 @@ class TranslationPreferences(
     fun isConfigured(): Boolean = enabled().get() && targetLang().get().isNotBlank()
 
     fun hasApiKey(): Boolean = effectiveApiKey().isNotBlank()
+
+    companion object {
+        /**
+         * [translationTextColor] value meaning "match the original ink" rather than a fixed
+         * fill. 0 is transparent black, which no preset or hex override produces, and the
+         * renderer's auto mode reads the ink the inpainter sampled.
+         */
+        const val AUTO_TEXT_COLOR = 0
+    }
 }

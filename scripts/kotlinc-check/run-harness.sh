@@ -387,6 +387,19 @@ for MAIN in "$HARNESS_DIR"/*Harness.kt; do
         MTL_CP=":$COROUTINES"
     fi
 
+    # The AOT patch planner is pure geometry living in the engine submodule beside the
+    # inpainter that calls it (merge, context, clamp, whole-page fallback). The submodule is a
+    # required part of this repo's build, so the harness links the real file rather than a copy.
+    if [ "$NAME" = "InpaintPatchHarness" ]; then
+        SOURCES=("$REPO_ROOT/external/yakuyomi-engine/engine/src/main/kotlin/li/joye/yakuyomi/engine/InpaintPatchPlanner.kt")
+    fi
+    if [ "$NAME" = "OcrRetryHarness" ]; then
+        SOURCES=("$REPO_ROOT/external/yakuyomi-engine/engine/src/main/kotlin/li/joye/yakuyomi/engine/OcrRetryPolicy.kt")
+    fi
+    if [ "$NAME" = "TextColorPolicyHarness" ]; then
+        SOURCES=("$REPO_ROOT/external/yakuyomi-engine/engine/src/main/kotlin/li/joye/yakuyomi/engine/TextColorPolicy.kt")
+    fi
+
     # The upscaling spine harness compiles the pure half of upscale.* — identity hashing, the
     # policy planner, the status hub — and drives its suspend scenarios with runBlocking.
     # Those four dirs import nothing outside kotlinx/java/upscale, so no stubs ride along.
