@@ -1079,6 +1079,9 @@
   <string name="pref_app_icon_ocean">Ocean</string>
   <string name="pref_app_icon_ember">Ember</string>
   <string name="pref_app_icon_paper">Paper</string>
+  <string name="pref_app_icon_nebula">Nebula</string>
+  <string name="pref_app_icon_matcha">Matcha</string>
+  <string name="pref_app_icon_sunset">Sunset</string>
   <string name="pref_app_icon_legacy">Hyoukan (legacy)</string>
   <string name="pref_app_icon_applied">Launcher icon updated</string>
   <string name="pref_app_icon_failed">Could not change the launcher icon</string>

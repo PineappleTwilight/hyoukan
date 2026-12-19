@@ -60,6 +60,27 @@ internal val appIconDefinitions = listOf(
         labelRes = KMR.strings.pref_app_icon_paper,
     ),
     AppIconDefinition(
+        id = "nebula",
+        componentSuffix = "MainActivityNebula",
+        mipmapName = "ic_launcher_nebula",
+        preview = R.mipmap.ic_launcher_nebula,
+        labelRes = KMR.strings.pref_app_icon_nebula,
+    ),
+    AppIconDefinition(
+        id = "matcha",
+        componentSuffix = "MainActivityMatcha",
+        mipmapName = "ic_launcher_matcha",
+        preview = R.mipmap.ic_launcher_matcha,
+        labelRes = KMR.strings.pref_app_icon_matcha,
+    ),
+    AppIconDefinition(
+        id = "sunset",
+        componentSuffix = "MainActivitySunset",
+        mipmapName = "ic_launcher_sunset",
+        preview = R.mipmap.ic_launcher_sunset,
+        labelRes = KMR.strings.pref_app_icon_sunset,
+    ),
+    AppIconDefinition(
         id = "legacy_houri",
         componentSuffix = "MainActivityLegacy",
         mipmapName = "ic_launcher_legacy",

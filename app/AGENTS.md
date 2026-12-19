@@ -29,16 +29,20 @@ Adding a built-in icon means three edits, no behaviour code:
 
 `AppIconManager` maps that resource-only catalog to `ComponentName`s; `AppIconCatalogTest` and
 `AppIconResourceTest` keep the catalog, aliases, adaptive icons, and labels in sync. The default
-Hyoukan artwork is **Frozen Book**. The themed alternates (Midnight, Sakura, Ocean, Ember, Paper)
-are full artwork variations: each keeps the open book but replaces the crystal with a glyph that
-matches its name (crescent, blossom, droplet, flame, paper plane) and gives the background matching
-scenery and a matching palette. They must stay distinct artwork, never palette-only variants that
-reuse the Frozen Book foreground with a different background colour. `legacy_houri` deliberately
+Hyoukan artwork is **Frozen Book**. The themed alternates (Midnight, Sakura, Ocean, Ember, Paper,
+Nebula, Matcha, Sunset) are full artwork variations: each keeps the open book but replaces the
+crystal with a glyph that matches its name (crescent, blossom, droplet, flame, paper plane, ringed
+planet, tea leaf, sun) and gives the background matching scenery and a matching palette. They must
+stay distinct artwork, never palette-only variants that reuse the Frozen Book foreground with a
+different background colour. `legacy_houri` deliberately
 retains the old pineapple through dedicated `*_legacy` foreground/background/monochrome resources —
 do not replace those when updating the default branding. The debug/beta build variants use darker
 foregrounds for their light backgrounds. The complete Frozen Book mark uses a shared **0.82 scale**
 and **1.5-unit downward optical offset** in every vector and exported raster; preserve that sizing and
-visual centering rather than bounding-box centering its individual shapes.
+visual centering rather than bounding-box centering its individual shapes. An emblem that does not
+fill the same optical box as its siblings gets a nested `<group>` around the emblem paths only -
+never around the book - bringing it to roughly 24.4 viewport units tall (at most 31.7 wide) with its
+bottom near y=34.5, so every alternate reads with the same weight above the shared book.
 
 Arbitrary user images cannot replace the installed launcher icon — resources are immutable. The
 custom path therefore pins a `ShortcutInfoCompat` launcher shortcut carrying the image and the

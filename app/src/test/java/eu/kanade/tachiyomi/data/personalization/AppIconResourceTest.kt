@@ -96,12 +96,18 @@ class AppIconResourceTest {
             "app/src/main/res/drawable/ic_launcher_foreground_ocean.xml",
             "app/src/main/res/drawable/ic_launcher_foreground_ember.xml",
             "app/src/main/res/drawable/ic_launcher_foreground_paper.xml",
+            "app/src/main/res/drawable/ic_launcher_foreground_nebula.xml",
+            "app/src/main/res/drawable/ic_launcher_foreground_matcha.xml",
+            "app/src/main/res/drawable/ic_launcher_foreground_sunset.xml",
             "app/src/main/res/drawable/ic_launcher_monochrome.xml",
             "app/src/main/res/drawable/ic_launcher_monochrome_midnight.xml",
             "app/src/main/res/drawable/ic_launcher_monochrome_sakura.xml",
             "app/src/main/res/drawable/ic_launcher_monochrome_ocean.xml",
             "app/src/main/res/drawable/ic_launcher_monochrome_ember.xml",
             "app/src/main/res/drawable/ic_launcher_monochrome_paper.xml",
+            "app/src/main/res/drawable/ic_launcher_monochrome_nebula.xml",
+            "app/src/main/res/drawable/ic_launcher_monochrome_matcha.xml",
+            "app/src/main/res/drawable/ic_launcher_monochrome_sunset.xml",
             "app/src/main/res/drawable/ic_houri.xml",
             "app/src/main/res/drawable/ic_houri_dark.xml",
             "app/src/debug/res/drawable/ic_launcher_foreground.xml",
@@ -110,7 +116,9 @@ class AppIconResourceTest {
 
         vectors.forEach { path ->
             val groups = readXml(projectFile(path)).getElementsByTagName("group").asElements()
-            val artwork = groups.single()
+            // The artwork group is the outer one; emblems may carry their own nested
+            // scaling group, which must not disturb the shared book composition.
+            val artwork = groups.first()
             artwork.attribute("android:translateY") shouldBe "1.5"
             artwork.attribute("android:scaleX") shouldBe "0.82"
             artwork.attribute("android:scaleY") shouldBe "0.82"

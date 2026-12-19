@@ -9,9 +9,16 @@
       android:scaleX="0.82"
       android:scaleY="0.82"
       android:translateY="1.5">
-    <path
-        android:pathData="M54,9 C57,17 63,20 63,28 A9,9 0 0 1 45,28 C45,23 49,20 50,14 C50,19 52,21 54,22 C54,17 53,13 54,9 Z"
-        android:fillColor="#FFFFFF"/>
+    <group
+        android:pivotX="54"
+        android:pivotY="23.1"
+        android:scaleX="0.87"
+        android:scaleY="0.87"
+        android:translateY="-0.8">
+      <path
+          android:pathData="M54,9 C57,17 63,20 63,28 A9,9 0 0 1 45,28 C45,23 49,20 50,14 C50,19 52,21 54,22 C54,17 53,13 54,9 Z"
+          android:fillColor="#FFFFFF"/>
+    </group>
     <path
         android:pathData="M23,40 C34,35 45,37 54,44 L54,79 C45,71 34,69 23,73 Z"
         android:fillColor="#FFFFFF"/>
