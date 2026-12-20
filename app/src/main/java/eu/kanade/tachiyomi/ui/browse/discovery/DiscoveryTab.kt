@@ -83,6 +83,8 @@ fun discoveryTab(): TabContent {
             sorts = tracker?.discoverySections.orEmpty(),
             selectedSort = state.sortKey,
             onSelectSort = viewModel::selectSort,
+            hideInLibrary = state.hideInLibrary,
+            onHideInLibraryChange = viewModel::setHideInLibrary,
             filters = tracker?.discoveryFilters.orEmpty(),
             selected = state.filters,
             labels = state.filterLabels,
@@ -133,8 +135,8 @@ fun discoveryTab(): TabContent {
                 onLoadMoreSearch = viewModel::loadMoreSearch,
                 onRetrySearch = viewModel::retrySearch,
                 onEntryClick = viewModel::selectEntry,
-                hasFilters = tracker != null &&
-                    (tracker.discoverySections.isNotEmpty() || tracker.discoveryFilters.isNotEmpty()),
+                // The sheet always holds the in-library filter once a tracker is open.
+                hasFilters = tracker != null,
                 onOpenFilters = viewModel::openFilters,
                 onApplyPreset = viewModel::applyPreset,
                 onDeletePreset = viewModel::deletePreset,

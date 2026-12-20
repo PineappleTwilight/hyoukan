@@ -61,6 +61,8 @@ fun DiscoveryFilterSheet(
     sorts: List<DiscoverySection>,
     selectedSort: String?,
     onSelectSort: (String) -> Unit,
+    hideInLibrary: Boolean,
+    onHideInLibraryChange: (Boolean) -> Unit,
     filters: List<DiscoveryFilter>,
     selected: Map<String, DiscoveryFilterSelection>,
     labels: Map<String, Map<String, String>>,
@@ -125,6 +127,39 @@ fun DiscoveryFilterSheet(
                                 )
                             }
                         }
+                    }
+                }
+            }
+
+            // A local filter, not one of the tracker's: it decides what the loaded lists draw,
+            // so it needs no request and is not part of the saved presets.
+            val libraryOpen = expandedGroups[LIBRARY_GROUP] == true
+            item(key = "library-header") {
+                FilterGroupHeader(
+                    title = stringResource(KMR.strings.discovery_filter_library),
+                    detail = stringResource(
+                        if (hideInLibrary) KMR.strings.discovery_filter_hide else KMR.strings.discovery_filter_show,
+                    ),
+                    expanded = libraryOpen,
+                    onClick = { expandedGroups[LIBRARY_GROUP] = !libraryOpen },
+                )
+            }
+            if (libraryOpen) {
+                item(key = "library-options") {
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        FilterChip(
+                            selected = !hideInLibrary,
+                            onClick = { onHideInLibraryChange(false) },
+                            label = { Text(stringResource(KMR.strings.discovery_filter_show)) },
+                        )
+                        FilterChip(
+                            selected = hideInLibrary,
+                            onClick = { onHideInLibraryChange(true) },
+                            label = { Text(stringResource(KMR.strings.discovery_filter_hide)) },
+                        )
                     }
                 }
             }
@@ -416,3 +451,6 @@ private const val MAX_VISIBLE_OPTIONS = 60
 
 /** Key of the sort group in the expansion map; filter groups use their own key. */
 private const val SORT_GROUP = "sort"
+
+/** Key of the in-library group in the expansion map. */
+private const val LIBRARY_GROUP = "in-library"

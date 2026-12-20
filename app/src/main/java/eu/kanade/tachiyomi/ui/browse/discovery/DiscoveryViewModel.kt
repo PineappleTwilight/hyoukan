@@ -78,6 +78,11 @@ class DiscoveryViewModel(
         val selectedEntry: TrackSearch? = null,
         /** Remote ids of the library entries tracked with [selectedTrackerId]; the marker set. */
         val trackedRemoteIds: Set<Long> = emptySet(),
+        /**
+         * Whether entries already in the library are hidden from the lists. A local filter: it
+         * changes what is drawn, never what is requested. Off (show) by default.
+         */
+        val hideInLibrary: Boolean = false,
         /** Filter key -> its included and excluded values. */
         val filters: Map<String, DiscoveryFilterSelection> = emptyMap(),
         val filtersOpen: Boolean = false,
@@ -293,8 +298,16 @@ class DiscoveryViewModel(
         }
     }
 
+    /**
+     * Shows or hides the entries already in the library. Local to the tab, so the lists update
+     * in place: nothing is reloaded.
+     */
+    fun setHideInLibrary(hide: Boolean) {
+        mutableState.update { it.copy(hideInLibrary = hide) }
+    }
+
     fun clearFilters() {
-        mutableState.update { it.copy(filters = emptyMap()) }
+        mutableState.update { it.copy(filters = emptyMap(), hideInLibrary = false) }
         reload()
     }
 

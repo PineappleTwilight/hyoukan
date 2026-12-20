@@ -1392,6 +1392,9 @@
   <string name="discovery_filter_format">Format</string>
   <string name="discovery_filter_status">Status</string>
   <string name="discovery_sort">Sort</string>
+  <string name="discovery_filter_library">In library</string>
+  <string name="discovery_filter_show">Show</string>
+  <string name="discovery_filter_hide">Hide</string>
   <string name="discovery_filter_state_hint">Tap an option to include it, tap again to exclude it, tap again to clear it.</string>
   <string name="discovery_artists">Art: %1$s</string>
   <string name="discovery_chapters">%1$d chapters</string>

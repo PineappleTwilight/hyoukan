@@ -86,6 +86,14 @@ object DiscoveryPolicy {
     fun isInLibrary(remoteId: Long, trackedRemoteIds: Set<Long>): Boolean =
         remoteId != 0L && remoteId in trackedRemoteIds
 
+    /**
+     * Whether a browsed entry is drawn: everything unless the in-library filter is on, in which
+     * case the entries the open tracker already has in the library are hidden. It filters what is
+     * shown, not what is loaded, so toggling it never costs a request; the default shows all.
+     */
+    fun isShown(remoteId: Long, trackedRemoteIds: Set<Long>, hideInLibrary: Boolean): Boolean =
+        !hideInLibrary || !isInLibrary(remoteId, trackedRemoteIds)
+
     /** One row of the filter sheet's option tree. */
     sealed interface OptionRow {
         val depth: Int

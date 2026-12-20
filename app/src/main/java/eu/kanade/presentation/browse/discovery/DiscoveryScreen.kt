@@ -104,6 +104,19 @@ fun DiscoveryScreen(
     val gridState = if (searching) searchState else catalogueState
     val scope = rememberCoroutineScope()
 
+    // The in-library filter is applied to what is drawn, not to what is loaded: toggling it (or
+    // adding an entry to the library) rewrites these lists in place without a request.
+    val catalogueEntries = remember(state.list.entries, state.trackedRemoteIds, state.hideInLibrary) {
+        state.list.entries.filter {
+            DiscoveryPolicy.isShown(it.remote_id, state.trackedRemoteIds, state.hideInLibrary)
+        }
+    }
+    val searchEntries = remember(state.search?.entries, state.trackedRemoteIds, state.hideInLibrary) {
+        state.search?.entries.orEmpty().filter {
+            DiscoveryPolicy.isShown(it.remote_id, state.trackedRemoteIds, state.hideInLibrary)
+        }
+    }
+
     // Only flips when the first item comes back into view, not on every scrolled pixel.
     val showBackToTop by remember(gridState) {
         derivedStateOf {
@@ -177,7 +190,7 @@ fun DiscoveryScreen(
                             )
                         }
                     }
-                    items(state.list.entries, key = { "${it.tracker_id}-${it.remote_id}" }) { entry ->
+                    items(catalogueEntries, key = { "${it.tracker_id}-${it.remote_id}" }) { entry ->
                         DiscoveryEntryCard(
                             entry = entry,
                             inLibrary = DiscoveryPolicy.isInLibrary(entry.remote_id, state.trackedRemoteIds),
@@ -194,7 +207,7 @@ fun DiscoveryScreen(
                             style = MaterialTheme.typography.titleMedium,
                         )
                     }
-                    items(search.entries, key = { "${it.tracker_id}-${it.remote_id}" }) { entry ->
+                    items(searchEntries, key = { "${it.tracker_id}-${it.remote_id}" }) { entry ->
                         DiscoveryEntryCard(
                             entry = entry,
                             inLibrary = DiscoveryPolicy.isInLibrary(entry.remote_id, state.trackedRemoteIds),

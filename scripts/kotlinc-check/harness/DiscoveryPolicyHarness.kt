@@ -73,6 +73,12 @@ fun main() {
     check("nothing tracked marks nothing", DiscoveryPolicy.isInLibrary(42L, emptySet()), false)
     check("an unset remote id is never marked", DiscoveryPolicy.isInLibrary(0L, setOf(0L)), false)
 
+    // The in-library filter defaults to showing everything and only hides marked entries.
+    check("the in-library filter shows by default", DiscoveryPolicy.isShown(42L, setOf(42L), hideInLibrary = false), true)
+    check("an unmarked entry stays shown when filtering", DiscoveryPolicy.isShown(42L, setOf(7L), hideInLibrary = true), true)
+    check("a marked entry is hidden when filtering", DiscoveryPolicy.isShown(42L, setOf(42L), hideInLibrary = true), false)
+    check("an unset remote id is never hidden", DiscoveryPolicy.isShown(0L, setOf(0L), hideInLibrary = true), true)
+
     // A small option tree: a -> (a1 -> (a1x, a1y), a2), b.
     val tree = mapOf(
         null to listOf("a", "b"),
