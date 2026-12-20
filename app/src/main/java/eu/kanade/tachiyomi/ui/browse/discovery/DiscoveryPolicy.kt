@@ -1,10 +1,56 @@
 package eu.kanade.tachiyomi.ui.browse.discovery
 
+import eu.kanade.tachiyomi.data.track.DiscoveryFilterSelection
+
 /**
  * The rules of the Discovery tab that have no Android dependency, so they can be asserted offline
  * (`DiscoveryPolicyHarness`).
  */
 object DiscoveryPolicy {
+
+    /** One filter option's state: not chosen, included, or excluded. */
+    enum class FilterState { OFF, INCLUDE, EXCLUDE }
+
+    /**
+     * The ordering Discovery opens with: the section the tracker marked as its default, else the
+     * first one. Null when the tracker has no sections.
+     */
+    fun <T> defaultSection(sections: List<T>, isDefault: (T) -> Boolean): T? =
+        sections.firstOrNull(isDefault) ?: sections.firstOrNull()
+
+    /** The state of [value] in [selection]. */
+    fun stateOf(selection: DiscoveryFilterSelection?, value: String): FilterState = when {
+        selection == null -> FilterState.OFF
+        value in selection.included -> FilterState.INCLUDE
+        value in selection.excluded -> FilterState.EXCLUDE
+        else -> FilterState.OFF
+    }
+
+    /**
+     * The selection after tapping one option's checkbox: off -> include -> exclude -> off.
+     *
+     * In a pick-one filter ([multiple] false) either state holds a single value, so switching to
+     * include or exclude clears the other list. In a multi-value filter the lists are independent
+     * and a value simply moves between them.
+     */
+    fun cycleFilter(
+        selection: DiscoveryFilterSelection?,
+        value: String,
+        multiple: Boolean,
+    ): DiscoveryFilterSelection {
+        val current = selection ?: DiscoveryFilterSelection()
+        return when (stateOf(current, value)) {
+            FilterState.OFF -> DiscoveryFilterSelection(
+                included = if (multiple) current.included + value else listOf(value),
+                excluded = if (multiple) current.excluded else emptyList(),
+            )
+            FilterState.INCLUDE -> DiscoveryFilterSelection(
+                included = current.included - value,
+                excluded = if (multiple) current.excluded + value else listOf(value),
+            )
+            FilterState.EXCLUDE -> current.copy(excluded = current.excluded - value)
+        }
+    }
 
     /**
      * The trackers to offer: logged in, discovery-capable and with at least one section, in the

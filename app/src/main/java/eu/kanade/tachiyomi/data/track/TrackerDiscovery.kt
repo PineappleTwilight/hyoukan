@@ -52,12 +52,17 @@ interface TrackerDiscovery {
 }
 
 /**
- * One browsable list of a tracker, e.g. Trending.
+ * One ordering of a tracker's catalogue, e.g. Trending or Top rated.
  *
  * [key] is the tracker's own stable identifier for the list (an API sort value, a list id), so
  * it must not change between app versions.
  */
-data class DiscoverySection(val key: String, val titleRes: StringResource)
+data class DiscoverySection(
+    val key: String,
+    val titleRes: StringResource,
+    /** True for the ordering Discovery opens with; the first section is used when none is. */
+    val isDefault: Boolean = false,
+)
 
 /**
  * A filter a tracker exposes for browsing and searching. The selected values are passed to
@@ -97,7 +102,7 @@ data class DiscoveryRequest(
     val section: DiscoverySection? = null,
     val query: String? = null,
     val page: Int = 1,
-    val filters: Map<String, List<String>> = emptyMap(),
+    val filters: Map<String, DiscoveryFilterSelection> = emptyMap(),
 )
 
 data class DiscoveryPage(

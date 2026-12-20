@@ -5,6 +5,7 @@ import androidx.core.net.toUri
 import eu.kanade.tachiyomi.BuildConfig
 import eu.kanade.tachiyomi.data.database.models.Track
 import eu.kanade.tachiyomi.data.track.DiscoveryFilterOption
+import eu.kanade.tachiyomi.data.track.DiscoveryFilterSelection
 import eu.kanade.tachiyomi.data.track.DiscoveryPage
 import eu.kanade.tachiyomi.data.track.core.TrackerId
 import eu.kanade.tachiyomi.data.track.mangabaka.dto.MangaBakaItem
@@ -198,15 +199,25 @@ class MangaBakaApi(
     /**
      * One page of the catalogue ordered by [sortBy], or of the search when [query] is set.
      */
-    suspend fun discovery(sortBy: String, query: String?, page: Int, filters: Map<String, List<String>>): DiscoveryPage {
+    suspend fun discovery(sortBy: String, query: String?, page: Int, filters: Map<String, DiscoveryFilterSelection>): DiscoveryPage {
         return withIOContext {
+            val tag = filters[FILTER_TAG] ?: DiscoveryFilterSelection()
+            val genre = filters[FILTER_GENRE] ?: DiscoveryFilterSelection()
+            val type = filters[FILTER_TYPE] ?: DiscoveryFilterSelection()
+            val status = filters[FILTER_STATUS] ?: DiscoveryFilterSelection()
             val url = mangaBakaDiscoveryUrl(
                 baseUrl = "$API_BASE_URL/v1/series/search",
                 sortBy = sortBy,
                 query = query,
                 page = page,
-                tags = filters[FILTER_TAG].orEmpty(),
-                types = filters[FILTER_TYPE].orEmpty(),
+                tags = tag.included,
+                tagsExcluded = tag.excluded,
+                genres = genre.included,
+                genresExcluded = genre.excluded,
+                types = type.included,
+                typesExcluded = type.excluded,
+                statuses = status.included,
+                statusesExcluded = status.excluded,
             )
             with(json) {
                 val result = client.newCall(GET(url))
@@ -405,9 +416,21 @@ class MangaBakaApi(
 
         // KMK --> Discovery filter keys, and the media types a filter can pick.
         const val FILTER_TAG = "tag"
+        const val FILTER_GENRE = "genre"
         const val FILTER_TYPE = "type"
+        const val FILTER_STATUS = "status"
 
         val TYPES = listOf("manga", "manhwa", "manhua", "novel", "oel", "other")
+        val GENRES = listOf(
+            "action", "adult", "adventure", "avant_garde", "award_winning", "boys_love", "comedy",
+            "doujinshi", "drama", "ecchi", "erotica", "fantasy", "gender_bender", "girls_love",
+            "gourmet", "harem", "hentai", "historical", "horror", "josei", "lolicon", "mahou_shoujo",
+            "martial_arts", "mature", "mecha", "music", "mystery", "psychological", "romance",
+            "school_life", "sci-fi", "seinen", "shotacon", "shoujo", "shoujo_ai", "shounen",
+            "shounen_ai", "slice_of_life", "smut", "sports", "supernatural", "suspense", "thriller",
+            "tragedy", "yaoi", "yuri",
+        )
+        val STATUSES = listOf("cancelled", "completed", "hiatus", "releasing", "unknown", "upcoming")
         // KMK <--
         private const val LIBRARY_API_URL = "$API_BASE_URL/v1/my/library"
         private const val OAUTH_URL = "$BASE_URL/auth/oauth2"

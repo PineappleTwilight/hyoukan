@@ -111,7 +111,10 @@ for MAIN in "$HARNESS_DIR"/*Harness.kt; do
     fi
     # The Discovery tab's tracker/section selection and pinned-source rule are pure policy.
     if [ "$NAME" = "DiscoveryPolicyHarness" ]; then
-        SOURCES=("$REPO_ROOT/app/src/main/java/eu/kanade/tachiyomi/ui/browse/discovery/DiscoveryPolicy.kt")
+        SOURCES=(
+            "$REPO_ROOT/app/src/main/java/eu/kanade/tachiyomi/ui/browse/discovery/DiscoveryPolicy.kt"
+            "$REPO_ROOT/app/src/main/java/eu/kanade/tachiyomi/data/track/DiscoveryFilterSelection.kt"
+        )
     fi
     # The preprocessing queue's ordering, dedupe, retry and constraint rules are pure policy.
     if [ "$NAME" = "PreprocessQueueHarness" ]; then

@@ -198,7 +198,7 @@ class MangaBaka(id: Long) : BaseTracker(id, "MangaBaka"), DeletableTracker, Trac
     override val discoverySections: List<DiscoverySection> = listOf(
         DiscoverySection(MangaBakaApi.SECTION_TRENDING, KMR.strings.discovery_section_trending),
         DiscoverySection(MangaBakaApi.SECTION_POPULAR, KMR.strings.discovery_section_popular),
-        DiscoverySection(MangaBakaApi.SECTION_TOP_RATED, KMR.strings.discovery_section_top_rated),
+        DiscoverySection(MangaBakaApi.SECTION_TOP_RATED, KMR.strings.discovery_section_top_rated, isDefault = true),
     )
 
     override suspend fun discoveryPage(request: DiscoveryRequest): DiscoveryPage {
@@ -212,7 +212,9 @@ class MangaBaka(id: Long) : BaseTracker(id, "MangaBaka"), DeletableTracker, Trac
 
     override val discoveryFilters: List<DiscoveryFilter> = listOf(
         DiscoveryFilter(MangaBakaApi.FILTER_TAG, KMR.strings.discovery_filter_tag, searchable = true),
+        DiscoveryFilter(MangaBakaApi.FILTER_GENRE, KMR.strings.discovery_filter_genre),
         DiscoveryFilter(MangaBakaApi.FILTER_TYPE, KMR.strings.discovery_filter_format),
+        DiscoveryFilter(MangaBakaApi.FILTER_STATUS, KMR.strings.discovery_filter_status),
     )
 
     override suspend fun discoveryFilterOptions(
@@ -220,7 +222,9 @@ class MangaBaka(id: Long) : BaseTracker(id, "MangaBaka"), DeletableTracker, Trac
         query: String?,
     ): List<DiscoveryFilterOption> = when (filter.key) {
         MangaBakaApi.FILTER_TAG -> api.tagOptions(query)
+        MangaBakaApi.FILTER_GENRE -> MangaBakaApi.GENRES.map { DiscoveryFilterOption(it, it.discoveryLabel()) }
         MangaBakaApi.FILTER_TYPE -> MangaBakaApi.TYPES.map { DiscoveryFilterOption(it, it.discoveryLabel()) }
+        MangaBakaApi.FILTER_STATUS -> MangaBakaApi.STATUSES.map { DiscoveryFilterOption(it, it.discoveryLabel()) }
         else -> emptyList()
     }
 

@@ -1,7 +1,10 @@
 package eu.kanade.presentation.browse.discovery
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -33,7 +36,7 @@ import tachiyomi.presentation.core.i18n.stringResource
  * The detail sheet of one discovery entry: what the tracker knows about it, and the two actions
  * that lead out of Discovery.
  */
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun DiscoveryEntrySheet(
     entry: TrackSearch,
@@ -80,8 +83,23 @@ fun DiscoveryEntrySheet(
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
+                    entry.artists.takeIf { it.isNotEmpty() && it != entry.authors }?.let {
+                        Text(
+                            text = stringResource(KMR.strings.discovery_artists, it.joinToString()),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
                     entry.publishing_status.discoveryLabel().takeIf { it.isNotEmpty() }?.let {
                         Text(text = it, style = MaterialTheme.typography.bodySmall)
+                    }
+                    val facts = listOfNotNull(
+                        entry.publishing_type.takeIf { it.isNotBlank() }?.discoveryLabel(),
+                        entry.total_chapters.takeIf { it > 0 }
+                            ?.let { stringResource(KMR.strings.discovery_chapters, it) },
+                    ).joinToString(" · ")
+                    if (facts.isNotEmpty()) {
+                        Text(text = facts, style = MaterialTheme.typography.bodySmall)
                     }
                     entry.start_date.takeIf { it.isNotBlank() }?.let {
                         Text(text = it, style = MaterialTheme.typography.bodySmall)
@@ -100,6 +118,27 @@ fun DiscoveryEntrySheet(
                     style = MaterialTheme.typography.bodyMedium,
                     modifier = Modifier.padding(top = 16.dp),
                 )
+            }
+
+            if (entry.tags.isNotEmpty()) {
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 12.dp),
+                ) {
+                    entry.tags.forEach { tag ->
+                        Text(
+                            text = tag,
+                            style = MaterialTheme.typography.labelSmall,
+                            modifier = Modifier
+                                .clip(MaterialTheme.shapes.small)
+                                .background(MaterialTheme.colorScheme.surfaceVariant)
+                                .padding(horizontal = 8.dp, vertical = 4.dp),
+                        )
+                    }
+                }
             }
 
             Button(

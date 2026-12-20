@@ -3,6 +3,7 @@ package eu.kanade.tachiyomi.data.track.anilist
 import android.net.Uri
 import androidx.core.net.toUri
 import eu.kanade.tachiyomi.data.database.models.Track
+import eu.kanade.tachiyomi.data.track.DiscoveryFilterSelection
 import eu.kanade.tachiyomi.data.track.DiscoveryPage
 import eu.kanade.tachiyomi.data.track.anilist.dto.ALAddMangaResult
 import eu.kanade.tachiyomi.data.track.anilist.dto.ALCurrentUserResult
@@ -276,27 +277,37 @@ class AnilistApi(val client: OkHttpClient, interceptor: AnilistInterceptor) {
      * The app filters adult entries from the result by the user's content settings, so the
      * request asks for them rather than narrowing the page.
      */
-    suspend fun discovery(sort: String, search: String?, page: Int, filters: Map<String, List<String>>): DiscoveryPage {
+    suspend fun discovery(sort: String, search: String?, page: Int, filters: Map<String, DiscoveryFilterSelection>): DiscoveryPage {
         return withIOContext {
-            val genre = filters[FILTER_GENRE].orEmpty()
-            val tag = filters[FILTER_TAG].orEmpty()
-            val format = filters[FILTER_FORMAT].orEmpty()
-            val status = filters[FILTER_STATUS].orEmpty()
+            val genre = filters[FILTER_GENRE] ?: DiscoveryFilterSelection()
+            val tag = filters[FILTER_TAG] ?: DiscoveryFilterSelection()
+            val format = filters[FILTER_FORMAT] ?: DiscoveryFilterSelection()
+            val status = filters[FILTER_STATUS] ?: DiscoveryFilterSelection()
+            // Novels are never listed, whatever the format filter says.
+            val formatExcluded = (listOf("NOVEL") + format.excluded).distinct()
 
             // AniList answers a null format_in/status_in with a 500, and GraphQL rejects a declared
             // variable that is never used, so a filter adds its declaration and its argument only
             // when it has a value. genre_in/tag_in tolerate null, but are treated the same way.
             val filterVariables = buildString {
-                if (genre.isNotEmpty()) append(", \$genre: [String]")
-                if (tag.isNotEmpty()) append(", \$tag: [String]")
-                if (format.isNotEmpty()) append(", \$format: [MediaFormat]")
-                if (status.isNotEmpty()) append(", \$status: [MediaStatus]")
+                if (genre.included.isNotEmpty()) append(", \$genre: [String]")
+                if (genre.excluded.isNotEmpty()) append(", \$genreNot: [String]")
+                if (tag.included.isNotEmpty()) append(", \$tag: [String]")
+                if (tag.excluded.isNotEmpty()) append(", \$tagNot: [String]")
+                if (format.included.isNotEmpty()) append(", \$format: [MediaFormat]")
+                append(", \$formatNot: [MediaFormat]")
+                if (status.included.isNotEmpty()) append(", \$status: [MediaStatus]")
+                if (status.excluded.isNotEmpty()) append(", \$statusNot: [MediaStatus]")
             }
             val filterArguments = buildString {
-                if (genre.isNotEmpty()) append(", genre_in: \$genre")
-                if (tag.isNotEmpty()) append(", tag_in: \$tag")
-                if (format.isNotEmpty()) append(", format_in: \$format")
-                if (status.isNotEmpty()) append(", status_in: \$status")
+                if (genre.included.isNotEmpty()) append(", genre_in: \$genre")
+                if (genre.excluded.isNotEmpty()) append(", genre_not_in: \$genreNot")
+                if (tag.included.isNotEmpty()) append(", tag_in: \$tag")
+                if (tag.excluded.isNotEmpty()) append(", tag_not_in: \$tagNot")
+                if (format.included.isNotEmpty()) append(", format_in: \$format")
+                append(", format_not_in: \$formatNot")
+                if (status.included.isNotEmpty()) append(", status_in: \$status")
+                if (status.excluded.isNotEmpty()) append(", status_not_in: \$statusNot")
             }
 
             val query = $$"""
@@ -305,7 +316,7 @@ class AnilistApi(val client: OkHttpClient, interceptor: AnilistInterceptor) {
                     |pageInfo {
                         |hasNextPage
                     |}
-                    |media(search: $search, type: MANGA, format_not_in: [NOVEL], sort: $sort$${filterArguments}) {
+                    |media(search: $search, type: MANGA, sort: $sort$${filterArguments}) {
                         |id
                         |staff {
                             |edges {
@@ -348,10 +359,14 @@ class AnilistApi(val client: OkHttpClient, interceptor: AnilistInterceptor) {
                     put("page", page)
                     put("sort", sort)
                     if (search.isNullOrBlank()) put("search", JsonNull) else put("search", search)
-                    if (genre.isNotEmpty()) put("genre", JsonArray(genre.map { JsonPrimitive(it) }))
-                    if (tag.isNotEmpty()) put("tag", JsonArray(tag.map { JsonPrimitive(it) }))
-                    if (format.isNotEmpty()) put("format", JsonArray(format.map { JsonPrimitive(it) }))
-                    if (status.isNotEmpty()) put("status", JsonArray(status.map { JsonPrimitive(it) }))
+                    if (genre.included.isNotEmpty()) put("genre", JsonArray(genre.included.map { JsonPrimitive(it) }))
+                    if (genre.excluded.isNotEmpty()) put("genreNot", JsonArray(genre.excluded.map { JsonPrimitive(it) }))
+                    if (tag.included.isNotEmpty()) put("tag", JsonArray(tag.included.map { JsonPrimitive(it) }))
+                    if (tag.excluded.isNotEmpty()) put("tagNot", JsonArray(tag.excluded.map { JsonPrimitive(it) }))
+                    if (format.included.isNotEmpty()) put("format", JsonArray(format.included.map { JsonPrimitive(it) }))
+                    put("formatNot", JsonArray(formatExcluded.map { JsonPrimitive(it) }))
+                    if (status.included.isNotEmpty()) put("status", JsonArray(status.included.map { JsonPrimitive(it) }))
+                    if (status.excluded.isNotEmpty()) put("statusNot", JsonArray(status.excluded.map { JsonPrimitive(it) }))
                 }
             }
             with(json) {

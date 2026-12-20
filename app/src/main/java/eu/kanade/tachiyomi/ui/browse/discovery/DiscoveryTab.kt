@@ -35,8 +35,12 @@ fun discoveryTab(): TabContent {
     val tracker = state.trackers.firstOrNull { it.id == state.selectedTrackerId } as? TrackerDiscovery
     if (state.filtersOpen) {
         DiscoveryFilterSheet(
+            sorts = tracker?.discoverySections.orEmpty(),
+            selectedSort = state.sortKey,
+            onSelectSort = viewModel::selectSort,
             filters = tracker?.discoveryFilters.orEmpty(),
             selected = state.filters,
+            labels = state.filterLabels,
             options = state.filterOptions,
             onFilterChange = viewModel::setFilter,
             onFilterSearch = viewModel::searchFilterOptions,
@@ -71,14 +75,16 @@ fun discoveryTab(): TabContent {
         content = { contentPadding, _ ->
             DiscoveryScreen(
                 state = state,
+                sortTitleRes = tracker?.discoverySections?.firstOrNull { it.key == state.sortKey }?.titleRes,
                 onSelectTracker = viewModel::selectTracker,
                 onSearch = viewModel::search,
-                onLoadMoreSection = viewModel::loadMoreSection,
-                onRetrySection = viewModel::retrySection,
+                onLoadMore = viewModel::loadMore,
+                onRetry = viewModel::retry,
                 onLoadMoreSearch = viewModel::loadMoreSearch,
                 onRetrySearch = viewModel::retrySearch,
                 onEntryClick = viewModel::selectEntry,
-                hasFilters = tracker?.discoveryFilters?.isNotEmpty() == true,
+                hasFilters = tracker != null &&
+                    (tracker.discoverySections.isNotEmpty() || tracker.discoveryFilters.isNotEmpty()),
                 onOpenFilters = viewModel::openFilters,
                 contentPadding = contentPadding,
             )

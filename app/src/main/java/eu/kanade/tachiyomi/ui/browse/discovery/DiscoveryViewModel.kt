@@ -10,6 +10,7 @@ import dev.zacsweers.metro.binding
 import dev.zacsweers.metrox.viewmodel.ViewModelKey
 import eu.kanade.domain.source.service.SourcePreferences
 import eu.kanade.tachiyomi.data.track.DiscoveryFilterOption
+import eu.kanade.tachiyomi.data.track.DiscoveryFilterSelection
 import eu.kanade.tachiyomi.data.track.DiscoveryPage
 import eu.kanade.tachiyomi.data.track.DiscoveryRequest
 import eu.kanade.tachiyomi.data.track.DiscoverySection
@@ -45,7 +46,7 @@ class DiscoveryViewModel(
     private val getTracks: GetTracks,
 ) : StateViewModel<DiscoveryViewModel.State>(State()) {
 
-    /** One paged list: a tracker section, or the search results. */
+    /** One paged list: the catalogue in the chosen order, or the search results. */
     @Immutable
     data class PagedEntries(
         val entries: List<TrackSearch> = emptyList(),
@@ -56,26 +57,27 @@ class DiscoveryViewModel(
     )
 
     @Immutable
-    data class SectionEntries(
-        val section: DiscoverySection,
-        val list: PagedEntries = PagedEntries(),
-    )
-
-    @Immutable
     data class State(
         val trackers: List<Tracker> = emptyList(),
         val selectedTrackerId: Long? = null,
         val query: String = "",
-        val sections: List<SectionEntries> = emptyList(),
+        /** The section (ordering) the catalogue list is showing; one of the tracker's sections. */
+        val sortKey: String? = null,
+        val list: PagedEntries = PagedEntries(),
         val search: PagedEntries? = null,
         val selectedEntry: TrackSearch? = null,
         /** Remote ids of the library entries tracked with [selectedTrackerId]; the marker set. */
         val trackedRemoteIds: Set<Long> = emptySet(),
-        /** Filter key -> selected values, per tracker. */
-        val filters: Map<String, List<String>> = emptyMap(),
+        /** Filter key -> its included and excluded values. */
+        val filters: Map<String, DiscoveryFilterSelection> = emptyMap(),
         val filtersOpen: Boolean = false,
         /** Filter key -> the values its sheet lists, loaded when the sheet opens. */
         val filterOptions: Map<String, List<DiscoveryFilterOption>> = emptyMap(),
+        /**
+         * Filter key -> value -> label. Labels survive the option list that produced them, so an
+         * active value is still shown by name after a search replaces its options.
+         */
+        val filterLabels: Map<String, Map<String, String>> = emptyMap(),
     )
 
     /** Answers for a trackers selection or a search older than the latest are dropped. */
@@ -119,18 +121,23 @@ class DiscoveryViewModel(
     private fun openTracker(tracker: Tracker) {
         val discovery = tracker as? TrackerDiscovery ?: return
         val token = ++trackerToken
+        val sort = DiscoveryPolicy.defaultSection(discovery.discoverySections, { it.isDefault })
         mutableState.update {
             it.copy(
-                sections = discovery.discoverySections.map { section -> SectionEntries(section) },
+                sortKey = sort?.key,
+                list = PagedEntries(),
                 search = null,
                 query = "",
                 filters = emptyMap(),
+                filterOptions = emptyMap(),
+                filterLabels = emptyMap(),
                 trackedRemoteIds = emptySet(),
             )
         }
         searchQueries.value = ""
+        filterSearches.value = null
         trackedTrackerId.value = tracker.id
-        discovery.discoverySections.forEach { section -> loadSection(token, discovery, section) }
+        sort?.let { loadList(token, discovery, it, page = 1) }
     }
 
     fun selectTracker(id: Long) {
@@ -140,8 +147,21 @@ class DiscoveryViewModel(
         selectedTracker()?.let(::openTracker)
     }
 
-    fun setFilter(filterKey: String, values: List<String>) {
-        mutableState.update { it.copy(filters = it.filters + (filterKey to values)) }
+    /** Switches the catalogue ordering; the filter sheet's sort group calls this. */
+    fun selectSort(key: String) {
+        if (mutableState.value.sortKey == key) return
+        val discovery = selectedTracker() as? TrackerDiscovery ?: return
+        val section = discovery.discoverySections.firstOrNull { it.key == key } ?: return
+        mutableState.update { it.copy(sortKey = key, list = PagedEntries()) }
+        loadList(++trackerToken, discovery, section, page = 1)
+    }
+
+    fun setFilter(filterKey: String, selection: DiscoveryFilterSelection) {
+        mutableState.update {
+            it.copy(
+                filters = if (selection.isEmpty) it.filters - filterKey else it.filters + (filterKey to selection),
+            )
+        }
         reload()
     }
 
@@ -159,7 +179,12 @@ class DiscoveryViewModel(
                     emptyList()
                 }
             }
-            mutableState.update { it.copy(filterOptions = options) }
+            mutableState.update {
+                it.copy(
+                    filterOptions = options,
+                    filterLabels = mergeLabels(it.filterLabels, options),
+                )
+            }
         }
     }
 
@@ -192,6 +217,7 @@ class DiscoveryViewModel(
                         state.copy(
                             filterOptions = state.filterOptions +
                                 (filterKey to (current + children).distinctBy { it.value }),
+                            filterLabels = mergeLabels(state.filterLabels, mapOf(filterKey to children)),
                         )
                     }
                 }
@@ -207,7 +233,10 @@ class DiscoveryViewModel(
     private fun observeFilterSearches() {
         viewModelScope.launch {
             filterSearches.filterNotNull().collectLatest { (key, query) ->
+                val trackerId = mutableState.value.selectedTrackerId
                 delay(SEARCH_DEBOUNCE_MILLIS)
+                // A search typed for the tracker that was open must not land on the next one.
+                if (mutableState.value.selectedTrackerId != trackerId) return@collectLatest
                 val discovery = selectedTracker() as? TrackerDiscovery ?: return@collectLatest
                 val filter = discovery.discoveryFilters.firstOrNull { it.key == key } ?: return@collectLatest
                 val options = try {
@@ -217,7 +246,12 @@ class DiscoveryViewModel(
                     logcat(LogPriority.ERROR, e) { "Discovery filter search failed for $key" }
                     emptyList()
                 }
-                mutableState.update { it.copy(filterOptions = it.filterOptions + (key to options)) }
+                mutableState.update {
+                    it.copy(
+                        filterOptions = it.filterOptions + (key to options),
+                        filterLabels = mergeLabels(it.filterLabels, mapOf(key to options)),
+                    )
+                }
             }
         }
     }
@@ -232,25 +266,26 @@ class DiscoveryViewModel(
         searchQueries.value = query
     }
 
-    fun loadMoreSection(sectionKey: String) {
+    /** The infinite list's footer asked for the next page. */
+    fun loadMore() {
         val discovery = selectedTracker() as? TrackerDiscovery ?: return
-        val section = mutableState.value.sections.firstOrNull { it.section.key == sectionKey }?.section ?: return
-        val list = mutableState.value.sections.first { it.section.key == sectionKey }.list
-        if (list.loading || !list.hasNextPage) return
-        loadSection(trackerToken, discovery, section, page = list.nextPage)
+        val state = mutableState.value
+        val section = discovery.discoverySections.firstOrNull { it.key == state.sortKey } ?: return
+        if (state.list.loading || state.list.error || !state.list.hasNextPage) return
+        loadList(trackerToken, discovery, section, page = state.list.nextPage)
     }
 
-    fun retrySection(sectionKey: String) {
+    fun retry() {
         val discovery = selectedTracker() as? TrackerDiscovery ?: return
-        val section = mutableState.value.sections.firstOrNull { it.section.key == sectionKey }?.section ?: return
-        val list = mutableState.value.sections.first { it.section.key == sectionKey }.list
-        loadSection(trackerToken, discovery, section, page = list.nextPage)
+        val state = mutableState.value
+        val section = discovery.discoverySections.firstOrNull { it.key == state.sortKey } ?: return
+        loadList(trackerToken, discovery, section, page = state.list.nextPage)
     }
 
     fun loadMoreSearch() {
         val discovery = selectedTracker() as? TrackerDiscovery ?: return
         val search = mutableState.value.search ?: return
-        if (search.loading || !search.hasNextPage) return
+        if (search.loading || search.error || !search.hasNextPage) return
         loadSearch(searchToken, discovery, mutableState.value.query, page = search.nextPage)
     }
 
@@ -283,17 +318,13 @@ class DiscoveryViewModel(
         return DiscoveryPolicy.canSearchPinned(sourcePreferences.pinnedSources().get(), enabled)
     }
 
-    /** Re-runs the open tracker's sections with the current filters. */
+    /** Re-runs the catalogue list and the open search with the current sort and filters. */
     private fun reload() {
         val discovery = selectedTracker() as? TrackerDiscovery ?: return
+        val section = discovery.discoverySections.firstOrNull { it.key == mutableState.value.sortKey } ?: return
         val token = ++trackerToken
-        mutableState.update { state ->
-            state.copy(
-                sections = discovery.discoverySections.map { section -> SectionEntries(section) },
-                search = state.search?.let { PagedEntries(loading = true) },
-            )
-        }
-        discovery.discoverySections.forEach { section -> loadSection(token, discovery, section) }
+        mutableState.update { it.copy(list = PagedEntries()) }
+        loadList(token, discovery, section, page = 1)
         val query = mutableState.value.query
         if (query.isNotBlank()) {
             searchQueries.value = ""
@@ -301,30 +332,34 @@ class DiscoveryViewModel(
         }
     }
 
-    private fun loadSection(token: Long, tracker: TrackerDiscovery, section: DiscoverySection, page: Int = 1) {
+    private fun loadList(token: Long, tracker: TrackerDiscovery, section: DiscoverySection, page: Int = 1) {
+        if (!DiscoveryPolicy.isCurrent(token, trackerToken)) return
+        mutableState.update { it.copy(list = it.list.copy(loading = true, error = false)) }
         viewModelScope.launchIO {
-            updateSection(section.key) { it.copy(loading = true, error = false) }
             val answer = request(tracker, DiscoveryRequest(section = section, page = page, filters = mutableState.value.filters))
             if (!DiscoveryPolicy.isCurrent(token, trackerToken)) return@launchIO
-            updateSection(section.key) { current ->
-                answer.fold(
-                    onSuccess = { result ->
-                        current.copy(
-                            entries = merge(current.entries, result.entries, page),
-                            nextPage = page + 1,
-                            hasNextPage = result.hasNextPage,
-                            loading = false,
-                        )
-                    },
-                    onFailure = { current.copy(loading = false, error = true) },
+            mutableState.update { state ->
+                state.copy(
+                    list = answer.fold(
+                        onSuccess = { result ->
+                            state.list.copy(
+                                entries = merge(state.list.entries, result.entries, page),
+                                nextPage = page + 1,
+                                hasNextPage = result.hasNextPage,
+                                loading = false,
+                            )
+                        },
+                        onFailure = { state.list.copy(loading = false, error = true) },
+                    ),
                 )
             }
         }
     }
 
     private fun loadSearch(token: Long, tracker: TrackerDiscovery, query: String, page: Int) {
+        if (!DiscoveryPolicy.isCurrent(token, searchToken)) return
+        mutableState.update { it.copy(search = (it.search ?: PagedEntries()).copy(loading = true, error = false)) }
         viewModelScope.launchIO {
-            mutableState.update { it.copy(search = (it.search ?: PagedEntries()).copy(loading = true, error = false)) }
             val answer = request(tracker, DiscoveryRequest(query = query, page = page, filters = mutableState.value.filters))
             if (!DiscoveryPolicy.isCurrent(token, searchToken)) return@launchIO
             mutableState.update { state ->
@@ -404,14 +439,22 @@ class DiscoveryViewModel(
         }
     }
 
-    private fun updateSection(key: String, transform: (PagedEntries) -> PagedEntries) {
-        mutableState.update { state ->
-            state.copy(
-                sections = state.sections.map {
-                    if (it.section.key == key) it.copy(list = transform(it.list)) else it
-                },
-            )
+    /**
+     * Adds the labels of freshly loaded options to the cache. Values already cached keep their
+     * first label: the same id always names the same option, and the cache exists because a later
+     * option list may no longer contain it.
+     */
+    private fun mergeLabels(
+        labels: Map<String, Map<String, String>>,
+        options: Map<String, List<DiscoveryFilterOption>>,
+    ): Map<String, Map<String, String>> {
+        var merged = labels
+        options.forEach { (key, list) ->
+            if (list.isNotEmpty()) {
+                merged = merged + (key to (merged[key].orEmpty() + list.associate { it.value to it.label }))
+            }
         }
+        return merged
     }
 
     /** Appends a page, dropping entries that are already shown and those the content setting hides. */

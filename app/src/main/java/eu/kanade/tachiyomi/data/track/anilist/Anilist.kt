@@ -431,7 +431,7 @@ class Anilist(id: Long) : BaseTracker(id, "AniList"), DeletableTracker, TrackerD
     override val discoverySections: List<DiscoverySection> = listOf(
         DiscoverySection(AnilistApi.SECTION_TRENDING, KMR.strings.discovery_section_trending),
         DiscoverySection(AnilistApi.SECTION_POPULAR, KMR.strings.discovery_section_popular),
-        DiscoverySection(AnilistApi.SECTION_TOP_RATED, KMR.strings.discovery_section_top_rated),
+        DiscoverySection(AnilistApi.SECTION_TOP_RATED, KMR.strings.discovery_section_top_rated, isDefault = true),
     )
 
     override suspend fun discoveryPage(request: DiscoveryRequest): DiscoveryPage {

@@ -1,3 +1,4 @@
+import eu.kanade.tachiyomi.data.track.DiscoveryFilterSelection
 import eu.kanade.tachiyomi.ui.browse.discovery.DiscoveryPolicy
 
 // The Discovery tab's Android-free rules, linked from the real source (see run-harness.sh).
@@ -103,6 +104,68 @@ fun main() {
         "a drawer counts every selected descendant",
         rows(setOf("a"), selected = setOf("a1x", "a2")).first(),
         DiscoveryPolicy.OptionRow.Drawer("a", 0, expanded = true, selectedCount = 2),
+    )
+
+    check(
+        "no marked default opens the first section",
+        DiscoveryPolicy.defaultSection(listOf("trending", "popular"), { false }),
+        "trending",
+    )
+    check(
+        "the marked default section wins",
+        DiscoveryPolicy.defaultSection(listOf("trending", "top"), { it == "top" }),
+        "top",
+    )
+    check(
+        "no sections selects none",
+        DiscoveryPolicy.defaultSection(emptyList<String>(), { false }),
+        null,
+    )
+
+    val off = DiscoveryFilterSelection()
+    check("an unselected option is off", DiscoveryPolicy.stateOf(off, "x"), DiscoveryPolicy.FilterState.OFF)
+    val included = DiscoveryPolicy.cycleFilter(off, "x", multiple = true)
+    check("the first tap includes", included, DiscoveryFilterSelection(included = listOf("x")))
+    check(
+        "an included option reads included",
+        DiscoveryPolicy.stateOf(included, "x"),
+        DiscoveryPolicy.FilterState.INCLUDE,
+    )
+    val excluded = DiscoveryPolicy.cycleFilter(included, "x", multiple = true)
+    check("the second tap excludes", excluded, DiscoveryFilterSelection(excluded = listOf("x")))
+    check(
+        "an excluded option reads excluded",
+        DiscoveryPolicy.stateOf(excluded, "x"),
+        DiscoveryPolicy.FilterState.EXCLUDE,
+    )
+    check(
+        "the third tap clears",
+        DiscoveryPolicy.cycleFilter(excluded, "x", multiple = true),
+        DiscoveryFilterSelection(),
+    )
+    check(
+        "a multi-value filter keeps earlier inclusions",
+        DiscoveryPolicy.cycleFilter(included, "y", multiple = true),
+        DiscoveryFilterSelection(included = listOf("x", "y")),
+    )
+    check(
+        "a multi-value filter can hold inclusions and exclusions at once",
+        DiscoveryPolicy.cycleFilter(excluded, "y", multiple = true),
+        DiscoveryFilterSelection(included = listOf("y"), excluded = listOf("x")),
+    )
+    check(
+        "a pick-one filter replaces the inclusion",
+        DiscoveryPolicy.cycleFilter(included, "y", multiple = false),
+        DiscoveryFilterSelection(included = listOf("y")),
+    )
+    check(
+        "a pick-one filter replaces the inclusion with an exclusion",
+        DiscoveryPolicy.cycleFilter(
+            DiscoveryFilterSelection(included = listOf("y")),
+            "y",
+            multiple = false,
+        ),
+        DiscoveryFilterSelection(excluded = listOf("y")),
     )
 
     if (failures > 0) {
