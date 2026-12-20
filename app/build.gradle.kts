@@ -55,8 +55,8 @@ android {
         // KMK <--
 
         // These need to be updated for every new release that should be automatically pushed
-        versionCode = 229
-        versionName = "2.0.10"
+        versionCode = 230
+        versionName = "2.1.0"
 
         buildConfigField("String", "COMMIT_COUNT", "\"${getCommitCount()}\"")
         buildConfigField("String", "COMMIT_SHA", "\"${getGitSha()}\"")
