@@ -24,6 +24,7 @@ import androidx.navigation3.runtime.NavKey
 import eu.kanade.presentation.more.settings.Preference
 import eu.kanade.presentation.more.settings.widget.PrefsHorizontalPadding
 import eu.kanade.tachiyomi.data.download.DownloadUpscaleWork
+import eu.kanade.tachiyomi.data.download.preprocess.PreprocessKind
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.persistentMapOf
 import kotlinx.collections.immutable.toImmutableList
@@ -164,7 +165,7 @@ data object SettingsUpscalerRoute : NavKey, SearchableRoute {
                             // they would keep a WorkManager slot and inference budget until
                             // they got there.
                             onValueChanged = { value ->
-                                if (!value) DownloadUpscaleWork.cancelAll(context)
+                                if (!value) globalAppGraph.preprocessScheduler.cancelAll(PreprocessKind.UPSCALE)
                                 true
                             },
                         ),

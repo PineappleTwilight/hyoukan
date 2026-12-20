@@ -3,12 +3,11 @@ package eu.kanade.tachiyomi.data.download
 
 import android.content.Context
 import androidx.work.CoroutineWorker
-import androidx.work.ExistingWorkPolicy
-import androidx.work.OneTimeWorkRequestBuilder
-import androidx.work.WorkManager
 import androidx.work.WorkerParameters
-import androidx.work.workDataOf
 import com.hippo.unifile.UniFile
+import eu.kanade.tachiyomi.data.download.preprocess.PreprocessKind
+import eu.kanade.tachiyomi.data.download.preprocess.PreprocessQueuePolicy
+import eu.kanade.tachiyomi.data.download.preprocess.PreprocessStatus
 import eu.kanade.tachiyomi.util.lang.compareToCaseInsensitiveNaturalOrder
 import exh.log.xLogD
 import exh.log.xLogE
@@ -54,30 +53,7 @@ class DownloadUpscaleWork(
 ) : CoroutineWorker(context, params) {
 
     companion object {
-        private const val TAG = "download-upscale"
-        private const val KEY_MANGA_ID = "mangaId"
-        private const val KEY_CHAPTER_ID = "chapterId"
         private const val MAX_ATTEMPTS = 3
-
-        /** Queues the chapter's upscale, keeping one run per chapter. */
-        fun enqueue(context: Context, mangaId: Long, chapterId: Long) {
-            val request = OneTimeWorkRequestBuilder<DownloadUpscaleWork>()
-                .setInputData(workDataOf(KEY_MANGA_ID to mangaId, KEY_CHAPTER_ID to chapterId))
-                .addTag(TAG)
-                .build()
-            WorkManager.getInstance(context)
-                .enqueueUniqueWork(uniqueName(mangaId, chapterId), ExistingWorkPolicy.KEEP, request)
-        }
-
-        /** Drops any queued or running upscale for a chapter whose files are being replaced. */
-        fun cancel(context: Context, mangaId: Long, chapterId: Long) {
-            WorkManager.getInstance(context).cancelUniqueWork(uniqueName(mangaId, chapterId))
-        }
-
-        /** Drops every queued or running download upscale, for when the feature is turned off. */
-        fun cancelAll(context: Context) {
-            WorkManager.getInstance(context).cancelAllWorkByTag(TAG)
-        }
 
         /**
          * Removes the scratch chapter, the staged archive and the backup a cancelled or
@@ -94,15 +70,53 @@ class DownloadUpscaleWork(
                 }
             }
         }
-
-        private fun uniqueName(mangaId: Long, chapterId: Long) = "$TAG-$mangaId-$chapterId"
     }
 
     override suspend fun doWork(): Result {
-        val mangaId = inputData.getLong(KEY_MANGA_ID, -1)
-        val chapterId = inputData.getLong(KEY_CHAPTER_ID, -1)
-        if (mangaId <= 0 || chapterId <= 0) return Result.failure()
+        val store = globalAppGraph.preprocessQueueStore
+        val downloadPreferences = globalAppGraph.downloadPreferences
+        val paused = downloadPreferences.preprocessPaused().get()
+        val canRun = PreprocessQueuePolicy.canRun(
+            paused = paused,
+            unmetered = isUnmetered(),
+            charging = isCharging(),
+            onlyOnWifi = downloadPreferences.preprocessOnlyOnWifi().get(),
+            onlyWhileCharging = downloadPreferences.preprocessOnlyWhileCharging().get(),
+        )
+        store.update(PreprocessQueuePolicy::resetRunning)
+        if (!canRun) return Result.success()
 
+        val task = PreprocessQueuePolicy.next(store.value, PreprocessKind.UPSCALE, paused)
+            ?: return Result.success()
+        store.update { tasks ->
+            tasks.map { if (it.key == task.key) it.copy(status = PreprocessStatus.RUNNING) else it }
+        }
+
+        val error = try {
+            val result = processChapter(task.mangaId, task.chapterId, task.attempts)
+            if (result == Result.retry()) "upscale did not finish" else null
+        } catch (error: Exception) {
+            if (error is CancellationException) throw error
+            xLogE("DownloadUpscaleWork failed manga=${task.mangaId} chapter=${task.chapterId}", error)
+            error.message ?: "upscale failed"
+        }
+        store.update { PreprocessQueuePolicy.finish(it, task.key, success = error == null, error = error) }
+        globalAppGraph.preprocessScheduler.ensure(PreprocessKind.UPSCALE)
+        return Result.success()
+    }
+
+    private fun isUnmetered(): Boolean {
+        val manager = applicationContext.getSystemService(android.net.ConnectivityManager::class.java) ?: return true
+        return !manager.isActiveNetworkMetered
+    }
+
+    private fun isCharging(): Boolean {
+        val manager = applicationContext.getSystemService(android.os.BatteryManager::class.java) ?: return true
+        return manager.isCharging
+    }
+
+    /** Upscales one downloaded chapter. [Result.retry] means the queue should try it again. */
+    private suspend fun processChapter(mangaId: Long, chapterId: Long, attempts: Int): Result {
         val graph = globalAppGraph
         val preferences = graph.upscalePreferences
         // The toggle is re-read here, not only at enqueue: it may have been turned off since.
@@ -167,7 +181,7 @@ class DownloadUpscaleWork(
                     // backup, a busy provider). Returning success here is what stopped the
                     // upscale for good; retrying keeps the scratch and finishes the swap.
                     xLogD("DownloadUpscaleWork: swap did not complete, retrying manga=$mangaId chapter=$chapterId")
-                    if (runAttemptCount < MAX_ATTEMPTS) Result.retry() else Result.success()
+                    if (attempts < MAX_ATTEMPTS) Result.retry() else Result.success()
                 }
                 UpscaleResult.Skipped -> {
                     // Nothing was actually upscaled (every page fell back), so the chapter must
@@ -180,7 +194,7 @@ class DownloadUpscaleWork(
         } catch (error: Exception) {
             if (error is CancellationException) throw error
             xLogE("DownloadUpscaleWork failed manga=$mangaId chapter=$chapterId", error)
-            return if (runAttemptCount < MAX_ATTEMPTS) Result.retry() else Result.success()
+            return if (attempts < MAX_ATTEMPTS) Result.retry() else Result.success()
         } finally {
             // Hide the chapter's progress ring if this run published one; the pages stay for
             // the upscale HUD.

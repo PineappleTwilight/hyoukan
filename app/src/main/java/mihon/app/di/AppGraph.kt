@@ -70,6 +70,8 @@ import eu.kanade.tachiyomi.data.connections.ConnectionsManager
 import eu.kanade.tachiyomi.data.download.DownloadCache
 import eu.kanade.tachiyomi.data.download.DownloadManager
 import eu.kanade.tachiyomi.data.download.DownloadProvider
+import eu.kanade.tachiyomi.data.download.preprocess.PreprocessQueueStore
+import eu.kanade.tachiyomi.data.download.preprocess.PreprocessScheduler
 import eu.kanade.tachiyomi.data.event.AppEventBus
 import eu.kanade.tachiyomi.data.library.LibraryUpdateJob
 import eu.kanade.tachiyomi.data.library.MetadataUpdateJob
@@ -269,6 +271,11 @@ interface AppGraph : ViewModelGraph {
     val viewModelFactory: MetroViewModelFactory
 
     val wallpaperSeedSampler: WallpaperSeedSampler
+
+    // KMK --> preprocessing queue for downloaded chapters
+    val preprocessQueueStore: PreprocessQueueStore
+    val preprocessScheduler: PreprocessScheduler
+    // KMK <--
 
     // Preferences
     val basePreferences: BasePreferences

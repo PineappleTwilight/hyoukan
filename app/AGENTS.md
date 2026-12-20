@@ -310,6 +310,19 @@ when the title-derived manga directory is absent. That directory is only the pre
 falling back to the local-source root is what lets delete actually remove non-custom-root files.
 Do not restore an early return before the local fallback.
 
+## Preprocessing queue (KMK)
+
+Downloaded chapters are translated and/or upscaled in the background through one persisted queue
+(`data/download/preprocess/PreprocessQueueStore`, a JSON file), drained by two WorkManager queue
+workers: `TranslationWork` and `DownloadUpscaleWork`, one task per run, rescheduling themselves
+while their kind has work. The enqueue points are in `Downloader`; the rules (FIFO per kind, one
+task per chapter+kind, retry budget, pause, Wi-Fi/charging gate) are in
+`PreprocessQueuePolicy`, asserted by `PreprocessQueueHarness`. Wi-Fi and charging are WorkManager
+constraints on the workers, set by `PreprocessScheduler`. The queue UI lives in the Downloads
+toolbar (`PreprocessQueueAction`) and its toggles in Settings → Downloads.
+
+The chapter's cached preprocessing is shared with the reader, and both caches keep their own limits (the upscale cache's size cap and TTL, the chapter cache's retention). No queue-specific eviction policy was added: a task must never make the reader's open chapter the eviction victim, so any future eviction work has to keep the reader's chapter pinned.
+
 ## Library imports (KMK)
 
 Resumable imports of another service's library export — MangaBaka today, any service through one

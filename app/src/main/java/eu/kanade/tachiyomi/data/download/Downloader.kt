@@ -13,6 +13,7 @@ import eu.kanade.domain.manga.model.getComicInfo
 import eu.kanade.domain.source.service.SourcePreferences
 import eu.kanade.tachiyomi.data.cache.ChapterCache
 import eu.kanade.tachiyomi.data.download.model.Download
+import eu.kanade.tachiyomi.data.download.preprocess.PreprocessKind
 import eu.kanade.tachiyomi.data.event.AppEvent
 import eu.kanade.tachiyomi.data.library.LibraryUpdateNotifier
 import eu.kanade.tachiyomi.data.notification.NotificationHandler
@@ -417,7 +418,7 @@ class Downloader(
         // remove the scratch it resumes from so no page of the old files survives.
         runCatching {
             globalAppGraph.upscalePreferences.clearDownloadUpscaled(download.chapter.id)
-            DownloadUpscaleWork.cancel(context, download.manga.id, download.chapter.id)
+            globalAppGraph.preprocessScheduler.cancel(PreprocessKind.UPSCALE, download.chapter.id)
             DownloadUpscaleWork.discardArtifacts(
                 mangaDir,
                 provider.getValidChapterDirNames(
@@ -532,7 +533,7 @@ class Downloader(
             // paths above return before this.
             runCatching { globalAppGraph.achievementManager.incrementCounter("downloads") }
 
-            // KMK --> Enqueue translation after successful download if enabled
+            // KMK --> Queue translation after a successful download if enabled
             try {
                 val translationEnabled = globalAppGraph.mtlController.isEnabled()
                 val autoTranslate = globalAppGraph.translationPreferences.autoTranslateOnDownload().get()
@@ -540,22 +541,17 @@ class Downloader(
                 val gated = globalAppGraph.mtlController.isGated()
                 xLogD("Downloader translation gate manga=${download.manga.id} chapter=${download.chapter.id} enabled=$translationEnabled auto=$autoTranslate perManga=$perMangaEnabled gated=$gated")
                 if (translationEnabled && autoTranslate && perMangaEnabled && !gated) {
-                    val data = Data.Builder()
-                        .putLong("mangaId", download.manga.id)
-                        .putLong("chapterId", download.chapter.id)
-                        .build()
-                    val request = OneTimeWorkRequestBuilder<TranslationWork>()
-                        .setInputData(data)
-                        .setExpedited(androidx.work.OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST)
-                        .addTag("mtl-translation")
-                        .build()
-                    WorkManager.getInstance(context).enqueue(request)
-                    xLogD("Downloader enqueued TranslationWork manga=${download.manga.id} chapter=${download.chapter.id}")
+                    globalAppGraph.preprocessScheduler.enqueue(
+                        PreprocessKind.TRANSLATE,
+                        download.manga.id,
+                        download.chapter.id,
+                    )
+                    xLogD("Downloader queued translation manga=${download.manga.id} chapter=${download.chapter.id}")
                 } else {
-                    xLogD("Downloader skipped TranslationWork gate")
+                    xLogD("Downloader skipped translation queue gate")
                 }
             } catch (e: Exception) {
-                xLogD("Downloader TranslationWork enqueue failed ${e.message}")
+                xLogD("Downloader translation enqueue failed ${e.message}")
             }
             // KMK <--
 
@@ -563,7 +559,11 @@ class Downloader(
             // cache). Off the download queue on purpose: native inference takes minutes.
             runCatching {
                 if (globalAppGraph.upscalePreferences.upscaleDownloads().get()) {
-                    DownloadUpscaleWork.enqueue(context, download.manga.id, download.chapter.id)
+                    globalAppGraph.preprocessScheduler.enqueue(
+                        PreprocessKind.UPSCALE,
+                        download.manga.id,
+                        download.chapter.id,
+                    )
                 }
             }
             // KMK <--

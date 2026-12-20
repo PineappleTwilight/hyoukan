@@ -50,8 +50,10 @@ import eu.kanade.presentation.components.AppBar
 import eu.kanade.presentation.components.AppBarActions
 import eu.kanade.presentation.components.DropdownMenu
 import eu.kanade.presentation.components.NestedMenuItem
+import eu.kanade.presentation.download.PreprocessQueueAction
 import eu.kanade.presentation.theme.colorscheme.AndroidViewColorScheme
 import eu.kanade.tachiyomi.databinding.DownloadListBinding
+import eu.kanade.tachiyomi.ui.download.preprocess.PreprocessQueueViewModel
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.flow.collectLatest
 import mihon.core.navigation.MangaRoute
@@ -131,6 +133,9 @@ fun DownloadQueueScreen() {
                 },
                 navigateUp = backStack::removeLastOrNull,
                 actions = {
+                    // KMK --> the preprocessing queue
+                    PreprocessQueueAction(metroViewModel())
+                    // KMK <--
                     if (downloadList.isNotEmpty()) {
                         var sortExpanded by remember { mutableStateOf(false) }
                         val onDismissRequest = { sortExpanded = false }

@@ -52,6 +52,15 @@ class DownloadPreferences(
 
     // KMK -->
     fun downloadCacheRenewInterval() = preferenceStore.getInt("download_cache_renew_interval", 1)
+
+    /** Whether the preprocessing queue is paused by the user. */
+    fun preprocessPaused() = preferenceStore.getBoolean("preprocess_paused", false)
+
+    /** Only run the preprocessing queue on unmetered networks. */
+    fun preprocessOnlyOnWifi() = preferenceStore.getBoolean("preprocess_only_on_wifi", false)
+
+    /** Only run the preprocessing queue while charging. */
+    fun preprocessOnlyWhileCharging() = preferenceStore.getBoolean("preprocess_only_while_charging", false)
     // KMK <--
 
     companion object {

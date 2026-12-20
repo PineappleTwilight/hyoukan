@@ -113,6 +113,13 @@ for MAIN in "$HARNESS_DIR"/*Harness.kt; do
     if [ "$NAME" = "DiscoveryPolicyHarness" ]; then
         SOURCES=("$REPO_ROOT/app/src/main/java/eu/kanade/tachiyomi/ui/browse/discovery/DiscoveryPolicy.kt")
     fi
+    # The preprocessing queue's ordering, dedupe, retry and constraint rules are pure policy.
+    if [ "$NAME" = "PreprocessQueueHarness" ]; then
+        SOURCES=(
+            "$REPO_ROOT/app/src/main/java/eu/kanade/tachiyomi/data/download/preprocess/PreprocessTask.kt"
+            "$REPO_ROOT/app/src/main/java/eu/kanade/tachiyomi/data/download/preprocess/PreprocessQueuePolicy.kt"
+        )
+    fi
     # UpdateTimings is the Android-free accumulator behind the per-source update report
     # (issue #181): its arithmetic and concurrent recording are asserted directly.
     if [ "$NAME" = "LibraryUpdateTimingsHarness" ]; then
@@ -690,6 +697,9 @@ for MAIN in "$HARNESS_DIR"/*Harness.kt; do
     fi
     if [ "$NAME" = "PageBookmarkHarness" ]; then
         FEATURE_CP=":$COROUTINES:$(find_jar org.jetbrains.kotlinx kotlinx-serialization-core-jvm):$(find_jar org.jetbrains.kotlinx kotlinx-serialization-protobuf-jvm)"
+    fi
+    if [ "$NAME" = "PreprocessQueueHarness" ]; then
+        FEATURE_CP=":$(find_jar org.jetbrains.kotlinx kotlinx-serialization-core-jvm)"
     fi
     if [ "$NAME" = "LibraryUpdateHarness" ] || [ "$NAME" = "SyncWorkHarness" ] || [ "$NAME" = "ContinuousChapterProgressHarness" ]; then
         FEATURE_CP=":$COROUTINES"

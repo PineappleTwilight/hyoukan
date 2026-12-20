@@ -6,6 +6,7 @@ import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
 import eu.kanade.tachiyomi.data.download.model.Download
+import eu.kanade.tachiyomi.data.download.preprocess.PreprocessKind
 import eu.kanade.tachiyomi.source.Source
 import exh.log.xLogE
 import kotlinx.coroutines.flow.Flow
@@ -260,7 +261,7 @@ class DownloadManager(
      * repeating the inference.
      */
     fun cancelDownloadUpscale(chapter: Chapter) {
-        DownloadUpscaleWork.cancel(context, chapter.mangaId, chapter.id)
+        globalAppGraph.preprocessScheduler.cancel(PreprocessKind.UPSCALE, chapter.id)
         globalAppGraph.upscaleStatus.clearChapter(chapter.mangaId, chapter.id)
     }
     // KMK <--
@@ -422,7 +423,7 @@ class DownloadManager(
     private fun forgetUpscaleState(chapters: List<Chapter>) {
         chapters.forEach {
             globalAppGraph.upscalePreferences.clearDownloadUpscaled(it.id)
-            DownloadUpscaleWork.cancel(context, it.mangaId, it.id)
+            globalAppGraph.preprocessScheduler.cancel(PreprocessKind.UPSCALE, it.id)
         }
     }
 

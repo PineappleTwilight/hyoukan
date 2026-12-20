@@ -49,6 +49,9 @@ data object SettingsDownloadRoute : NavKey, SearchableRoute {
                 preference = downloadPreferences.downloadOnlyOverWifi(),
                 title = stringResource(MR.strings.connected_to_wifi),
             ),
+            // KMK --> preprocessing queue
+            getPreprocessGroup(downloadPreferences),
+            // KMK <--
             Preference.PreferenceItem.SwitchPreference(
                 preference = downloadPreferences.saveChaptersAsCBZ(),
                 title = stringResource(MR.strings.save_chapter_as_cbz),
@@ -246,6 +249,35 @@ data object SettingsDownloadRoute : NavKey, SearchableRoute {
                     title = stringResource(KMR.strings.download_cache_renew_interval),
                 ),
                 Preference.PreferenceItem.InfoPreference(stringResource(KMR.strings.download_cache_renew_interval_info)),
+            ),
+        )
+    }
+
+    @Composable
+    private fun getPreprocessGroup(
+        downloadPreferences: DownloadPreferences,
+    ): Preference.PreferenceGroup {
+        val scheduler = remember { globalAppGraph.preprocessScheduler }
+        return Preference.PreferenceGroup(
+            title = stringResource(KMR.strings.preprocess_queue),
+            preferenceItems = persistentListOf(
+                Preference.PreferenceItem.SwitchPreference(
+                    preference = downloadPreferences.preprocessPaused(),
+                    title = stringResource(KMR.strings.preprocess_pause),
+                    subtitle = stringResource(KMR.strings.preprocess_pause_summary),
+                    onValueChanged = { paused ->
+                        scheduler.setPaused(paused)
+                        true
+                    },
+                ),
+                Preference.PreferenceItem.SwitchPreference(
+                    preference = downloadPreferences.preprocessOnlyOnWifi(),
+                    title = stringResource(KMR.strings.preprocess_only_on_wifi),
+                ),
+                Preference.PreferenceItem.SwitchPreference(
+                    preference = downloadPreferences.preprocessOnlyWhileCharging(),
+                    title = stringResource(KMR.strings.preprocess_only_while_charging),
+                ),
             ),
         )
     }

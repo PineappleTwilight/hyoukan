@@ -1389,4 +1389,21 @@
   <string name="discovery_filter_tag">Tag</string>
   <string name="discovery_filter_format">Format</string>
   <string name="discovery_filter_status">Status</string>
+  <!-- Preprocessing queue -->
+  <string name="preprocess_queue">Preprocessing</string>
+  <string name="preprocess_queue_summary">%1$d waiting</string>
+  <string name="preprocess_queue_empty">Nothing queued.</string>
+  <string name="preprocess_pause">Pause preprocessing</string>
+  <string name="preprocess_pause_summary">Stops the translation and upscaling queue until resumed</string>
+  <string name="preprocess_only_on_wifi">Only on Wi-Fi</string>
+  <string name="preprocess_only_while_charging">Only while charging</string>
+  <string name="preprocess_clear_finished">Clear finished</string>
+  <string name="preprocess_retry">Retry</string>
+  <string name="preprocess_cancel">Cancel</string>
+  <string name="preprocess_status_queued">Queued</string>
+  <string name="preprocess_status_running">Running</string>
+  <string name="preprocess_status_done">Done</string>
+  <string name="preprocess_status_failed">Failed</string>
+  <string name="preprocess_kind_translate">Translation</string>
+  <string name="preprocess_kind_upscale">Upscaling</string>
 </resources>
