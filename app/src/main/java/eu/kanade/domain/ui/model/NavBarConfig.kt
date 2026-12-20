@@ -18,25 +18,22 @@ enum class NavLabelMode(val titleRes: StringResource) {
 enum class NavTabId(
     val storageKey: String,
     val titleRes: StringResource,
-    val lockedVisible: Boolean = false,
-    /** Never shown in the navigation bar; it is reached from More instead. */
-    val lockedHidden: Boolean = false,
 ) {
     LIBRARY("library", MR.strings.label_library),
     UPDATES("updates", MR.strings.label_recent_updates),
 
-    /** History is listed in More now; the entry stays so the screen and its settings keep working. */
-    HISTORY("history", MR.strings.label_recent_manga, lockedHidden = true),
+    /** A bar entry, or a row in More when Discovery has its own entry. */
+    HISTORY("history", MR.strings.label_recent_manga),
 
     /**
-     * Tracker content discovery. It keeps the old Browse slot, label and icon - it is what the
-     * Browse entry now opens - while the tabbed catalogue page beside it became Sources.
+     * Tracker content discovery: its own bar entry, or a tab of the Sources page. It keeps the
+     * old Browse slot, label and icon, which is why its storage key is still `browse`.
      */
     DISCOVERY("browse", MR.strings.browse),
 
-    /** The former Browse page: sources, feed, extensions and migration. */
+    /** The tabbed catalogue page: sources, feed, extensions and migration. */
     SOURCES("sources", MR.strings.label_sources),
-    MORE("more", MR.strings.label_more, lockedVisible = true),
+    MORE("more", MR.strings.label_more),
     ;
 
     companion object {
@@ -45,4 +42,16 @@ enum class NavTabId(
         fun fromStorageKey(key: String): NavTabId? =
             entries.firstOrNull { it.storageKey == key.trim() }
     }
+}
+
+/**
+ * How Discovery and History share the navigation bar.
+ *
+ * [CLASSIC] is the layout before Discovery got a page of its own: Discovery is a tab of the
+ * Sources page and History has a bar entry. [SEPARATE] is the current one: Discovery has its
+ * own entry and History is reached from More.
+ */
+enum class DiscoveryNavMode {
+    CLASSIC,
+    SEPARATE,
 }

@@ -382,8 +382,10 @@ data object SettingsAppearanceRoute : NavKey, SearchableRoute {
         }
         val orderedTabs by uiPreferences.navTabOrderFlow().collectAsState(initial = uiPreferences.getOrderedNavTabs())
         val hiddenTabs by uiPreferences.hiddenNavTabsFlow().collectAsState(initial = uiPreferences.getHiddenNavTabs())
-        val visibleTabs = remember(orderedTabs, hiddenTabs) {
-            NavTabPolicy.visibleTabs(orderedTabs, hiddenTabs)
+        val discoveryMode by uiPreferences.discoveryNavModeFlow()
+            .collectAsState(initial = uiPreferences.discoveryNavMode())
+        val visibleTabs = remember(orderedTabs, hiddenTabs, discoveryMode) {
+            NavTabPolicy.visibleTabs(orderedTabs, hiddenTabs, discoveryMode)
         }
         val tabsSummary = visibleTabs
             .map { stringResource(it.titleRes) }
@@ -420,6 +422,11 @@ data object SettingsAppearanceRoute : NavKey, SearchableRoute {
                     subtitleProvider = { value, entries ->
                         entries[value] ?: stringResource(NavTabPolicy.resolveStartTab(value, visibleTabs).titleRes)
                     },
+                ),
+                Preference.PreferenceItem.SwitchPreference(
+                    preference = uiPreferences.discoveryOwnNavEntry(),
+                    title = stringResource(KMR.strings.pref_discovery_own_nav_entry),
+                    subtitle = stringResource(KMR.strings.pref_discovery_own_nav_entry_summary),
                 ),
                 Preference.PreferenceItem.TextPreference(
                     title = stringResource(KMR.strings.pref_navbar_customize_tabs),

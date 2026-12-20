@@ -224,8 +224,9 @@ fun HomeScreen() {
     }
     val orderedTabs by uiPreferences.navTabOrderFlow().collectAsState(initial = uiPreferences.getOrderedNavTabs())
     val hiddenTabs by uiPreferences.hiddenNavTabsFlow().collectAsState(initial = uiPreferences.getHiddenNavTabs())
-    val visibleTabs = remember(orderedTabs, hiddenTabs) {
-        NavTabPolicy.visibleTabs(orderedTabs, hiddenTabs).map { it.toTopLevelRoute() }
+    val discoveryMode by uiPreferences.discoveryNavModeFlow().collectAsState(initial = uiPreferences.discoveryNavMode())
+    val visibleTabs = remember(orderedTabs, hiddenTabs, discoveryMode) {
+        NavTabPolicy.visibleTabs(orderedTabs, hiddenTabs, discoveryMode).map { it.toTopLevelRoute() }
     }
     val autoHideOnScroll by remember {
         globalAppGraph.uiPreferences.navBarAutoHideOnScroll().asState(scope)

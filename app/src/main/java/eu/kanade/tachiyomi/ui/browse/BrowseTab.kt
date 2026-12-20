@@ -14,6 +14,7 @@ import eu.kanade.core.preference.asState
 import eu.kanade.presentation.components.TabbedScreen
 import eu.kanade.tachiyomi.data.connections.discord.DiscordRPCService
 import eu.kanade.tachiyomi.data.connections.discord.DiscordScreen
+import eu.kanade.tachiyomi.ui.browse.discovery.discoveryTab
 import eu.kanade.tachiyomi.ui.browse.extension.ExtensionsViewModel
 import eu.kanade.tachiyomi.ui.browse.extension.extensionsTab
 import eu.kanade.tachiyomi.ui.browse.feed.AnizenMultiFeedViewModel
@@ -23,7 +24,7 @@ import eu.kanade.tachiyomi.ui.browse.migration.sources.migrateSourceTab
 import eu.kanade.tachiyomi.ui.browse.source.sourcesTab
 import eu.kanade.tachiyomi.ui.home.TabReselectEventKey
 import eu.kanade.tachiyomi.ui.main.MainActivity
-import kotlinx.collections.immutable.persistentListOf
+import kotlinx.collections.immutable.toPersistentList
 import mihon.app.di.globalAppGraph
 import mihon.core.navigation.GlobalSearchRoute
 import mihon.core.navigation.util.LocalBackStack
@@ -41,6 +42,12 @@ fun BrowseTab() {
     val feedTabInFront by remember { globalAppGraph.uiPreferences.feedTabInFront().asState(scope) }
     // SY <--
 
+    // KMK --> Discovery lives in this pager unless it has its own navigation entry.
+    val discoveryOwnEntry by remember {
+        globalAppGraph.uiPreferences.discoveryOwnNavEntry().asState(scope)
+    }
+    // KMK <--
+
     // Hoisted for extensions tab's search bar
     val extensionsViewModel = metroViewModel<ExtensionsViewModel>()
     val extensionsState by extensionsViewModel.state.collectAsState()
@@ -52,16 +59,18 @@ fun BrowseTab() {
     // KMK <--
 
     // SY -->
+    val discovery = if (discoveryOwnEntry) null else discoveryTab()
     val tabs = when {
         hideFeedTab ->
-            persistentListOf(
+            listOf(
                 sourcesTab(),
+                discovery,
                 extensionsTab(extensionsViewModel),
                 migrateSourceTab(),
             )
 
         feedTabInFront ->
-            persistentListOf(
+            listOf(
                 feedTab(
                     // KMK -->
                     feedViewModel,
@@ -70,13 +79,15 @@ fun BrowseTab() {
                     // KMK <--
                 ),
                 sourcesTab(),
+                discovery,
                 extensionsTab(extensionsViewModel),
                 migrateSourceTab(),
             )
 
         else ->
-            persistentListOf(
+            listOf(
                 sourcesTab(),
+                discovery,
                 feedTab(
                     // KMK -->
                     feedViewModel,
@@ -87,14 +98,14 @@ fun BrowseTab() {
                 extensionsTab(extensionsViewModel),
                 migrateSourceTab(),
             )
-    }
+    }.filterNotNull().toPersistentList()
     // SY <--
 
     val state = rememberPagerState { tabs.size }
 
     // KMK --> Multi-feed merged into the feed tab: header is shorter, so the
     // extensions index depends on the visible tabs.
-    val extensionsIndex = if (hideFeedTab) 1 else 2
+    val extensionsIndex = (if (hideFeedTab) 1 else 2) + if (discoveryOwnEntry) 0 else 1
     val sourcesIndex = if (!hideFeedTab && feedTabInFront) 1 else 0
     // KMK <--
 

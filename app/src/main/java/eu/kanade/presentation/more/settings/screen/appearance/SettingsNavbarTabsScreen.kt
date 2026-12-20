@@ -46,6 +46,7 @@ import eu.kanade.domain.ui.UiPreferences
 import eu.kanade.domain.ui.model.NavBarStyle
 import eu.kanade.domain.ui.model.NavLabelMode
 import eu.kanade.domain.ui.model.NavTabId
+import eu.kanade.domain.ui.model.NavTabLock
 import eu.kanade.domain.ui.model.NavTabPolicy
 import eu.kanade.presentation.components.AppBar
 import eu.kanade.presentation.components.icon
@@ -81,6 +82,8 @@ fun SettingsNavbarTabsScreen() {
 
     val orderedTabs by uiPreferences.navTabOrderFlow().collectAsState(initial = uiPreferences.getOrderedNavTabs())
     val hiddenTabs by uiPreferences.hiddenNavTabsFlow().collectAsState(initial = uiPreferences.getHiddenNavTabs())
+    val discoveryMode by uiPreferences.discoveryNavModeFlow()
+        .collectAsState(initial = uiPreferences.discoveryNavMode())
     val navBarStyle by uiPreferences.navBarStyle().collectAsState()
     val labelMode by uiPreferences.navBarLabelMode().collectAsState()
     val startTab by uiPreferences.navBarStartTab().collectAsState()
@@ -138,8 +141,8 @@ fun SettingsNavbarTabsScreen() {
             }
         }
 
-        val liveVisibleTabs = remember(tabOrderState.toList(), hiddenTabs) {
-            NavTabPolicy.visibleTabs(tabOrderState, hiddenTabs)
+        val liveVisibleTabs = remember(tabOrderState.toList(), hiddenTabs, discoveryMode) {
+            NavTabPolicy.visibleTabs(tabOrderState, hiddenTabs, discoveryMode)
         }
 
         LazyColumn(
@@ -174,11 +177,12 @@ fun SettingsNavbarTabsScreen() {
                 key = { it.storageKey },
             ) { tab ->
                 val isVisible = tab !in hiddenTabs
-                val toggleEnabled = if (tab.lockedVisible) {
-                    false
-                } else {
-                    NavTabPolicy.canSetVisible(tab, visible = !isVisible, currentHidden = hiddenTabs)
-                }
+                val toggleEnabled = NavTabPolicy.canSetVisible(
+                    tab,
+                    visible = !isVisible,
+                    currentHidden = hiddenTabs,
+                    mode = discoveryMode,
+                )
 
                 ReorderableItem(reorderableState, tab.storageKey) {
                     NavbarTabEditorRow(
@@ -186,6 +190,7 @@ fun SettingsNavbarTabsScreen() {
                         tab = tab,
                         isVisible = isVisible,
                         toggleEnabled = toggleEnabled,
+                        lock = NavTabPolicy.lockOf(tab, discoveryMode),
                         isStartupTab = startTab == tab,
                         onToggleVisible = { nextVisible ->
                             if (uiPreferences.setNavTabVisible(tab, nextVisible) && !nextVisible && startTab == tab) {
@@ -316,6 +321,7 @@ private fun ReorderableCollectionItemScope.NavbarTabEditorRow(
     tab: NavTabId,
     isVisible: Boolean,
     toggleEnabled: Boolean,
+    lock: NavTabLock,
     isStartupTab: Boolean,
     onToggleVisible: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
@@ -357,8 +363,12 @@ private fun ReorderableCollectionItemScope.NavbarTabEditorRow(
                     overflow = TextOverflow.Ellipsis,
                 )
                 val subtitle = when {
-                    tab.lockedVisible -> stringResource(KMR.strings.pref_navbar_tab_required)
-                    tab.lockedHidden -> stringResource(KMR.strings.pref_navbar_tab_in_more)
+                    lock == NavTabLock.REQUIRED && tab == NavTabId.MORE ->
+                        stringResource(KMR.strings.pref_navbar_tab_required)
+                    lock == NavTabLock.REQUIRED ->
+                        stringResource(KMR.strings.pref_navbar_tab_required_layout)
+                    lock == NavTabLock.IN_MORE -> stringResource(KMR.strings.pref_navbar_tab_in_more)
+                    lock == NavTabLock.IN_SOURCES -> stringResource(KMR.strings.pref_navbar_tab_in_sources)
                     isStartupTab -> stringResource(KMR.strings.pref_navbar_tab_startup_badge)
                     !isVisible && !toggleEnabled -> null
                     !toggleEnabled -> stringResource(KMR.strings.pref_navbar_tab_min_required, NavTabPolicy.MIN_VISIBLE_TABS)

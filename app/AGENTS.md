@@ -201,9 +201,14 @@ Nav3 route + screen composable in `ui/`, Metro `ViewModel` in `ui/`, content com
 **Browse is Discovery; Sources is the old catalogue page.** `TopLevelRoute.Discovery` (nav label
 Browse, icon `anim_browse_enter`) renders `DiscoveryPage`; the tabbed
 sources/feed/extensions/migration page is `TopLevelRoute.Sources`, whose `TabbedScreen` lays its tabs
-in one scrollable row that hides on scroll. `NavTabId.HISTORY` is `lockedHidden` - History is listed
-in More and never in the navigation bar. Keep both storage keys (`browse` = Discovery,
-`sources` = the catalogue page) when touching nav preferences.
+in one scrollable row that hides on scroll. Which of the two owns the bar entry, and where History
+sits, follows `DiscoveryNavMode` (`NavTabPolicy`), switched by
+`UiPreferences.discoveryOwnNavEntry()` (Appearance → Navigation bar, default off = classic):
+`SEPARATE` (on) puts History `IN_MORE` and gives Discovery its own entry; `CLASSIC` (off) makes
+History `REQUIRED`, folds Discovery `IN_SOURCES` (a tab of `BrowseTab` again) and pins Sources
+visible. Keep both storage keys (`browse` = Discovery, `sources` = the catalogue page) when talking
+to nav preferences, and never persist the mode's forced tabs into the stored hidden set (mutations
+go through `parseStoredHidden`/`serializeStoredHidden`), or a layout switch would rewrite the user's choices.
 
 ## Controller delegation (2026-11 structural rewrite)
 

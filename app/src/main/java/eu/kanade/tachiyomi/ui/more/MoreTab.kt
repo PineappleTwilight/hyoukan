@@ -19,6 +19,7 @@ import eu.kanade.core.preference.asState
 import eu.kanade.domain.base.BasePreferences
 import eu.kanade.domain.ui.UiPreferences
 import eu.kanade.domain.ui.model.NavTabId
+import eu.kanade.domain.ui.model.NavTabPolicy
 import eu.kanade.presentation.more.MoreScreen
 import eu.kanade.tachiyomi.data.connections.discord.DiscordRPCService
 import eu.kanade.tachiyomi.data.connections.discord.DiscordScreen
@@ -109,13 +110,19 @@ class MoreViewModel(
     val hiddenNavTabs: StateFlow<List<NavTabId>> = combine(
         uiPreferences.navTabOrderFlow(),
         uiPreferences.hiddenNavTabsFlow(),
-    ) { order, hidden ->
-        order.filter { it in hidden && !it.lockedVisible }
+        uiPreferences.discoveryNavModeFlow(),
+    ) { order, hidden, mode ->
+        // A forced-hidden tab is only a More row when its screen lives there; Discovery in
+        // the classic layout is a tab of the Sources page instead.
+        order.filter { it in hidden && NavTabPolicy.isListedInMore(it, mode) }
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5_000),
         initialValue = uiPreferences.getOrderedNavTabs()
-            .filter { it in uiPreferences.getHiddenNavTabs() && !it.lockedVisible },
+            .filter {
+                it in uiPreferences.getHiddenNavTabs() &&
+                    NavTabPolicy.isListedInMore(it, uiPreferences.discoveryNavMode())
+            },
     )
 
     private var _downloadQueueState: MutableStateFlow<DownloadQueueState> = MutableStateFlow(DownloadQueueState.Stopped)

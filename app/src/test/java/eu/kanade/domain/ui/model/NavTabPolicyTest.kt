@@ -25,21 +25,42 @@ class NavTabPolicyTest {
 
     @Test
     fun `parseHidden ignores locked tabs and clamps to minimum visible tabs`() {
-        val parsed = NavTabPolicy.parseHidden("more, library, updates, history, browse")
-        val visible = NavTabPolicy.visibleTabs(NavTabId.defaultOrder, parsed)
+        val parsed = NavTabPolicy.parseHidden("more, library, updates, history, browse", DiscoveryNavMode.SEPARATE)
+        val visible = NavTabPolicy.visibleTabs(NavTabId.defaultOrder, parsed, DiscoveryNavMode.SEPARATE)
         visible.contains(NavTabId.MORE) shouldBe true
         visible.size shouldBe NavTabPolicy.MIN_VISIBLE_TABS
     }
 
     @Test
     fun `canSetVisible refuses hiding More or dropping below minimum visible tabs`() {
-        NavTabPolicy.canSetVisible(NavTabId.MORE, visible = false, currentHidden = emptySet()) shouldBe false
+        val separate = DiscoveryNavMode.SEPARATE
+        NavTabPolicy.canSetVisible(NavTabId.MORE, visible = false, currentHidden = emptySet(), mode = separate) shouldBe false
 
         val fourHidden = setOf(NavTabId.UPDATES, NavTabId.HISTORY, NavTabId.DISCOVERY, NavTabId.SOURCES)
-        NavTabPolicy.canSetVisible(NavTabId.LIBRARY, visible = false, currentHidden = fourHidden) shouldBe false
-        NavTabPolicy.canSetVisible(NavTabId.UPDATES, visible = true, currentHidden = fourHidden) shouldBe true
-        // History lives in More now: it can never be pulled back into the bar.
-        NavTabPolicy.canSetVisible(NavTabId.HISTORY, visible = true, currentHidden = emptySet()) shouldBe false
+        NavTabPolicy.canSetVisible(NavTabId.LIBRARY, visible = false, currentHidden = fourHidden, mode = separate) shouldBe false
+        NavTabPolicy.canSetVisible(NavTabId.UPDATES, visible = true, currentHidden = fourHidden, mode = separate) shouldBe true
+        // History lives in More in this layout: it can never be pulled back into the bar.
+        NavTabPolicy.canSetVisible(NavTabId.HISTORY, visible = true, currentHidden = emptySet(), mode = separate) shouldBe false
+    }
+
+    @Test
+    fun `the layout toggle swaps History and Discovery`() {
+        NavTabPolicy.visibleTabs(NavTabId.defaultOrder, emptySet(), DiscoveryNavMode.CLASSIC) shouldBe listOf(
+            NavTabId.LIBRARY,
+            NavTabId.UPDATES,
+            NavTabId.HISTORY,
+            NavTabId.SOURCES,
+            NavTabId.MORE,
+        )
+        NavTabPolicy.visibleTabs(NavTabId.defaultOrder, emptySet(), DiscoveryNavMode.SEPARATE) shouldBe listOf(
+            NavTabId.LIBRARY,
+            NavTabId.UPDATES,
+            NavTabId.DISCOVERY,
+            NavTabId.SOURCES,
+            NavTabId.MORE,
+        )
+        NavTabPolicy.canSetVisible(NavTabId.DISCOVERY, visible = true, currentHidden = emptySet(), mode = DiscoveryNavMode.CLASSIC) shouldBe false
+        NavTabPolicy.canSetVisible(NavTabId.HISTORY, visible = true, currentHidden = emptySet(), mode = DiscoveryNavMode.SEPARATE) shouldBe false
     }
 
     @Test
@@ -59,7 +80,8 @@ class NavTabPolicyTest {
 
         prefs.ensureNavBarMigrated()
 
-        prefs.getHiddenNavTabs() shouldBe setOf(NavTabId.UPDATES, NavTabId.HISTORY)
+        // The default layout is the classic one: History is in the bar, Discovery is not.
+        prefs.getHiddenNavTabs() shouldBe setOf(NavTabId.UPDATES, NavTabId.DISCOVERY)
         prefs.navBarLabelMode().get() shouldBe NavLabelMode.SELECTED_ONLY
 
         prefs.setNavTabVisible(NavTabId.UPDATES, true) shouldBe true
@@ -81,8 +103,12 @@ class NavTabPolicyTest {
 
         prefs.resetNavTabsCustomization()
         prefs.getOrderedNavTabs() shouldBe NavTabId.defaultOrder
-        // History is locked hidden, so it is in the hidden set even after a reset.
-        prefs.getHiddenNavTabs() shouldBe setOf(NavTabId.HISTORY)
+        // Discovery is folded into Sources in the default layout, so it stays hidden after a reset.
+        prefs.getHiddenNavTabs() shouldBe setOf(NavTabId.DISCOVERY)
         prefs.navBarStartTab().get() shouldBe NavTabId.LIBRARY
+
+        // Turning the separate Discovery entry on moves History into More instead.
+        prefs.discoveryOwnNavEntry().set(true)
+        prefs.getHiddenNavTabs() shouldBe setOf(NavTabId.HISTORY)
     }
 }

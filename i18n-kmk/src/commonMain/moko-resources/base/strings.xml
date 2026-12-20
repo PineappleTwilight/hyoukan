@@ -1301,10 +1301,14 @@
   <string name="pref_navbar_labels_never">Icons only</string>
   <string name="pref_navbar_start_tab">Default startup tab</string>
   <string name="pref_navbar_customize_tabs">Customize navigation tabs</string>
+  <string name="pref_discovery_own_nav_entry">Discovery as its own tab</string>
+  <string name="pref_discovery_own_nav_entry_summary">Show Discovery as its own navigation entry and move History into More. Off keeps Discovery inside the Sources page with History in the navigation bar.</string>
   <string name="pref_navbar_customize_tabs_hint">Drag handles to reorder tabs, and switch tabs off to hide them. Hidden tabs stay accessible from More.</string>
   <string name="pref_navbar_preview">Preview</string>
   <string name="pref_navbar_tab_required">Always shown so Settings stays reachable</string>
+  <string name="pref_navbar_tab_required_layout">Required by the current navigation layout</string>
   <string name="pref_navbar_tab_in_more">Shown in More</string>
+  <string name="pref_navbar_tab_in_sources">Shown inside the Sources page</string>
   <string name="pref_navbar_tab_min_required">At least %1$d tabs must stay visible</string>
   <string name="pref_navbar_tab_startup_badge">Startup tab</string>
   <string name="pref_navbar_tab_move_up">Move up</string>

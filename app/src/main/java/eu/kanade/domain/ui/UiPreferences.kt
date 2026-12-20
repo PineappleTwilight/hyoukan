@@ -6,6 +6,7 @@ import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
 import eu.kanade.domain.ui.model.AppTheme
+import eu.kanade.domain.ui.model.DiscoveryNavMode
 import eu.kanade.domain.ui.model.NavBarStyle
 import eu.kanade.domain.ui.model.NavLabelMode
 import eu.kanade.domain.ui.model.NavTabId
@@ -16,6 +17,7 @@ import eu.kanade.domain.ui.model.StatsCoverStyle
 import eu.kanade.domain.ui.model.TabletUiMode
 import eu.kanade.domain.ui.model.ThemeMode
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import tachiyomi.core.common.preference.PreferenceStore
 import tachiyomi.core.common.preference.getEnum
@@ -143,6 +145,18 @@ class UiPreferences(
 
     fun navBarStartTab() = preferenceStore.getEnum("pref_nav_start_tab", NavTabId.LIBRARY)
 
+    /**
+     * Whether Discovery is its own navigation entry. Off is the classic layout: Discovery is a
+     * tab of the Sources page and History has the bar entry.
+     */
+    fun discoveryOwnNavEntry() = preferenceStore.getBoolean("pref_discovery_own_nav_entry", false)
+
+    fun discoveryNavMode(): DiscoveryNavMode =
+        if (discoveryOwnNavEntry().get()) DiscoveryNavMode.SEPARATE else DiscoveryNavMode.CLASSIC
+
+    fun discoveryNavModeFlow(): Flow<DiscoveryNavMode> =
+        discoveryOwnNavEntry().changes().map { if (it) DiscoveryNavMode.SEPARATE else DiscoveryNavMode.CLASSIC }
+
     fun navTabOrder() = preferenceStore.getString("pref_nav_tab_order", "")
 
     fun hiddenNavTabs() = preferenceStore.getString("pref_nav_tabs_hidden", "")
@@ -164,7 +178,7 @@ class UiPreferences(
                 if (!showNavHistory().get()) add(NavTabId.HISTORY)
             }
             if (initialHidden.isNotEmpty()) {
-                hiddenNavTabs().set(NavTabPolicy.serializeHidden(initialHidden))
+                hiddenNavTabs().set(NavTabPolicy.serializeStoredHidden(initialHidden))
             }
         }
         navTabsLegacyMigrated().set(true)
@@ -177,11 +191,11 @@ class UiPreferences(
 
     fun getHiddenNavTabs(): Set<NavTabId> {
         ensureNavBarMigrated()
-        return NavTabPolicy.parseHidden(hiddenNavTabs().get())
+        return NavTabPolicy.parseHidden(hiddenNavTabs().get(), discoveryNavMode())
     }
 
     fun getVisibleNavTabs(): List<NavTabId> =
-        NavTabPolicy.visibleTabs(getOrderedNavTabs(), getHiddenNavTabs())
+        NavTabPolicy.visibleTabs(getOrderedNavTabs(), getHiddenNavTabs(), discoveryNavMode())
 
     fun navTabOrderFlow(): Flow<List<NavTabId>> {
         ensureNavBarMigrated()
@@ -190,7 +204,11 @@ class UiPreferences(
 
     fun hiddenNavTabsFlow(): Flow<Set<NavTabId>> {
         ensureNavBarMigrated()
-        return hiddenNavTabs().changes().map { NavTabPolicy.parseHidden(it) }
+        // The layout preference is part of this flow: toggling it changes which tabs the bar
+        // shows (History versus Discovery) without touching the stored hidden set.
+        return combine(hiddenNavTabs().changes(), discoveryNavModeFlow()) { raw, mode ->
+            NavTabPolicy.parseHidden(raw, mode)
+        }
     }
 
     fun setNavTabOrder(order: List<NavTabId>) {
@@ -200,10 +218,13 @@ class UiPreferences(
 
     fun setNavTabVisible(tab: NavTabId, visible: Boolean): Boolean {
         ensureNavBarMigrated()
-        val current = getHiddenNavTabs()
-        if (!NavTabPolicy.canSetVisible(tab, visible, current)) return false
-        val updated = NavTabPolicy.withVisibility(current, tab, visible)
-        hiddenNavTabs().set(NavTabPolicy.serializeHidden(updated))
+        val mode = discoveryNavMode()
+        val current = NavTabPolicy.parseHidden(hiddenNavTabs().get(), mode)
+        if (!NavTabPolicy.canSetVisible(tab, visible, current, mode)) return false
+        // Store the user's own choice only; the layout's forced tabs are applied when read.
+        val stored = NavTabPolicy.parseStoredHidden(hiddenNavTabs().get())
+        val updated = if (visible) stored - tab else stored + tab
+        hiddenNavTabs().set(NavTabPolicy.serializeStoredHidden(updated))
         when (tab) {
             NavTabId.UPDATES -> showNavUpdates().set(visible)
             NavTabId.HISTORY -> showNavHistory().set(visible)

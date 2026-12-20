@@ -9,6 +9,7 @@ files moved. See .github/scripts/release_notes.py.
 -->
 
 ### New
+- A **Discovery as its own tab** switch (Appearance → Navigation bar, off by default) chooses between the two navigation layouts. Off is the classic one: History sits in the navigation bar and Discovery is a page inside the Sources screen. On gives Discovery its own navigation entry and moves History into More. Either way the Sources tabs stay in a single scrollable row.
 
 - A **Discovery** page, opened from the Browse entry in the navigation bar, browses your logged-in trackers' catalogues - AniList and MangaBaka first - with their own Trending/Popular/Top lists, a search, and each tracker's filters (genre, tag, format, status, type). Tapping a series shows what the tracker knows about it, and **Add to library** runs a Global Search for it across your pinned sources.
 - Discovery remembers **filter presets**: save the filters you have chosen under a name, and the saved presets appear as chips under the search field to apply or delete. They are kept per tracker.
