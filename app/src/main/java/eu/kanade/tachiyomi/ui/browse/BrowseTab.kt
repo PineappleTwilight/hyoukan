@@ -14,7 +14,6 @@ import eu.kanade.core.preference.asState
 import eu.kanade.presentation.components.TabbedScreen
 import eu.kanade.tachiyomi.data.connections.discord.DiscordRPCService
 import eu.kanade.tachiyomi.data.connections.discord.DiscordScreen
-import eu.kanade.tachiyomi.ui.browse.discovery.discoveryTab
 import eu.kanade.tachiyomi.ui.browse.extension.ExtensionsViewModel
 import eu.kanade.tachiyomi.ui.browse.extension.extensionsTab
 import eu.kanade.tachiyomi.ui.browse.feed.AnizenMultiFeedViewModel
@@ -57,9 +56,6 @@ fun BrowseTab() {
         hideFeedTab ->
             persistentListOf(
                 sourcesTab(),
-                // KMK -->
-                discoveryTab(),
-                // KMK <--
                 extensionsTab(extensionsViewModel),
                 migrateSourceTab(),
             )
@@ -74,9 +70,6 @@ fun BrowseTab() {
                     // KMK <--
                 ),
                 sourcesTab(),
-                // KMK -->
-                discoveryTab(),
-                // KMK <--
                 extensionsTab(extensionsViewModel),
                 migrateSourceTab(),
             )
@@ -84,9 +77,6 @@ fun BrowseTab() {
         else ->
             persistentListOf(
                 sourcesTab(),
-                // KMK -->
-                discoveryTab(),
-                // KMK <--
                 feedTab(
                     // KMK -->
                     feedViewModel,
@@ -104,7 +94,7 @@ fun BrowseTab() {
 
     // KMK --> Multi-feed merged into the feed tab: header is shorter, so the
     // extensions index depends on the visible tabs.
-    val extensionsIndex = if (hideFeedTab) 2 else 3
+    val extensionsIndex = if (hideFeedTab) 1 else 2
     val sourcesIndex = if (!hideFeedTab && feedTabInFront) 1 else 0
     // KMK <--
 
@@ -126,7 +116,7 @@ fun BrowseTab() {
         state.scrollToPage(extensionsIndex)
     }
 
-    // KMK --> The Discovery tab asks for the sources tab when nothing is pinned.
+    // KMK --> The Discovery page asks for the sources tab when nothing is pinned.
     ResultEffect<Unit>(resultKey = BrowseSwitchToSourcesEventKey) {
         state.scrollToPage(sourcesIndex)
     }

@@ -34,6 +34,7 @@ files moved. See .github/scripts/release_notes.py.
 - MangaBaka's tag filter opens drawers per category with the full tag tree instead of offering only the categories, and a chosen tag now actually narrows the results: the values are sent as tag ids, which the API matches (a tag name was silently ignored).
 - The Discovery search bar scrolls with the page, and an entry's description scrolls in full instead of being cut off after a few lines.
 - **The navigation bar reorganized around Discovery.** The Browse entry now opens tracker Discovery directly, the tabbed catalogue page beside it is the new **Sources** entry, and **History** left the bar for a row in More. The Sources page keeps every section but lays its tabs in one scrollable row instead of two stacked ones, and that row now scrolls away with the page like the search bar (when auto-hide is enabled).
+- The Sources page no longer repeats Discovery as a tab. Discovery is its own page behind the Browse entry, so the catalogue page keeps only Sources, Feed, Extensions and Migration.
 - Discovery shows a **back-to-top** button once you have scrolled, and keeps the catalogue's and the search's scroll positions separately. Pages are appended without copying the whole loaded list, so a long browse stays linear in memory instead of spiking on every page.
 
 ### Fix
