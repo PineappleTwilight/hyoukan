@@ -32,6 +32,8 @@ data class MangaBakaTagResult(
 @Serializable
 data class MangaBakaTag(
     val id: Long,
+    @SerialName("parent_id")
+    val parentId: Long? = null,
     val name: String,
     @SerialName("name_path")
     val namePath: String,

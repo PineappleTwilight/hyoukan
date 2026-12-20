@@ -40,6 +40,7 @@ fun discoveryTab(): TabContent {
             options = state.filterOptions,
             onFilterChange = viewModel::setFilter,
             onFilterSearch = viewModel::searchFilterOptions,
+            onFilterExpand = viewModel::expandFilterOption,
             onClear = viewModel::clearFilters,
             onDismissRequest = viewModel::dismissFilters,
         )

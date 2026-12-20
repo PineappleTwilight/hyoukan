@@ -2,6 +2,8 @@ package tachiyomi.domain.track.interactor
 
 import dev.zacsweers.metro.Inject
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.map
 import logcat.LogPriority
 import tachiyomi.core.common.util.system.logcat
 import tachiyomi.domain.track.model.Track
@@ -54,4 +56,19 @@ class GetTracks(
     fun subscribe(mangaId: Long): Flow<List<Track>> {
         return trackRepository.getTracksByMangaIdAsFlow(mangaId)
     }
+
+    // KMK -->
+    /**
+     * Remote ids of the library entries tracked with [trackerId]. A failed read marks nothing
+     * rather than taking the Discovery tab down with it.
+     */
+    fun subscribeLibraryRemoteIds(trackerId: Long): Flow<Set<Long>> {
+        return trackRepository.getLibraryRemoteIdsAsFlow(trackerId)
+            .map { it.toSet() }
+            .catch {
+                logcat(LogPriority.ERROR, it)
+                emit(emptySet())
+            }
+    }
+    // KMK <--
 }

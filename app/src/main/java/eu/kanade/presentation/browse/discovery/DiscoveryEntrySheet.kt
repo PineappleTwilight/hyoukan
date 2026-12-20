@@ -92,12 +92,12 @@ fun DiscoveryEntrySheet(
                 }
             }
 
+            // The sheet's column scrolls, so the full description is reachable instead of cut at
+            // a fixed line count.
             entry.summary.takeIf { it.isNotBlank() }?.let {
                 Text(
                     text = it,
                     style = MaterialTheme.typography.bodyMedium,
-                    maxLines = 12,
-                    overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.padding(top = 16.dp),
                 )
             }

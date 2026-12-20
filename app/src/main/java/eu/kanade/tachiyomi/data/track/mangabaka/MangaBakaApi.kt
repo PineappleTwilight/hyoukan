@@ -221,26 +221,63 @@ class MangaBakaApi(
     }
 
     /**
-     * Tag values for the filter sheet: the top-level tags by default, matching ones when [query]
-     * is given.
+     * Tag values for the filter sheet. With neither [query] nor [parentId] this is the root of
+     * the tag tree, the categories. [parentId] opens one node and returns its whole subtree,
+     * each tag linked to its parent, so a drawer's nested drawers need no second request.
+     * [query] ranks matching tags across the whole tree instead - a category alone is not a
+     * usable filter.
+     *
+     * Values are tag ids, not names: the series search's `tag` parameter matches ids (an id
+     * matches its whole subtree) and returns nothing for a name.
      */
-    suspend fun tagOptions(query: String?): List<DiscoveryFilterOption> {
+    suspend fun tagOptions(query: String?, parentId: Long? = null): List<DiscoveryFilterOption> {
         return withIOContext {
             val url = "$API_BASE_URL/v1/tags".toHttpUrl().newBuilder().apply {
-                if (query.isNullOrBlank()) {
-                    addQueryParameter("depth", "1")
-                    addQueryParameter("limit", "100")
-                } else {
-                    addQueryParameter("q", query)
-                    addQueryParameter("limit", "50")
+                when {
+                    !query.isNullOrBlank() -> {
+                        addQueryParameter("q", query)
+                        addQueryParameter("limit", "50")
+                    }
+                    parentId != null -> {
+                        addQueryParameter("parent", parentId.toString())
+                        // 6 is the API's maximum depth, so this is as much of the subtree as
+                        // one answer can carry - today the whole tree fits inside it.
+                        addQueryParameter("depth", "6")
+                    }
+                    else -> {
+                        addQueryParameter("depth", "1")
+                        addQueryParameter("limit", "100")
+                    }
                 }
             }.build()
             with(json) {
-                client.newCall(GET(url.toString()))
+                val tags = client.newCall(GET(url.toString()))
                     .awaitSuccess()
                     .parseAs<MangaBakaTagResult>()
                     .data
-                    .map { DiscoveryFilterOption(it.name, it.namePath) }
+                if (parentId != null) {
+                    // The parent itself is part of the answer; the drawer already names it.
+                    tags.filter { it.id != parentId }
+                        .map { tag ->
+                            DiscoveryFilterOption(
+                                value = tag.id.toString(),
+                                label = tag.name,
+                                parent = tag.parentId?.toString(),
+                                hasChildren = tags.any { it.parentId == tag.id },
+                            )
+                        }
+                } else {
+                    tags.map { tag ->
+                        DiscoveryFilterOption(
+                            value = tag.id.toString(),
+                            label = tag.namePath,
+                            parent = tag.parentId?.toString(),
+                            // The depth=1 answer carries no child count, but a root always has
+                            // a subtree worth opening, and a childless one just opens empty.
+                            hasChildren = tag.parentId == null,
+                        )
+                    }
+                }
             }
         }
     }

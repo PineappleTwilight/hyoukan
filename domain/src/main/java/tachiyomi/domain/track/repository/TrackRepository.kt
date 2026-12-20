@@ -25,6 +25,13 @@ interface TrackRepository {
 
     /** Same as [getTrackerIds] as a stream, re-emitted whenever the track table changes. */
     fun getTrackerIdsAsFlow(): Flow<List<Long>>
+
+    /**
+     * Remote ids of every library entry tracked with [trackerId], as a stream. Discovery marks
+     * the browsed entries found here, and a stream keeps a marker honest when the entry is
+     * added to the library (or untracked) while the browser is open.
+     */
+    fun getLibraryRemoteIdsAsFlow(trackerId: Long): Flow<List<Long>>
     // KMK <--
 
     suspend fun delete(mangaId: Long, trackerId: Long, accountId: String = "")

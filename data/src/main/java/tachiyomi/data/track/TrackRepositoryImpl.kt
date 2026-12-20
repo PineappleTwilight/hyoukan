@@ -60,6 +60,10 @@ class TrackRepositoryImpl(
     override fun getTrackerIdsAsFlow(): Flow<List<Long>> {
         return handler.subscribeToList { manga_trackQueries.getTrackerIds() }
     }
+
+    override fun getLibraryRemoteIdsAsFlow(trackerId: Long): Flow<List<Long>> {
+        return handler.subscribeToList { manga_trackQueries.getLibraryRemoteIdsByTrackerId(trackerId) }
+    }
     // KMK <--
 
     override suspend fun delete(mangaId: Long, trackerId: Long, accountId: String) {

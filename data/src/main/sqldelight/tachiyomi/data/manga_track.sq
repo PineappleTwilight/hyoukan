@@ -90,6 +90,19 @@ WHERE manga_id = :mangaId;
 getTrackerIds:
 SELECT DISTINCT tracker_id FROM manga_track;
 
+-- KMK: remote ids of the library entries tracked with one tracker, for the Discovery marker.
+-- The library flag is part of the match: a track row can exist for an entry that was never
+-- favorited, and Discovery marks what the user already has in the library, not what is merely
+-- tracked somewhere. remote_id 0 is an unset id, never a real entry (same rule as
+-- getDuplicateLibraryManga in manga.sq).
+getLibraryRemoteIdsByTrackerId:
+SELECT DISTINCT MT.remote_id
+FROM manga_track MT
+JOIN manga M ON M.id = MT.manga_id
+WHERE MT.tracker_id = :trackerId
+AND MT.remote_id != 0
+AND M.user_favorite_at IS NOT NULL;
+
 upsert:
 INSERT INTO manga_track(
     manga_id, tracker_id, account_id, remote_id, remote_url, library_id, title, last_chapter_read,

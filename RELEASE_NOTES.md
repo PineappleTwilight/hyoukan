@@ -28,6 +28,9 @@ files moved. See .github/scripts/release_notes.py.
 - When upscaling is enabled for an entry, AI translation now works on the upscaled page instead of the original, so its OCR and typesetting match the image on screen.
 - Translating from Japanese now tells the model that furigana beside a kanji is the same word's reading, so it is translated once instead of twice, and stuttered OCR fragments collapse into one sentence.
 - Reading a local manga takes the volume, language, reading direction and translator credits from its `ComicInfo.xml`, and downloading a chapter writes them back into the file.
+- Discovery marks the entries you already have in your library under the open tracker, so a series you have already added is recognizable at a glance.
+- MangaBaka's tag filter opens drawers per category with the full tag tree instead of offering only the categories, and a chosen tag now actually narrows the results: the values are sent as tag ids, which the API matches (a tag name was silently ignored).
+- The Discovery search bar scrolls with the page, and an entry's description scrolls in full instead of being cut off after a few lines.
 
 ### Fix
 - Restoring a backup made by **Mihon** no longer fails with "backup is corrupted": the fields Mihon added at numbers this app uses for other data (alt titles, banner, a chapter's volume) are skipped instead of aborting the decode. Hyoukan backups are unaffected and keep their exact bytes.

@@ -65,6 +65,46 @@ fun main() {
     check("the latest token is current", DiscoveryPolicy.isCurrent(7L, 7L), true)
     check("an older token is not", DiscoveryPolicy.isCurrent(6L, 7L), false)
 
+    check("an id tracked in the library is marked", DiscoveryPolicy.isInLibrary(42L, setOf(42L)), true)
+    check("an untracked id is not", DiscoveryPolicy.isInLibrary(42L, setOf(7L)), false)
+    check("nothing tracked marks nothing", DiscoveryPolicy.isInLibrary(42L, emptySet()), false)
+    check("an unset remote id is never marked", DiscoveryPolicy.isInLibrary(0L, setOf(0L)), false)
+
+    // A small option tree: a -> (a1 -> (a1x, a1y), a2), b.
+    val tree = mapOf(
+        null to listOf("a", "b"),
+        "a" to listOf("a1", "a2"),
+        "a1" to listOf("a1x", "a1y"),
+    )
+    val hasChildren = { value: String -> value in tree }
+    val childrenOf = { value: String -> tree[value].orEmpty() }
+    fun rows(expanded: Set<String>, selected: Set<String> = emptySet()) =
+        DiscoveryPolicy.optionRows(listOf("a", "b"), hasChildren, childrenOf, expanded, selected)
+
+    check(
+        "a collapsed tree shows drawers and top-level chips",
+        rows(emptySet()),
+        listOf(
+            DiscoveryPolicy.OptionRow.Drawer("a", 0, expanded = false, selectedCount = 0),
+            DiscoveryPolicy.OptionRow.Chips(listOf("b"), 0),
+        ),
+    )
+    check(
+        "an open drawer lists its children at the next depth",
+        rows(setOf("a")),
+        listOf(
+            DiscoveryPolicy.OptionRow.Drawer("a", 0, expanded = true, selectedCount = 0),
+            DiscoveryPolicy.OptionRow.Drawer("a1", 1, expanded = false, selectedCount = 0),
+            DiscoveryPolicy.OptionRow.Chips(listOf("a2"), 1),
+            DiscoveryPolicy.OptionRow.Chips(listOf("b"), 0),
+        ),
+    )
+    check(
+        "a drawer counts every selected descendant",
+        rows(setOf("a"), selected = setOf("a1x", "a2")).first(),
+        DiscoveryPolicy.OptionRow.Drawer("a", 0, expanded = true, selectedCount = 2),
+    )
+
     if (failures > 0) {
         println("FAIL: DiscoveryPolicyHarness ($failures failed)")
         kotlin.system.exitProcess(1)

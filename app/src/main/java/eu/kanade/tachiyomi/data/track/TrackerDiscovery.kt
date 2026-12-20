@@ -39,6 +39,16 @@ interface TrackerDiscovery {
      * Pages start at 1. An empty entry list, or [DiscoveryPage.hasNextPage] false, is the end.
      */
     suspend fun discoveryPage(request: DiscoveryRequest): DiscoveryPage
+
+    /**
+     * The options nested under [option] - a tag category's subtree, for instance - or an empty
+     * list when the tracker has none. The filter sheet asks once, when a drawer first expands;
+     * the returned options carry their own [DiscoveryFilterOption.parent].
+     */
+    suspend fun discoveryFilterChildren(
+        filter: DiscoveryFilter,
+        option: DiscoveryFilterOption,
+    ): List<DiscoveryFilterOption> = emptyList()
 }
 
 /**
@@ -62,8 +72,20 @@ data class DiscoveryFilter(
     val searchable: Boolean = false,
 )
 
-/** One selectable value of a [DiscoveryFilter]. [label] is shown as the tracker gives it. */
-data class DiscoveryFilterOption(val value: String, val label: String)
+/**
+ * One selectable value of a [DiscoveryFilter]. [label] is shown as the tracker gives it.
+ *
+ * Trackers whose values form a tree (tags under their categories) fill [parent] and
+ * [hasChildren], and the filter sheet renders those as drawers.
+ */
+data class DiscoveryFilterOption(
+    val value: String,
+    val label: String,
+    /** The [value] of the option this one is nested under; null for a top-level option. */
+    val parent: String? = null,
+    /** True when nested options can be expanded under this one. */
+    val hasChildren: Boolean = false,
+)
 
 /** A tracker's own value shown readably: `NOT_YET_RELEASED` -> `Not yet released`. */
 fun String.discoveryLabel(): String = replace('_', ' ')

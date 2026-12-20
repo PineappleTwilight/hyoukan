@@ -223,6 +223,14 @@ class MangaBaka(id: Long) : BaseTracker(id, "MangaBaka"), DeletableTracker, Trac
         MangaBakaApi.FILTER_TYPE -> MangaBakaApi.TYPES.map { DiscoveryFilterOption(it, it.discoveryLabel()) }
         else -> emptyList()
     }
+
+    override suspend fun discoveryFilterChildren(
+        filter: DiscoveryFilter,
+        option: DiscoveryFilterOption,
+    ): List<DiscoveryFilterOption> = when (filter.key) {
+        MangaBakaApi.FILTER_TAG -> api.tagOptions(query = null, parentId = option.value.toLongOrNull())
+        else -> emptyList()
+    }
     // KMK <--
 
     override suspend fun refresh(track: Track): Track {

@@ -22,6 +22,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import logcat.LogPriority
@@ -31,6 +32,7 @@ import tachiyomi.core.common.util.lang.launchIO
 import tachiyomi.core.common.util.system.logcat
 import tachiyomi.domain.source.model.legacyLang
 import tachiyomi.domain.source.service.SourceManager
+import tachiyomi.domain.track.interactor.GetTracks
 import tachiyomi.source.local.isLocal
 
 @Inject
@@ -40,6 +42,7 @@ class DiscoveryViewModel(
     private val trackerManager: TrackerManager,
     private val sourceManager: SourceManager,
     private val sourcePreferences: SourcePreferences,
+    private val getTracks: GetTracks,
 ) : StateViewModel<DiscoveryViewModel.State>(State()) {
 
     /** One paged list: a tracker section, or the search results. */
@@ -66,6 +69,8 @@ class DiscoveryViewModel(
         val sections: List<SectionEntries> = emptyList(),
         val search: PagedEntries? = null,
         val selectedEntry: TrackSearch? = null,
+        /** Remote ids of the library entries tracked with [selectedTrackerId]; the marker set. */
+        val trackedRemoteIds: Set<Long> = emptySet(),
         /** Filter key -> selected values, per tracker. */
         val filters: Map<String, List<String>> = emptyMap(),
         val filtersOpen: Boolean = false,
@@ -82,6 +87,15 @@ class DiscoveryViewModel(
     /** Filter key and query the filter sheet is searching for, debounced like the main search. */
     private val filterSearches = MutableStateFlow<Pair<String, String>?>(null)
 
+    /** The tracker whose library tracks the marker set follows; null until one is opened. */
+    private val trackedTrackerId = MutableStateFlow<Long?>(null)
+
+    /**
+     * Drawers whose children are being fetched, so a double tap cannot request twice. A state
+     * flow because the fetch removes its key from the IO thread while taps add from the main one.
+     */
+    private val loadingFilterChildren = MutableStateFlow<Set<Pair<String, String>>>(emptySet())
+
     init {
         val offered = offeredTrackers()
         val saved = sourcePreferences.discoveryTrackerId().get().takeIf { it >= 0 }
@@ -90,6 +104,7 @@ class DiscoveryViewModel(
         selected?.let(::openTracker)
         observeSearch()
         observeFilterSearches()
+        observeTrackedEntries()
     }
 
     private fun offeredTrackers(): List<Tracker> = DiscoveryPolicy.offeredTrackers(
@@ -110,9 +125,11 @@ class DiscoveryViewModel(
                 search = null,
                 query = "",
                 filters = emptyMap(),
+                trackedRemoteIds = emptySet(),
             )
         }
         searchQueries.value = ""
+        trackedTrackerId.value = tracker.id
         discovery.discoverySections.forEach { section -> loadSection(token, discovery, section) }
     }
 
@@ -153,6 +170,38 @@ class DiscoveryViewModel(
     /** Narrows a searchable filter's values; the sheet calls this per keystroke. */
     fun searchFilterOptions(filterKey: String, query: String) {
         filterSearches.value = filterKey to query
+    }
+
+    /**
+     * Loads the options nested under a drawer, once. The sheet calls this the first time a
+     * drawer expands; what is already loaded is never requested again.
+     */
+    fun expandFilterOption(filterKey: String, option: DiscoveryFilterOption) {
+        val discovery = selectedTracker() as? TrackerDiscovery ?: return
+        val filter = discovery.discoveryFilters.firstOrNull { it.key == filterKey } ?: return
+        val request = filterKey to option.value
+        if (mutableState.value.filterOptions[filterKey].orEmpty().any { it.parent == option.value }) return
+        if (loadingFilterChildren.value.contains(request)) return
+        loadingFilterChildren.update { it + request }
+        viewModelScope.launchIO {
+            try {
+                val children = discovery.discoveryFilterChildren(filter, option)
+                if (children.isNotEmpty()) {
+                    mutableState.update { state ->
+                        val current = state.filterOptions[filterKey].orEmpty()
+                        state.copy(
+                            filterOptions = state.filterOptions +
+                                (filterKey to (current + children).distinctBy { it.value }),
+                        )
+                    }
+                }
+            } catch (e: Exception) {
+                if (e is CancellationException) throw e
+                logcat(LogPriority.ERROR, e) { "Discovery filter children failed for $filterKey/${option.value}" }
+            } finally {
+                loadingFilterChildren.update { it - request }
+            }
+        }
     }
 
     private fun observeFilterSearches() {
@@ -329,6 +378,19 @@ class DiscoveryViewModel(
                     )
                 }
             }
+        }
+    }
+
+    /**
+     * Follows the open tracker's library tracks so the marker is right when an entry is added
+     * to the library (or untracked) while the tab stays open.
+     */
+    private fun observeTrackedEntries() {
+        viewModelScope.launch {
+            trackedTrackerId
+                .filterNotNull()
+                .flatMapLatest { getTracks.subscribeLibraryRemoteIds(it) }
+                .collect { ids -> mutableState.update { it.copy(trackedRemoteIds = ids) } }
         }
     }
 

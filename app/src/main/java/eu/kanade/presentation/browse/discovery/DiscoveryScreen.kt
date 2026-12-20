@@ -1,5 +1,6 @@
 package eu.kanade.presentation.browse.discovery
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -11,12 +12,15 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyGridScope
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.outlined.Clear
 import androidx.compose.material.icons.outlined.FilterList
 import androidx.compose.material.icons.outlined.Search
@@ -39,9 +43,11 @@ import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import eu.kanade.tachiyomi.data.track.Tracker
 import eu.kanade.tachiyomi.data.track.model.TrackSearch
+import eu.kanade.tachiyomi.ui.browse.discovery.DiscoveryPolicy
 import eu.kanade.tachiyomi.ui.browse.discovery.DiscoveryViewModel
 import tachiyomi.i18n.kmk.KMR
 import tachiyomi.presentation.core.i18n.stringResource
+import tachiyomi.presentation.core.util.plus
 
 /**
  * The Discovery tab: a tracker chip row, a search field, and either the selected tracker's
@@ -61,44 +67,114 @@ fun DiscoveryScreen(
     onOpenFilters: () -> Unit,
     contentPadding: PaddingValues,
 ) {
-    Column(modifier = Modifier.fillMaxSize().padding(contentPadding)) {
-        DiscoverySearchBar(
-            query = state.query,
-            onSearch = onSearch,
-            showFilters = hasFilters,
-            onOpenFilters = onOpenFilters,
-        )
+    // The header is part of the grid, so the search bar scrolls with the page instead of
+    // staying pinned above it.
+    LazyVerticalGrid(
+        columns = GridCells.Fixed(2),
+        contentPadding = contentPadding + PaddingValues(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        modifier = Modifier.fillMaxSize(),
+    ) {
+        item(key = "discovery-search", span = { GridItemSpan(maxLineSpan) }) {
+            DiscoverySearchBar(
+                query = state.query,
+                onSearch = onSearch,
+                showFilters = hasFilters,
+                onOpenFilters = onOpenFilters,
+            )
+        }
 
         if (state.trackers.isEmpty()) {
-            DiscoveryEmptyState()
+            item(key = "discovery-empty", span = { GridItemSpan(maxLineSpan) }) {
+                DiscoveryEmptyState()
+            }
         } else {
             if (state.trackers.size > 1) {
-                TrackerChips(
-                    trackers = state.trackers,
-                    selectedId = state.selectedTrackerId,
-                    onSelect = onSelectTracker,
-                )
-            }
-
-            val search = state.search
-            Box(modifier = Modifier.weight(1f)) {
-                if (search == null) {
-                    SectionGrid(
-                        sections = state.sections,
-                        onEntryClick = onEntryClick,
-                        onLoadMore = onLoadMoreSection,
-                        onRetry = onRetrySection,
-                    )
-                } else {
-                    SearchGrid(
-                        search = search,
-                        onEntryClick = onEntryClick,
-                        onLoadMore = onLoadMoreSearch,
-                        onRetry = onRetrySearch,
+                item(key = "discovery-trackers", span = { GridItemSpan(maxLineSpan) }) {
+                    TrackerChips(
+                        trackers = state.trackers,
+                        selectedId = state.selectedTrackerId,
+                        onSelect = onSelectTracker,
                     )
                 }
             }
+
+            val search = state.search
+            if (search == null) {
+                sectionItems(
+                    sections = state.sections,
+                    trackedRemoteIds = state.trackedRemoteIds,
+                    onEntryClick = onEntryClick,
+                    onLoadMore = onLoadMoreSection,
+                    onRetry = onRetrySection,
+                )
+            } else {
+                searchItems(
+                    search = search,
+                    trackedRemoteIds = state.trackedRemoteIds,
+                    onEntryClick = onEntryClick,
+                    onLoadMore = onLoadMoreSearch,
+                    onRetry = onRetrySearch,
+                )
+            }
         }
+    }
+}
+
+private fun LazyGridScope.sectionItems(
+    sections: List<DiscoveryViewModel.SectionEntries>,
+    trackedRemoteIds: Set<Long>,
+    onEntryClick: (TrackSearch) -> Unit,
+    onLoadMore: (String) -> Unit,
+    onRetry: (String) -> Unit,
+) {
+    sections.forEach { section ->
+        item(key = "header-${section.section.key}", span = { GridItemSpan(maxLineSpan) }) {
+            Text(
+                text = stringResource(section.section.titleRes),
+                style = MaterialTheme.typography.titleMedium,
+            )
+        }
+        items(section.list.entries, key = { "${section.section.key}-${it.tracker_id}-${it.remote_id}" }) { entry ->
+            DiscoveryEntryCard(
+                entry = entry,
+                inLibrary = DiscoveryPolicy.isInLibrary(entry.remote_id, trackedRemoteIds),
+                onClick = { onEntryClick(entry) },
+            )
+        }
+        item(key = "footer-${section.section.key}", span = { GridItemSpan(maxLineSpan) }) {
+            PagedFooter(
+                list = section.list,
+                onLoadMore = { onLoadMore(section.section.key) },
+                onRetry = { onRetry(section.section.key) },
+            )
+        }
+    }
+}
+
+private fun LazyGridScope.searchItems(
+    search: DiscoveryViewModel.PagedEntries,
+    trackedRemoteIds: Set<Long>,
+    onEntryClick: (TrackSearch) -> Unit,
+    onLoadMore: () -> Unit,
+    onRetry: () -> Unit,
+) {
+    item(key = "search-header", span = { GridItemSpan(maxLineSpan) }) {
+        Text(
+            text = stringResource(KMR.strings.discovery_search_results),
+            style = MaterialTheme.typography.titleMedium,
+        )
+    }
+    items(search.entries, key = { "${it.tracker_id}-${it.remote_id}" }) { entry ->
+        DiscoveryEntryCard(
+            entry = entry,
+            inLibrary = DiscoveryPolicy.isInLibrary(entry.remote_id, trackedRemoteIds),
+            onClick = { onEntryClick(entry) },
+        )
+    }
+    item(key = "search-footer", span = { GridItemSpan(maxLineSpan) }) {
+        PagedFooter(list = search, onLoadMore = onLoadMore, onRetry = onRetry)
     }
 }
 
@@ -111,7 +187,7 @@ private fun DiscoverySearchBar(
 ) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+        modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
     ) {
         OutlinedTextField(
             value = query,
@@ -141,7 +217,7 @@ private fun DiscoverySearchBar(
 private fun TrackerChips(trackers: List<Tracker>, selectedId: Long?, onSelect: (Long) -> Unit) {
     Row(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
-        modifier = Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp),
+        modifier = Modifier.horizontalScroll(rememberScrollState()),
     ) {
         trackers.forEach { tracker ->
             FilterChip(
@@ -149,70 +225,6 @@ private fun TrackerChips(trackers: List<Tracker>, selectedId: Long?, onSelect: (
                 onClick = { onSelect(tracker.id) },
                 label = { Text(tracker.name) },
             )
-        }
-    }
-}
-
-@Composable
-private fun SectionGrid(
-    sections: List<DiscoveryViewModel.SectionEntries>,
-    onEntryClick: (TrackSearch) -> Unit,
-    onLoadMore: (String) -> Unit,
-    onRetry: (String) -> Unit,
-) {
-    LazyVerticalGrid(
-        columns = GridCells.Fixed(2),
-        contentPadding = PaddingValues(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-        modifier = Modifier.fillMaxSize(),
-    ) {
-        sections.forEach { section ->
-            item(key = "header-${section.section.key}", span = { GridItemSpan(maxLineSpan) }) {
-                Text(
-                    text = stringResource(section.section.titleRes),
-                    style = MaterialTheme.typography.titleMedium,
-                )
-            }
-            items(section.list.entries, key = { "${section.section.key}-${it.tracker_id}-${it.remote_id}" }) { entry ->
-                DiscoveryEntryCard(entry = entry, onClick = { onEntryClick(entry) })
-            }
-            item(key = "footer-${section.section.key}", span = { GridItemSpan(maxLineSpan) }) {
-                PagedFooter(
-                    list = section.list,
-                    onLoadMore = { onLoadMore(section.section.key) },
-                    onRetry = { onRetry(section.section.key) },
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun SearchGrid(
-    search: DiscoveryViewModel.PagedEntries,
-    onEntryClick: (TrackSearch) -> Unit,
-    onLoadMore: () -> Unit,
-    onRetry: () -> Unit,
-) {
-    LazyVerticalGrid(
-        columns = GridCells.Fixed(2),
-        contentPadding = PaddingValues(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-        modifier = Modifier.fillMaxSize(),
-    ) {
-        item(key = "search-header", span = { GridItemSpan(maxLineSpan) }) {
-            Text(
-                text = stringResource(KMR.strings.discovery_search_results),
-                style = MaterialTheme.typography.titleMedium,
-            )
-        }
-        items(search.entries, key = { "${it.tracker_id}-${it.remote_id}" }) { entry ->
-            DiscoveryEntryCard(entry = entry, onClick = { onEntryClick(entry) })
-        }
-        item(key = "search-footer", span = { GridItemSpan(maxLineSpan) }) {
-            PagedFooter(list = search, onLoadMore = onLoadMore, onRetry = onRetry)
         }
     }
 }
@@ -243,17 +255,26 @@ private fun PagedFooter(
 }
 
 @Composable
-private fun DiscoveryEntryCard(entry: TrackSearch, onClick: () -> Unit) {
+private fun DiscoveryEntryCard(entry: TrackSearch, inLibrary: Boolean, onClick: () -> Unit) {
     Column(modifier = Modifier.clip(MaterialTheme.shapes.medium).clickable(onClick = onClick)) {
-        AsyncImage(
-            model = entry.cover_url,
-            contentDescription = null,
-            contentScale = ContentScale.Crop,
-            modifier = Modifier
-                .fillMaxWidth()
-                .aspectRatio(2f / 3f)
-                .clip(MaterialTheme.shapes.medium),
-        )
+        Box {
+            AsyncImage(
+                model = entry.cover_url,
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .aspectRatio(2f / 3f)
+                    .clip(MaterialTheme.shapes.medium),
+            )
+            if (inLibrary) {
+                LibraryMarker(
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(6.dp),
+                )
+            }
+        }
         Text(
             text = entry.title,
             maxLines = 2,
@@ -264,12 +285,37 @@ private fun DiscoveryEntryCard(entry: TrackSearch, onClick: () -> Unit) {
     }
 }
 
+/** Marks a browsed entry the user already has in the library under this tracker. */
+@Composable
+private fun LibraryMarker(modifier: Modifier = Modifier) {
+    Row(
+        modifier = modifier
+            .clip(MaterialTheme.shapes.small)
+            .background(MaterialTheme.colorScheme.primaryContainer)
+            .padding(horizontal = 6.dp, vertical = 3.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Icon(
+            imageVector = Icons.Filled.CheckCircle,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onPrimaryContainer,
+            modifier = Modifier.size(14.dp),
+        )
+        Text(
+            text = stringResource(KMR.strings.discovery_in_library),
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onPrimaryContainer,
+        )
+    }
+}
+
 @Composable
 private fun DiscoveryEmptyState() {
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
-        modifier = Modifier.fillMaxSize().padding(32.dp),
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 32.dp, vertical = 48.dp),
     ) {
         Text(
             text = stringResource(KMR.strings.discovery_no_trackers),
