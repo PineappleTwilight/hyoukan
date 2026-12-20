@@ -86,6 +86,7 @@ import eu.kanade.tachiyomi.data.LibraryUpdateStatus
 import eu.kanade.tachiyomi.data.SyncStatus
 import eu.kanade.tachiyomi.data.backup.create.BackupCreateJob
 import eu.kanade.tachiyomi.data.cache.ChapterCache
+import eu.kanade.tachiyomi.data.coil.CoverWarmUp
 import eu.kanade.tachiyomi.data.coil.MangaCoverMetadata
 import eu.kanade.tachiyomi.data.connections.discord.DiscordRPCService
 import eu.kanade.tachiyomi.data.download.DownloadCache
@@ -109,6 +110,7 @@ import eu.kanade.tachiyomi.util.view.setComposeContent
 import exh.debug.DebugToggles
 import exh.eh.EHentaiUpdateWorker
 import exh.log.DebugModeOverlay
+import exh.pref.isHentaiFeatureAvailable
 import exh.source.ExhPreferences
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.awaitClose
@@ -182,7 +184,15 @@ class MainActivity : BaseActivity() {
     private val getIncognitoState: GetIncognitoState by lazy { globalAppGraph.getIncognitoState }
 
     // To be checked by splash screen. If true then splash screen will be removed.
+    // KMK --> The first interactive screen is also what the cover warm-up waits for: releasing
+    // here keeps it out of the startup window without every tab having to know about it. Release
+    // is idempotent, so later assignments to true are free.
     var ready = false
+        set(value) {
+            field = value
+            if (value) CoverWarmUp.release()
+        }
+    // KMK <--
 
     private var backStack: NavBackStack<NavKey>? = null
 
@@ -342,14 +352,16 @@ class MainActivity : BaseActivity() {
                         // SY -->
                         initWhenIdle {
                             // Upload settings
-                            if (exhPreferences.enableExhentai().get() &&
+                            if (exhPreferences.isHentaiFeatureAvailable() &&
+                                exhPreferences.enableExhentai().get() &&
                                 exhPreferences.exhShowSettingsUploadWarning().get()
                             ) {
                                 runExhConfigureDialog = true
                             }
                             // Scheduler uploader job if required
-
-                            EHentaiUpdateWorker.scheduleBackground(this@MainActivity)
+                            if (exhPreferences.isHentaiFeatureAvailable()) {
+                                EHentaiUpdateWorker.scheduleBackground(this@MainActivity)
+                            }
                         }
                         // SY <--
                     }

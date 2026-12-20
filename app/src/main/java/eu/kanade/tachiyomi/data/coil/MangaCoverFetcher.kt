@@ -368,6 +368,14 @@ class MangaCoverFetcher(
         // reader - each for the one manga being opened, which gets its own cover load anyway.
         if (!isLibraryManga) return
         FetcherScope.scope.launch {
+            // KMK --> At cold start this warm-up is not what the user is waiting for, so it waits
+            // for the first interactive screen instead of decoding alongside the library's own
+            // load. Only file-backed covers are deferred: a [bufferedSource] belongs to the fetch
+            // that handed it over, and Coil closes it when that request finishes - parking the
+            // coroutine could read a closed source. Every library cover already on disk arrives
+            // through [ogFile], which is the case this covers.
+            if (bufferedSource == null) CoverWarmUp.awaitTurn()
+            // KMK <--
             MangaCoverMetadata.setRatioAndColors(mangaCover, bufferedSource, ogFile, onlyFavorite, force)
         }
     }
