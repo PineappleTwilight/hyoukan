@@ -25,6 +25,7 @@ import exh.eh.EHentaiUpdateWorkerConstants.UPDATES_PER_ITERATION
 import exh.log.ResettableLogger
 import exh.log.safeXLogTag
 import exh.metadata.metadata.EHentaiSearchMetadata
+import exh.pref.isHentaiFeatureAvailable
 import exh.source.ExhPreferences
 import exh.util.cancellable
 import kotlinx.coroutines.Dispatchers
@@ -69,6 +70,8 @@ class EHentaiUpdateWorker(private val context: Context, workerParams: WorkerPara
     private val libraryUpdateNotifier by lazy { LibraryUpdateNotifier(context) }
 
     override suspend fun doWork(): Result {
+        // The onboarding 18+ gate can remove E-Hentai after this job was scheduled.
+        if (!exhPreferences.isHentaiFeatureAvailable()) return Result.success()
         return try {
             if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P &&
                 requiresWifiConnection(exhPreferences) &&

@@ -40,6 +40,7 @@ import exh.eh.EHentaiUpdaterStats
 import exh.eh.EhTagTranslationSnapshot
 import exh.eh.EhTagTranslationStore
 import exh.metadata.metadata.EHentaiSearchMetadata
+import exh.pref.isHentaiActive
 import exh.source.EH_PACKAGE
 import exh.source.ExhPreferences
 import exh.ui.login.EhLoginActivity
@@ -85,7 +86,7 @@ data object SettingsEhRoute : NavKey, SearchableRoute {
     @Composable
     override fun getTitleRes() = SYMR.strings.pref_category_eh
 
-    override fun isEnabled(): Boolean = globalAppGraph.exhPreferences.isHentaiEnabled().get()
+    override fun isEnabled(): Boolean = globalAppGraph.exhPreferences.isHentaiActive()
 
     @Composable
     fun Reconfigure(

@@ -54,6 +54,7 @@ import eu.kanade.tachiyomi.source.online.HttpSource
 import eu.kanade.tachiyomi.ui.browse.BulkFavoriteViewModel
 import eu.kanade.tachiyomi.ui.browse.source.browse.BrowseSourceViewModel.Listing
 import eu.kanade.tachiyomi.util.system.toast
+import exh.pref.isHentaiActive
 import exh.source.ExhPreferences
 import exh.source.anyIs
 import exh.source.isEhBasedSource
@@ -171,7 +172,7 @@ fun BrowseSourceScreen(
     // KMK -->
     val mangaList = viewModel.mangaPagerFlowFlow.collectAsLazyPagingItems()
 
-    val isHentaiEnabled: Boolean = globalAppGraph.exhPreferences.isHentaiEnabled().get()
+    val isHentaiEnabled: Boolean = globalAppGraph.exhPreferences.isHentaiActive()
     val isConfigurableSource = viewModel.source.anyIs<ConfigurableSource>() ||
         (viewModel.source.isEhBasedSource() && isHentaiEnabled)
     // KMK <--

@@ -60,8 +60,10 @@ import kotlinx.collections.immutable.toPersistentMap
 import kotlinx.serialization.Serializable
 import mihon.app.di.globalAppGraph
 import mihon.core.navigation.util.LocalBackStack
+import mihon.feature.featureflags.isActiveNow
 import tachiyomi.core.common.util.lang.launchIO
 import tachiyomi.core.common.util.lang.withUIContext
+import tachiyomi.domain.feature.model.AppFeature
 import tachiyomi.domain.source.service.SourceManager
 import tachiyomi.i18n.MR
 import tachiyomi.i18n.kmk.KMR
@@ -142,7 +144,13 @@ data object SettingsTrackingRoute : NavKey, SearchableRoute {
             }
         }
 
-        val enhancedTrackers = trackerManager.trackers
+        // KMK --> The Komga tracker exists only alongside the Komga source feature.
+        val trackers = trackerManager.trackers.filter {
+            AppFeature.KOMGA.isActiveNow() ||
+                it.id != eu.kanade.tachiyomi.data.track.core.TrackerId.KOMGA
+        }
+        // KMK <--
+        val enhancedTrackers = trackers
             .filter { it is EnhancedTracker }
             .partition { service ->
                 val acceptedSources = (service as EnhancedTracker).getAcceptedSources()
@@ -194,7 +202,7 @@ data object SettingsTrackingRoute : NavKey, SearchableRoute {
             Preference.PreferenceGroup(
                 title = stringResource(MR.strings.services),
                 preferenceItems = (
-                    trackerManager.trackers
+                    trackers
                         .filter { it.getLoginMode() != eu.kanade.tachiyomi.data.track.core.TrackerLoginMode.ENHANCED_NOOP }
                         .map { tracker ->
                             Preference.PreferenceItem.TrackerPreference(

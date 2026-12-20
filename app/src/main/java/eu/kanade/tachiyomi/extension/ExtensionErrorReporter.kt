@@ -8,6 +8,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import tachiyomi.domain.feature.model.AppFeature
+import tachiyomi.domain.feature.service.AppFeaturePreferences
 
 /**
  * Collects extension failures and decides which one the user should be asked to report.
@@ -21,6 +23,7 @@ import kotlinx.coroutines.flow.update
 @SingleIn(AppScope::class)
 class ExtensionErrorReporter(
     private val sourcePreferences: SourcePreferences,
+    private val appFeaturePreferences: AppFeaturePreferences,
 ) {
 
     private val _pendingPrompt = MutableStateFlow<ExtensionErrorReport?>(null)
@@ -46,6 +49,11 @@ class ExtensionErrorReporter(
      * would otherwise raise a burst of popups over the results.
      */
     fun report(report: ExtensionErrorReport, prompt: Boolean = true) {
+        // Off in onboarding means the whole reporting system is gone: no prompt, and no error
+        // subtext either - the extensions list is not supposed to explain a feature that does
+        // not exist. Recorded answers are kept for when it is turned back on.
+        if (!appFeaturePreferences.isActive(AppFeature.EXTENSION_ERROR_REPORTING)) return
+
         _errorsByPkg.update { it + (report.pkgName to report) }
 
         if (!prompt) return

@@ -41,6 +41,7 @@ import eu.kanade.tachiyomi.ui.library.controller.LibrarySelectionController
 import eu.kanade.tachiyomi.ui.library.controller.LibrarySortController
 import eu.kanade.tachiyomi.util.chapter.getNextUnread
 import exh.favorites.FavoritesSyncHelper
+import exh.pref.isHentaiActiveFlow
 import exh.recs.batch.RecommendationSearchHelper
 import exh.source.EH_SOURCE_ID
 import exh.source.ExhPreferences
@@ -567,7 +568,7 @@ class LibraryViewModel(
 
         // SY -->
         combine(
-            exhPreferences.isHentaiEnabled().changes(),
+            exhPreferences.isHentaiActiveFlow(),
             sourcePreferences.disabledSources().changes(),
             exhPreferences.enableExhentai().changes(),
         ) { isHentaiEnabled, disabledSources, enableExhentai ->

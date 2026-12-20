@@ -40,7 +40,9 @@ import eu.kanade.tachiyomi.ui.reader.viewer.webgpu.PAGE_ENTRY_DURATION_MAX
 import eu.kanade.tachiyomi.ui.reader.viewer.webgpu.PAGE_ENTRY_DURATION_MIN
 import eu.kanade.tachiyomi.util.system.hasDisplayCutout
 import eu.kanade.tachiyomi.util.system.toast
+import mihon.feature.featureflags.isActiveNow
 import tachiyomi.core.common.preference.toggle
+import tachiyomi.domain.feature.model.AppFeature
 import tachiyomi.i18n.MR
 import tachiyomi.i18n.kmk.KMR
 import tachiyomi.i18n.sy.SYMR
@@ -215,24 +217,26 @@ internal fun GeneralPage(screenModel: ReaderSettingsViewModel) {
     // KMK <--
 
     // KMK -->
-    val chapterCompletionSoundEnabled by screenModel.preferences.chapterCompletionSound().collectAsState()
-    val chapterCompletionSoundRandomLocation by screenModel.preferences.chapterCompletionSoundRandomLocation()
-        .collectAsState()
-    CheckboxItem(
-        label = stringResource(KMR.strings.pref_chapter_completion_sound),
-        pref = screenModel.preferences.chapterCompletionSound(),
-    )
-    CheckboxItem(
-        label = stringResource(KMR.strings.pref_chapter_completion_sound_random_location),
-        checked = chapterCompletionSoundRandomLocation,
-        onClick = {
-            if (chapterCompletionSoundEnabled) {
-                screenModel.preferences.chapterCompletionSoundRandomLocation().toggle()
-            }
-        },
-    )
-    if (chapterCompletionSoundEnabled) {
-        ChapterCompleteSoundSettings()
+    if (AppFeature.CHAPTER_COMPLETION_SOUNDS.isActiveNow()) {
+        val chapterCompletionSoundEnabled by screenModel.preferences.chapterCompletionSound().collectAsState()
+        val chapterCompletionSoundRandomLocation by screenModel.preferences.chapterCompletionSoundRandomLocation()
+            .collectAsState()
+        CheckboxItem(
+            label = stringResource(KMR.strings.pref_chapter_completion_sound),
+            pref = screenModel.preferences.chapterCompletionSound(),
+        )
+        CheckboxItem(
+            label = stringResource(KMR.strings.pref_chapter_completion_sound_random_location),
+            checked = chapterCompletionSoundRandomLocation,
+            onClick = {
+                if (chapterCompletionSoundEnabled) {
+                    screenModel.preferences.chapterCompletionSoundRandomLocation().toggle()
+                }
+            },
+        )
+        if (chapterCompletionSoundEnabled) {
+            ChapterCompleteSoundSettings()
+        }
     }
     // KMK <--
 

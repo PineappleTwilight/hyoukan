@@ -24,6 +24,7 @@ import eu.kanade.tachiyomi.util.system.workManager
 import logcat.LogPriority
 import mihon.app.di.globalAppGraph
 import tachiyomi.core.common.util.system.logcat
+import tachiyomi.domain.feature.model.AppFeature
 import java.util.concurrent.TimeUnit
 
 class SyncDataJob(private val context: Context, workerParams: WorkerParameters) :
@@ -36,6 +37,10 @@ class SyncDataJob(private val context: Context, workerParams: WorkerParameters) 
     // KMK <--
 
     override suspend fun doWork(): Result {
+        // The onboarding feature gate owns whether sync exists; off also cancels the schedule.
+        if (!globalAppGraph.appFeaturePreferences.isActive(AppFeature.CLOUD_SYNC)) {
+            return Result.success()
+        }
         if (tags.contains(TAG_AUTO)) {
             if (!context.isOnline()) {
                 return Result.retry()
@@ -92,6 +97,10 @@ class SyncDataJob(private val context: Context, workerParams: WorkerParameters) 
         }
 
         fun setupTask(context: Context, prefInterval: Int? = null) {
+            if (!globalAppGraph.appFeaturePreferences.isActive(AppFeature.CLOUD_SYNC)) {
+                context.workManager.cancelUniqueWork(TAG_AUTO)
+                return
+            }
             val syncPreferences = globalAppGraph.syncPreferences
             val interval = prefInterval ?: syncPreferences.syncInterval().get()
 
@@ -124,6 +133,7 @@ class SyncDataJob(private val context: Context, workerParams: WorkerParameters) 
         }
 
         fun startNow(context: Context, manual: Boolean = false) {
+            if (!globalAppGraph.appFeaturePreferences.isActive(AppFeature.CLOUD_SYNC)) return
             val wm = context.workManager
             if (wm.isRunning(TAG_JOB)) {
                 // Already running either as a scheduled or manual job

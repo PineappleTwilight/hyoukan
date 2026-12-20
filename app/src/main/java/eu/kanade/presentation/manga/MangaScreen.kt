@@ -115,9 +115,11 @@ import exh.util.isLewd
 import mihon.app.di.globalAppGraph
 import mihon.core.navigation.ScanlatorPreferenceRoute
 import mihon.core.navigation.util.LocalBackStack
+import mihon.feature.featureflags.isActiveNow
 import tachiyomi.domain.chapter.model.BookmarkColor
 import tachiyomi.domain.chapter.model.Chapter
 import tachiyomi.domain.chapter.service.missingChaptersCount
+import tachiyomi.domain.feature.model.AppFeature
 import tachiyomi.domain.library.service.LibraryPreferences
 import tachiyomi.domain.manga.model.Manga
 import tachiyomi.domain.manga.model.MangaCover
@@ -527,7 +529,8 @@ private fun MangaScreenSmallImpl(
     val showRelatedMangasInOverflow by uiPreferences.relatedMangasInOverflow().collectAsState()
     val showScanlatorPriority by uiPreferences.showScanlatorPriority().collectAsState()
     val showScanlatorPriorityInOverflow by uiPreferences.scanlatorPriorityInOverflow().collectAsState()
-    val showSequelPrequel by uiPreferences.showSequelPrequel().collectAsState()
+    val sequelPrequelEnabled by uiPreferences.showSequelPrequel().collectAsState()
+    val showSequelPrequel = sequelPrequelEnabled && AppFeature.SEQUEL_PREQUEL.isActiveNow()
     // KMK --> The entry page's scanlator-priority row and its toolbar-overflow twin share one
     // destination, so the two placements cannot disagree about which screen they open.
     val backStack = LocalBackStack.current
@@ -1141,7 +1144,8 @@ private fun MangaScreenLargeImpl(
     val showRelatedMangasInOverflow by uiPreferences.relatedMangasInOverflow().collectAsState()
     val showScanlatorPriority by uiPreferences.showScanlatorPriority().collectAsState()
     val showScanlatorPriorityInOverflow by uiPreferences.scanlatorPriorityInOverflow().collectAsState()
-    val showSequelPrequel by uiPreferences.showSequelPrequel().collectAsState()
+    val sequelPrequelEnabled by uiPreferences.showSequelPrequel().collectAsState()
+    val showSequelPrequel = sequelPrequelEnabled && AppFeature.SEQUEL_PREQUEL.isActiveNow()
     // KMK --> The entry page's scanlator-priority row and its toolbar-overflow twin share one
     // destination, so the two placements cannot disagree about which screen they open.
     val backStack = LocalBackStack.current
@@ -1601,7 +1605,7 @@ fun UpscaleMangaToggle(manga: tachiyomi.domain.manga.model.Manga) {
     val perMangaEnabled by store.getPreference(manga.id).collectAsState()
     // Decoupled from MTL: upscaling is its own feature; the spine owns the rest of the ladder
     // (categories, new-entry default) and re-checks it per page anyway.
-    val show = globalEnabled
+    val show = globalEnabled && AppFeature.UPSCALING.isActiveNow()
     if (!show) return
     val subtitle = stringResource(tachiyomi.i18n.kmk.KMR.strings.pref_upscale_manga_summary)
     androidx.compose.foundation.layout.Row(

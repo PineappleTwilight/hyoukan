@@ -34,6 +34,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import mihon.app.di.globalAppGraph
+import tachiyomi.domain.feature.model.AppFeature
 import tachiyomi.i18n.kmk.KMR
 import tachiyomi.presentation.core.i18n.stringResource
 
@@ -46,6 +47,10 @@ import tachiyomi.presentation.core.i18n.stringResource
  */
 @Serializable
 data object SettingsNovelPluginsRoute : NavKey, SearchableRoute {
+
+    // Novel plugins feed the text reader, which the onboarding book-reader gate can remove.
+    override fun isEnabled(): Boolean =
+        globalAppGraph.appFeaturePreferences.isActive(AppFeature.BOOK_READER)
 
     @ReadOnlyComposable
     @Composable

@@ -13,8 +13,10 @@ import exh.source.isMergedSourceId
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import logcat.LogPriority
+import mihon.app.di.globalAppGraph
 import mihon.domain.manga.model.toDomainManga
 import tachiyomi.core.common.util.system.logcat
+import tachiyomi.domain.feature.model.AppFeature
 import tachiyomi.domain.manga.interactor.GetDuplicateLibraryManga
 import tachiyomi.domain.manga.interactor.GetSequelPrequel
 import tachiyomi.domain.manga.interactor.NetworkToLocalManga
@@ -111,7 +113,11 @@ internal class RelatedMangaController(
 // KMK -->
     internal suspend fun fetchSequelPrequel() {
         val state = provideSuccessState() ?: return
-        if (!uiPreferences.showSequelPrequel().get()) return
+        if (!uiPreferences.showSequelPrequel().get() ||
+            !globalAppGraph.appFeaturePreferences.isActive(AppFeature.SEQUEL_PREQUEL)
+        ) {
+            return
+        }
         try {
             val preferredTrackerId = trackPreferences.getPreferredTrackerForManga(state.manga.id)
             when (val result = getSequelPrequel.await(state.manga.id, preferredTrackerId, enabled = true)) {

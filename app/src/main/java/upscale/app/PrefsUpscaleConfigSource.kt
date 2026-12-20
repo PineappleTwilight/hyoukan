@@ -10,6 +10,8 @@ import kotlinx.coroutines.launch
 import logcat.LogPriority
 import tachiyomi.core.common.util.system.logcat
 import tachiyomi.domain.category.repository.CategoryRepository
+import tachiyomi.domain.feature.model.AppFeature
+import tachiyomi.domain.feature.service.AppFeaturePreferences
 import upscale.UpscaleConfigSource
 import upscale.core.BackendPref
 import upscale.core.ModelFamily
@@ -32,6 +34,7 @@ import upscale.policy.UpscaleConfig
 class PrefsUpscaleConfigSource(
     private val preferences: UpscalePreferences,
     private val categoryRepository: CategoryRepository,
+    private val appFeaturePreferences: AppFeaturePreferences,
 ) : UpscaleConfigSource {
 
     private val store: UpscaleMangaStore get() = preferences.mangaStore
@@ -59,7 +62,8 @@ class PrefsUpscaleConfigSource(
     override fun current(): UpscaleConfig {
         val prefs = preferences
         return UpscaleConfig(
-            enabled = prefs.enabled().get(),
+            // The onboarding feature gate is a layer over the stored switch.
+            enabled = prefs.enabled().get() && appFeaturePreferences.isActive(AppFeature.UPSCALING),
             mode = parseMode(prefs.mode().get()),
             preset = parseEnum("preset", prefs.preset().get(), upscale.core.UpscalePreset.BALANCED),
             backendPref = parseEnum("backend", prefs.backend().get(), BackendPref.AUTO),

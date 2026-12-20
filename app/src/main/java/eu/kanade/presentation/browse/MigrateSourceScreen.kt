@@ -44,6 +44,7 @@ import eu.kanade.presentation.components.SOURCE_SEARCH_BOX_HEIGHT
 import eu.kanade.presentation.util.animateItemFastScroll
 import eu.kanade.tachiyomi.ui.browse.migration.sources.MigrateSourceViewModel
 import eu.kanade.tachiyomi.util.system.copyToClipboard
+import exh.pref.isHentaiActive
 import exh.source.ExhPreferences
 import exh.source.eHentaiSourceIds
 import kotlinx.collections.immutable.ImmutableList
@@ -122,7 +123,7 @@ private fun MigrateSourceList(
     // KMK -->
     val lazyListState = rememberLazyListState()
     var filterObsoleteSource by rememberSaveable { mutableStateOf(false) }
-    val isHentaiEnabled = remember { globalAppGraph.exhPreferences.isHentaiEnabled().get() }
+    val isHentaiEnabled = remember { globalAppGraph.exhPreferences.isHentaiActive() }
 
     BackHandler(enabled = !state.searchQuery.isNullOrBlank()) {
         onChangeSearchQuery("")

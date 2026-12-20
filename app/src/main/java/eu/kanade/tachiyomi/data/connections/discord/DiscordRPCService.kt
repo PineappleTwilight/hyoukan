@@ -31,6 +31,7 @@ import tachiyomi.core.common.util.lang.launchIO
 import tachiyomi.domain.category.interactor.GetCategories
 import tachiyomi.domain.category.model.Category
 import tachiyomi.domain.category.model.Category.Companion.UNCATEGORIZED_ID
+import tachiyomi.domain.feature.model.AppFeature
 import tachiyomi.i18n.MR
 import tachiyomi.i18n.kmk.KMR
 import timber.log.Timber
@@ -214,6 +215,12 @@ class DiscordRPCService : Service() {
 
         fun start(context: Context, connectionsManager: ConnectionsManager = globalAppGraph.connectionsManager) {
             handler.removeCallbacksAndMessages(null)
+            // The onboarding feature gate owns whether Discord RPC exists at all. Off also stops
+            // a presence left running from before the choice changed.
+            if (!globalAppGraph.appFeaturePreferences.isActive(AppFeature.DISCORD_RPC)) {
+                stopService(context)
+                return
+            }
             val token = connectionsPreferences.connectionsToken(connectionsManager.discord).get()
             if (connectionsPreferences.enableDiscordRPC().get()) {
                 if (token.isBlank()) {
@@ -280,6 +287,7 @@ class DiscordRPCService : Service() {
         // KMK <--
 
         fun restart(context: Context, connectionsManager: ConnectionsManager = globalAppGraph.connectionsManager) {
+            if (!globalAppGraph.appFeaturePreferences.isActive(AppFeature.DISCORD_RPC)) return
             val token = connectionsPreferences.connectionsToken(connectionsManager.discord).get()
             if (connectionsPreferences.enableDiscordRPC().get() && token.isNotBlank()) {
                 val restartIntent = Intent(context, DiscordRPCService::class.java).apply {

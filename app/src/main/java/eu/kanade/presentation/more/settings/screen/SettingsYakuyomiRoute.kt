@@ -32,6 +32,7 @@ import kotlinx.collections.immutable.toPersistentList
 import kotlinx.serialization.Serializable
 import mihon.app.di.globalAppGraph
 import mihon.core.navigation.util.LocalBackStack
+import tachiyomi.domain.feature.model.AppFeature
 import tachiyomi.i18n.MR
 import tachiyomi.i18n.kmk.KMR
 import tachiyomi.presentation.core.components.material.padding
@@ -44,6 +45,9 @@ internal const val SETTINGS_NANO_ID = "gemini-nano"
 
 @Serializable
 data object SettingsYakuyomiRoute : NavKey, SearchableRoute {
+    override fun isEnabled(): Boolean =
+        globalAppGraph.appFeaturePreferences.isActive(AppFeature.MTL)
+
     @ReadOnlyComposable
     @Composable
     override fun getTitleRes() = KMR.strings.pref_yakuyomi_enabled

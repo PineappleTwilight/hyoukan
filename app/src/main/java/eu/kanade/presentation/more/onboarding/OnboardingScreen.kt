@@ -17,8 +17,10 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import mihon.app.di.globalAppGraph
 import soup.compose.material.motion.animation.materialSharedAxisX
 import soup.compose.material.motion.animation.rememberSlideDistance
+import tachiyomi.domain.feature.model.AppFeature
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.components.material.padding
 import tachiyomi.presentation.core.i18n.stringResource
@@ -33,10 +35,13 @@ fun OnboardingScreen(
 
     var currentStep by rememberSaveable { mutableIntStateOf(0) }
     val steps = remember {
-        listOf(
+        listOfNotNull(
+            AgeContentStep(),
             ThemeStep(),
             StorageStep(),
-            AchievementsStep(),
+            // A feature switched off before this flow started has no step of its own.
+            AchievementsStep().takeIf { globalAppGraph.appFeaturePreferences.isActive(AppFeature.ACHIEVEMENTS) },
+            FeaturesStep(),
             PermissionStep(),
             GuidesStep(onRestoreBackup = onRestoreBackup),
         )

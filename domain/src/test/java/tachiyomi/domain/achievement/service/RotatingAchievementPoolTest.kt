@@ -9,11 +9,13 @@ import tachiyomi.core.common.preference.InMemoryPreferenceStore
 import tachiyomi.core.common.preference.Preference
 import tachiyomi.core.common.preference.PreferenceStore
 import tachiyomi.domain.achievement.model.Achievements
+import tachiyomi.domain.feature.service.AppFeaturePreferences
 import kotlin.random.Random
 
 @Execution(ExecutionMode.CONCURRENT)
 class RotatingAchievementPoolTest {
-    private val prefs = AchievementPreferences(CachedPreferenceStore())
+    private val preferenceStore = CachedPreferenceStore()
+    private val prefs = AchievementPreferences(preferenceStore, AppFeaturePreferences(preferenceStore))
     private val pool = RotatingAchievementPool(prefs, mockk<AchievementManager>(relaxed = true))
 
     @Test

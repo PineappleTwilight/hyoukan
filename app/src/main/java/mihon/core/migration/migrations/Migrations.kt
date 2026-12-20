@@ -59,5 +59,6 @@ val migrations: List<Migration>
         SyncPrefKeyMigration(),
         ChapterUrlHashMigration(),
         MigrateSuwayomiTrackerIdMigration(),
+        AdultContentGateMigration(),
         // KMK <--
     )

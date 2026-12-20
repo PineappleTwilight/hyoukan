@@ -14,6 +14,7 @@ import exh.GalleryAdder
 import exh.eh.EHentaiUpdateWorker
 import exh.log.ResettableLogger
 import exh.log.safeXLogTag
+import exh.pref.isHentaiActive
 import exh.source.EH_SOURCE_ID
 import exh.source.EXH_SOURCE_ID
 import exh.source.ExhPreferences
@@ -98,8 +99,9 @@ class FavoritesSyncHelper(val context: Context) {
     }
 
     private suspend fun beginSync() {
-        // Check if logged in
-        if (!exhPreferences.enableExhentai().get()) {
+        // Check if logged in. The onboarding 18+ gate is checked first: with E-Hentai hidden
+        // there is no session to sync with.
+        if (!exhPreferences.isHentaiActive() || !exhPreferences.enableExhentai().get()) {
             status.value = FavoritesSyncStatus.SyncError.NotLoggedInSyncError
             return
         }

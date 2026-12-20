@@ -79,6 +79,7 @@ import mihon.core.navigation.DownloadedContentRoute
 import mihon.core.navigation.ImportSessionsRoute
 import mihon.core.navigation.RestoreBackupRoute
 import mihon.core.navigation.util.LocalBackStack
+import mihon.feature.featureflags.isActiveNow
 import tachiyomi.core.common.i18n.stringResource
 import tachiyomi.core.common.storage.displayablePath
 import tachiyomi.core.common.util.lang.launchNonCancellable
@@ -88,6 +89,7 @@ import tachiyomi.core.common.util.system.logcat
 import tachiyomi.domain.backup.service.BackupPreferences
 import tachiyomi.domain.category.model.Category
 import tachiyomi.domain.category.model.Category.Companion.UNCATEGORIZED_ID
+import tachiyomi.domain.feature.model.AppFeature
 import tachiyomi.domain.storage.service.StorageManager.Companion.allowAccessStorage
 import tachiyomi.domain.storage.service.StorageManager.Companion.directoryAccessible
 import tachiyomi.domain.storage.service.StoragePreferences
@@ -147,7 +149,11 @@ data object SettingsDataRoute : NavKey, SearchableRoute {
             // KMK <--
         ) +
             // SY -->
-            getSyncPreferences(syncPreferences = syncPreferences, syncService = syncService)
+            if (AppFeature.CLOUD_SYNC.isActiveNow()) {
+                getSyncPreferences(syncPreferences = syncPreferences, syncService = syncService)
+            } else {
+                emptyList()
+            }
         // SY <--
     }
 

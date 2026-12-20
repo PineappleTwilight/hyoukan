@@ -68,6 +68,7 @@ import tachiyomi.core.metadata.comicinfo.ComicInfo
 import tachiyomi.domain.category.interactor.GetCategories
 import tachiyomi.domain.chapter.model.Chapter
 import tachiyomi.domain.download.service.DownloadPreferences
+import tachiyomi.domain.feature.model.AppFeature
 import tachiyomi.domain.manga.model.Manga
 import tachiyomi.domain.source.service.SourceManager
 import tachiyomi.domain.track.interactor.GetTracks
@@ -558,7 +559,9 @@ class Downloader(
             // KMK --> Upscale the committed chapter in the background (durable, not the reader
             // cache). Off the download queue on purpose: native inference takes minutes.
             runCatching {
-                if (globalAppGraph.upscalePreferences.upscaleDownloads().get()) {
+                if (globalAppGraph.appFeaturePreferences.isActive(AppFeature.UPSCALING) &&
+                    globalAppGraph.upscalePreferences.upscaleDownloads().get()
+                ) {
                     globalAppGraph.preprocessScheduler.enqueue(
                         PreprocessKind.UPSCALE,
                         download.manga.id,

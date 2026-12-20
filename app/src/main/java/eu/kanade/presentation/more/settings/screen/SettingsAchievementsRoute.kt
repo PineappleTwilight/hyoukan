@@ -44,10 +44,13 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 import mihon.app.di.globalAppGraph
+import mihon.feature.featureflags.isActiveNow
 import tachiyomi.domain.achievement.model.Achievement
 import tachiyomi.domain.achievement.model.AchievementProgress
 import tachiyomi.domain.achievement.model.AchievementTier
 import tachiyomi.domain.achievement.model.Achievements
+import tachiyomi.domain.achievement.model.AdultAchievements
+import tachiyomi.domain.feature.model.AppFeature
 import tachiyomi.i18n.MR
 import tachiyomi.i18n.kmk.KMR
 import tachiyomi.presentation.core.i18n.stringResource
@@ -56,6 +59,9 @@ import kotlin.math.abs
 
 @Serializable
 data object SettingsAchievementsRoute : NavKey, SearchableRoute {
+    override fun isEnabled(): Boolean =
+        globalAppGraph.appFeaturePreferences.isActive(AppFeature.ACHIEVEMENTS)
+
     @ReadOnlyComposable
     @Composable
     override fun getTitleRes() = KMR.strings.label_achievements
@@ -89,8 +95,15 @@ data object SettingsAchievementsRoute : NavKey, SearchableRoute {
                         val prefs = remember { globalAppGraph.achievementPreferences }
                         val unlockedIds by prefs.unlockedAchievements().collectAsState()
                         val unlockedSet = rememberUnlockedSet(unlockedIds)
-                        val countableTotal = Achievements.countable.size
-                        val countableUnlocked = unlockedSet.count { Achievements.forId(it)?.countsTowardsProgress == true }
+                        // Adult achievements are hidden and not counted while their gate is off.
+                        val adultAchievementsAllowed = AppFeature.ADULT_ACHIEVEMENTS.isActiveNow()
+                        val countableTotal = Achievements.countable.count {
+                            adultAchievementsAllowed || !AdultAchievements.isAdult(it.id)
+                        }
+                        val countableUnlocked = unlockedSet.count {
+                            Achievements.forId(it)?.countsTowardsProgress == true &&
+                                (adultAchievementsAllowed || !AdultAchievements.isAdult(it))
+                        }
                         val stats = prefs.computeStats(countableTotal)
                         Box(
                             modifier = Modifier

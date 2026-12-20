@@ -22,6 +22,7 @@ import eu.kanade.tachiyomi.extension.util.ExtensionLoader
 import eu.kanade.tachiyomi.source.Source
 import eu.kanade.tachiyomi.util.system.toast
 import exh.log.xLogD
+import exh.pref.isHentaiFeatureAvailable
 import exh.source.BlacklistedSources
 import exh.source.EHENTAI_EXT_SOURCES
 import exh.source.EXHENTAI_EXT_SOURCES
@@ -341,14 +342,14 @@ class ExtensionManager(
 
     private fun Extension.isBlacklisted(
         blacklistEnabled: Boolean = preferences.enableSourceBlacklist().get(),
-        // KMK -->
-        isHentaiEnabled: Boolean = globalAppGraph.exhPreferences.isHentaiEnabled().get(),
-        // KMK <--
     ): Boolean {
-        return pkgName in BlacklistedSources.BLACKLISTED_EXTENSIONS &&
-            blacklistEnabled &&
+        if (pkgName !in BlacklistedSources.BLACKLISTED_EXTENSIONS) return false
+        // KMK --> The 18+ gate is not a blacklist choice: off hides the extension outright.
+        if (!globalAppGraph.exhPreferences.isHentaiFeatureAvailable()) return true
+        // KMK <--
+        return blacklistEnabled &&
             // KMK -->
-            isHentaiEnabled
+            globalAppGraph.exhPreferences.isHentaiEnabled().get()
         // KMK <--
     }
     // EXH <--

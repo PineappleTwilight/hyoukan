@@ -28,7 +28,9 @@ import kotlinx.collections.immutable.toPersistentList
 import mihon.app.di.globalAppGraph
 import mihon.core.navigation.GlobalSearchRoute
 import mihon.core.navigation.util.LocalBackStack
+import mihon.feature.featureflags.isActiveNow
 import tachiyomi.core.common.util.lang.launchIO
+import tachiyomi.domain.feature.model.AppFeature
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.i18n.stringResource
 
@@ -59,7 +61,7 @@ fun BrowseTab() {
     // KMK <--
 
     // SY -->
-    val discovery = if (discoveryOwnEntry) null else discoveryTab()
+    val discovery = if (discoveryOwnEntry || !AppFeature.DISCOVERY.isActiveNow()) null else discoveryTab()
     val tabs = when {
         hideFeedTab ->
             listOf(

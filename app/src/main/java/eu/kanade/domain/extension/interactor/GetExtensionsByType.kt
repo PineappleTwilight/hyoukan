@@ -7,22 +7,28 @@ import eu.kanade.tachiyomi.extension.ExtensionManager
 import eu.kanade.tachiyomi.extension.model.Extension
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
+import mihon.domain.extension.model.ContentWarning
+import tachiyomi.domain.feature.model.AppFeature
+import tachiyomi.domain.feature.service.AppFeaturePreferences
 
 @Inject
 class GetExtensionsByType(
     private val preferences: SourcePreferences,
     private val extensionManager: ExtensionManager,
+    private val appFeaturePreferences: AppFeaturePreferences,
 ) {
 
     fun subscribe(): Flow<Extensions> {
-        val enabledContentWarnings = preferences.enabledContentWarnings().get()
-
         return combine(
             preferences.enabledLanguages().changes(),
             extensionManager.installedExtensionsFlow,
             extensionManager.untrustedExtensionsFlow,
             extensionManager.availableExtensionsFlow,
-        ) { enabledLanguages, _installed, _untrusted, _available ->
+            appFeaturePreferences.gate(AppFeature.NSFW_EXTENSION_CONTENT).changes(),
+        ) { enabledLanguages, _installed, _untrusted, _available, nsfwContentAllowed ->
+            // The stored warnings are untouched; the gate only narrows what is listed now.
+            val enabledContentWarnings = preferences.enabledContentWarnings().get()
+                .let { if (nsfwContentAllowed) it else it - ContentWarning.NSFW }
             val (updates, installed) = _installed
                 .filter { it.contentWarning in enabledContentWarnings }
                 .sortedWith(

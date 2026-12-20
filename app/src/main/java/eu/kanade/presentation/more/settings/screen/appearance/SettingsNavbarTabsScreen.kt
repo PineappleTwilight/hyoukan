@@ -54,9 +54,11 @@ import eu.kanade.tachiyomi.util.system.toast
 import kotlinx.serialization.Serializable
 import mihon.app.di.globalAppGraph
 import mihon.core.navigation.util.LocalBackStack
+import mihon.feature.featureflags.isActiveNow
 import sh.calvin.reorderable.ReorderableCollectionItemScope
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
+import tachiyomi.domain.feature.model.AppFeature
 import tachiyomi.i18n.kmk.KMR
 import tachiyomi.presentation.core.components.material.FloatingNavigationBar
 import tachiyomi.presentation.core.components.material.FloatingNavigationBarItem
@@ -87,6 +89,8 @@ fun SettingsNavbarTabsScreen() {
     val navBarStyle by uiPreferences.navBarStyle().collectAsState()
     val labelMode by uiPreferences.navBarLabelMode().collectAsState()
     val startTab by uiPreferences.navBarStartTab().collectAsState()
+    // The onboarding feature gate can remove Discovery from navigation entirely.
+    val discoveryAvailable = AppFeature.DISCOVERY.isActiveNow()
 
     val tabOrderState = remember { orderedTabs.toMutableStateList() }
     var pendingDrop by remember { mutableStateOf(false) }
@@ -141,8 +145,9 @@ fun SettingsNavbarTabsScreen() {
             }
         }
 
-        val liveVisibleTabs = remember(tabOrderState.toList(), hiddenTabs, discoveryMode) {
+        val liveVisibleTabs = remember(tabOrderState.toList(), hiddenTabs, discoveryMode, discoveryAvailable) {
             NavTabPolicy.visibleTabs(tabOrderState, hiddenTabs, discoveryMode)
+                .filterNot { !discoveryAvailable && it == NavTabId.DISCOVERY }
         }
 
         LazyColumn(
@@ -173,7 +178,7 @@ fun SettingsNavbarTabsScreen() {
             }
 
             items(
-                items = tabOrderState,
+                items = tabOrderState.filterNot { !discoveryAvailable && it == NavTabId.DISCOVERY },
                 key = { it.storageKey },
             ) { tab ->
                 val isVisible = tab !in hiddenTabs

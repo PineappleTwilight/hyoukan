@@ -20,6 +20,7 @@ import eu.kanade.tachiyomi.util.system.WebViewUtil
 import eu.kanade.tachiyomi.util.system.toast
 import eu.kanade.tachiyomi.util.view.setComposeContent
 import exh.log.xLogD
+import exh.pref.isHentaiActive
 import exh.source.ExhPreferences
 import mihon.app.di.globalAppGraph
 import tachiyomi.i18n.MR
@@ -47,6 +48,13 @@ class EhLoginActivity : BaseActivity() {
 
         if (!WebViewUtil.supportsWebView(this)) {
             toast(MR.strings.information_webview_required, Toast.LENGTH_LONG)
+            finish()
+            return
+        }
+
+        // The onboarding 18+ gate or the hentai switch can be off; the login screen is part of
+        // E-Hentai, so it is not reachable then even through a stale intent.
+        if (!exhPreferences.isHentaiActive()) {
             finish()
             return
         }

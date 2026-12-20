@@ -3,6 +3,7 @@ package eu.kanade.tachiyomi
 import eu.kanade.tachiyomi.source.model.SManga
 import mihon.app.di.globalAppGraph
 import mihon.domain.manga.model.toSManga
+import mihon.feature.featureflags.allowedNow
 import tachiyomi.core.common.util.system.ImageUtil
 
 /**
@@ -40,5 +41,5 @@ object AppInfo {
      * @since tachiyomix 1.7
      */
     fun getMaxContentRating(): SManga.ContentRating =
-        globalAppGraph.sourcePreferences.maxContentRating().get().toSManga()
+        globalAppGraph.sourcePreferences.maxContentRating().get().allowedNow().toSManga()
 }

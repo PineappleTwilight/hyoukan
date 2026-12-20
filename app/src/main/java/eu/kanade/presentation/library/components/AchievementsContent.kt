@@ -33,9 +33,12 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import mihon.app.di.globalAppGraph
+import mihon.feature.featureflags.isActiveNow
 import tachiyomi.domain.achievement.model.Achievement
 import tachiyomi.domain.achievement.model.AchievementProgress
 import tachiyomi.domain.achievement.model.Achievements
+import tachiyomi.domain.achievement.model.AdultAchievements
+import tachiyomi.domain.feature.model.AppFeature
 import tachiyomi.i18n.kmk.KMR
 import tachiyomi.presentation.core.i18n.stringResource
 import tachiyomi.presentation.core.util.collectAsState
@@ -49,8 +52,15 @@ fun AchievementsContent(
     val prefs = globalAppGraph.achievementPreferences
     val unlockedIds by prefs.unlockedAchievements().collectAsState()
     val unlockedSet = rememberUnlockedSet(unlockedIds)
-    val countableTotal = Achievements.countable.size
-    val countableUnlocked = unlockedSet.count { Achievements.forId(it)?.countsTowardsProgress == true }
+    // Adult achievements are hidden and not counted while their gate is off.
+    val adultAchievementsAllowed = AppFeature.ADULT_ACHIEVEMENTS.isActiveNow()
+    val countableTotal = Achievements.countable.count {
+        adultAchievementsAllowed || !AdultAchievements.isAdult(it.id)
+    }
+    val countableUnlocked = unlockedSet.count {
+        Achievements.forId(it)?.countsTowardsProgress == true &&
+            (adultAchievementsAllowed || !AdultAchievements.isAdult(it))
+    }
     val stats = prefs.computeStats(countableTotal)
     val animationsEnabled by prefs.animationsEnabled().collectAsState()
     val rotatingPoolActive = remember {
@@ -65,9 +75,12 @@ fun AchievementsContent(
     // indication of which three and four were actually on show. Hoisting them to the top is the
     // whole point of a rotation - an achievement you cannot see is not a daily challenge.
     val activeIds = remember(rotatingPoolActive) { rotatingPoolActive.mapTo(mutableSetOf()) { it.id } }
-    val all = remember(Achievements.all, activeIds) {
-        val active = Achievements.all.filter { it.id in activeIds }
-        val rest = Achievements.all.filter { it.id !in activeIds }
+    val all = remember(Achievements.all, activeIds, adultAchievementsAllowed) {
+        val visible = Achievements.all.filter {
+            adultAchievementsAllowed || !AdultAchievements.isAdult(it.id)
+        }
+        val active = visible.filter { it.id in activeIds }
+        val rest = visible.filter { it.id !in activeIds }
         active + rest
     }
 

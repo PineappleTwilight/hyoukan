@@ -22,7 +22,9 @@ import eu.kanade.tachiyomi.ui.reader.viewer.pager.PagerConfig
 import eu.kanade.tachiyomi.ui.reader.viewer.webgpu.WebGpuViewer
 import eu.kanade.tachiyomi.ui.reader.viewer.webtoon.WebtoonViewer
 import mihon.app.di.globalAppGraph
+import mihon.feature.featureflags.isActiveNow
 import tachiyomi.core.common.preference.toggle
+import tachiyomi.domain.feature.model.AppFeature
 import tachiyomi.i18n.MR
 import tachiyomi.i18n.kmk.KMR
 import tachiyomi.i18n.sy.SYMR
@@ -124,7 +126,7 @@ internal fun ReadingModePage(screenModel: ReaderSettingsViewModel) {
     // a re-entry that lands on the legacy fallback must not hide the WebGPU settings for the rest
     // of the session. Prefs persist and apply on recovery.
     val hqRendererOn by globalAppGraph.basePreferences.highQualityRenderer().collectAsState()
-    val webGpuConfigured = hqRendererOn
+    val webGpuConfigured = hqRendererOn && AppFeature.WEBGPU_READER.isActiveNow()
     // KMK <--
     if (viewer is WebtoonViewer && !webGpuConfigured) {
         WebtoonViewerSettings(

@@ -9,6 +9,8 @@ import eu.kanade.presentation.more.settings.Preference
 import eu.kanade.presentation.more.settings.components.LocalBookImportRow
 import eu.kanade.presentation.reader.settings.NovelTypographyPage
 import kotlinx.serialization.Serializable
+import mihon.app.di.globalAppGraph
+import tachiyomi.domain.feature.model.AppFeature
 import tachiyomi.i18n.kmk.KMR
 import tachiyomi.presentation.core.i18n.stringResource
 
@@ -46,6 +48,9 @@ import tachiyomi.presentation.core.i18n.stringResource
  */
 @Serializable
 data object SettingsBookReadingRoute : NavKey, SearchableRoute {
+
+    override fun isEnabled(): Boolean =
+        globalAppGraph.appFeaturePreferences.isActive(AppFeature.BOOK_READER)
 
     @ReadOnlyComposable
     @Composable

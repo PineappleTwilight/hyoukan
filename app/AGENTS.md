@@ -379,6 +379,27 @@ repository interface, interactors); Settings → Data and storage → **Library 
 
 All Komikku additions wrapped in `// KMK -->` ... `// KMK <--`. SY additions in `// SY -->` ... `// SY <--`.
 
+## Onboarding feature gates (KMK)
+
+`AppFeature` (`domain/.../feature/model/`) is the one catalogue of optional capabilities.
+`AppFeaturePreferences` stores the 18+ master gate (app state, never restored from a backup) and one
+availability switch per feature (a normal preference, so it is backed up), and
+`AppFeaturePolicy.isActive` is the only rule combining them. Off means **disabled and hidden,
+never deleted**: the feature's own switches and data stay, and callers read an effective value
+(`ExhPreferences.isHentaiActive()`, `AppFeaturePreferences.gated(...)`, `AppFeature.isActiveNow()`)
+instead of overwriting the feature's preference.
+
+Adding a feature: one `AppFeature` entry, its copy in
+`presentation/more/onboarding/FeatureCatalog.kt`, and a gate at every surface. Settings screens
+implement `SearchableSettings.isEnabled()` (the hub and settings search both filter on it);
+individual rows use `PreferenceDependency(appFeaturePreferences.gate(feature))`; services check
+`appFeaturePreferences.isActive(feature)` before starting work.
+`scripts/kotlinc-check/harness/AppFeaturePolicyHarness.kt` pins the policy.
+
+The choices are edited only by re-running onboarding (Settings → Advanced → Onboarding) - there is
+deliberately no separate settings screen. `AdultContentGateMigration` turns the 18+ gate on for
+existing installs so an update never takes adult features away.
+
 ## Conventions
 
 - Logging: `xLogE()` / `xLog()` from `exh.log` for KMK code; `logcat {}` for Mihon code

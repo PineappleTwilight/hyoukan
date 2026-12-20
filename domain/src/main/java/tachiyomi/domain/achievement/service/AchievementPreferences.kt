@@ -5,11 +5,14 @@ import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
 import tachiyomi.core.common.preference.PreferenceStore
 import tachiyomi.domain.achievement.model.Achievements
+import tachiyomi.domain.feature.model.AppFeature
+import tachiyomi.domain.feature.service.AppFeaturePreferences
 
 @SingleIn(AppScope::class)
 @Inject
 class AchievementPreferences(
     private val preferenceStore: PreferenceStore,
+    private val appFeaturePreferences: AppFeaturePreferences,
 ) {
     // KMK --> Longest streak tier is 100, so 200 days of history covers it with slack and keeps
     // the stored list small.
@@ -71,7 +74,18 @@ class AchievementPreferences(
         private fun boundedIntMap(map: Map<Long, Int>): String =
             map.entries.toList().takeLast(FINISHED_MANGA_LIMIT).joinToString(",") { "${it.key}:${it.value}" }
     }
-    fun achievementsEnabled() = preferenceStore.getBoolean("pref_achievements_enabled", true)
+    // Gated, not overwritten: with the onboarding feature off every reader of this answers false,
+    // while the stored switch keeps the reader's own choice for when it is turned back on.
+    // Cached because it is read from composables too, where a fresh wrapper per recomposition
+    // would restart its collector every frame.
+    private val achievementsEnabledPreference by lazy {
+        appFeaturePreferences.gated(
+            preferenceStore.getBoolean("pref_achievements_enabled", true),
+            AppFeature.ACHIEVEMENTS,
+        )
+    }
+
+    fun achievementsEnabled() = achievementsEnabledPreference
     fun achievementToastsEnabled() = preferenceStore.getBoolean("pref_achievement_toasts_enabled", true)
     fun achievementSoundsEnabled() = preferenceStore.getBoolean("pref_achievement_sounds_enabled", false)
 
@@ -387,6 +401,13 @@ class AchievementPreferences(
     fun unlock(id: String): Boolean {
         if (id.isBlank() || id.length > 64) return false
         if (tachiyomi.domain.achievement.model.Achievements.forId(id) == null) return false
+        // Adult achievements stay locked while their own gate is off, even when achievements
+        // themselves are on.
+        if (tachiyomi.domain.achievement.model.AdultAchievements.isAdult(id) &&
+            !appFeaturePreferences.isActive(AppFeature.ADULT_ACHIEVEMENTS)
+        ) {
+            return false
+        }
         if (isUnlocked(id)) return false
         val current = unlockedAchievements().get()
         val set = if (current.isBlank()) mutableSetOf<String>() else current.split(",").map { it.trim() }.filter { it.isNotBlank() }.toMutableSet()

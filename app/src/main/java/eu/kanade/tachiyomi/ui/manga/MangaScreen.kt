@@ -69,6 +69,7 @@ import eu.kanade.tachiyomi.ui.browse.source.SmartSearchConfig
 import eu.kanade.tachiyomi.ui.manga.merged.EditMergedSettingsDialog
 import eu.kanade.tachiyomi.ui.setting.addSettingsRoute
 import eu.kanade.tachiyomi.util.system.openInBrowser
+import exh.pref.isHentaiActive
 import exh.source.anyIs
 import exh.source.getMainSource
 import exh.source.isEhBasedSource
@@ -266,7 +267,7 @@ private fun MangaDetailContent(
     val hazeState = remember { HazeState() }
     val fullCoverBackground = MaterialTheme.colorScheme.surfaceTint.blend(MaterialTheme.colorScheme.surface)
 
-    val isHentaiEnabled: Boolean = globalAppGraph.exhPreferences.isHentaiEnabled().get()
+    val isHentaiEnabled: Boolean = globalAppGraph.exhPreferences.isHentaiActive()
     val isConfigurableSource = successState.source.anyIs<ConfigurableSource>() ||
         (successState.source.isEhBasedSource() && isHentaiEnabled)
     // KMK <--

@@ -37,6 +37,8 @@ import kotlinx.serialization.Serializable
 import mihon.app.di.globalAppGraph
 import mihon.core.navigation.AppLanguageRoute
 import mihon.core.navigation.util.LocalBackStack
+import mihon.feature.featureflags.isActiveNow
+import tachiyomi.domain.feature.model.AppFeature
 import tachiyomi.i18n.MR
 import tachiyomi.i18n.kmk.KMR
 import tachiyomi.i18n.sy.SYMR
@@ -384,8 +386,11 @@ data object SettingsAppearanceRoute : NavKey, SearchableRoute {
         val hiddenTabs by uiPreferences.hiddenNavTabsFlow().collectAsState(initial = uiPreferences.getHiddenNavTabs())
         val discoveryMode by uiPreferences.discoveryNavModeFlow()
             .collectAsState(initial = uiPreferences.discoveryNavMode())
-        val visibleTabs = remember(orderedTabs, hiddenTabs, discoveryMode) {
+        // A feature the onboarding gate turned off is not offered as a tab here either.
+        val discoveryAvailable = AppFeature.DISCOVERY.isActiveNow()
+        val visibleTabs = remember(orderedTabs, hiddenTabs, discoveryMode, discoveryAvailable) {
             NavTabPolicy.visibleTabs(orderedTabs, hiddenTabs, discoveryMode)
+                .filterNot { !discoveryAvailable && it == NavTabId.DISCOVERY }
         }
         val tabsSummary = visibleTabs
             .map { stringResource(it.titleRes) }
@@ -427,6 +432,9 @@ data object SettingsAppearanceRoute : NavKey, SearchableRoute {
                     preference = uiPreferences.discoveryOwnNavEntry(),
                     title = stringResource(KMR.strings.pref_discovery_own_nav_entry),
                     subtitle = stringResource(KMR.strings.pref_discovery_own_nav_entry_summary),
+                    dependsOn = PreferenceDependency(
+                        globalAppGraph.appFeaturePreferences.gate(AppFeature.DISCOVERY),
+                    ),
                 ),
                 Preference.PreferenceItem.TextPreference(
                     title = stringResource(KMR.strings.pref_navbar_customize_tabs),

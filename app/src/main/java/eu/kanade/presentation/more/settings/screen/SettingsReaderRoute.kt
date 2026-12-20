@@ -9,6 +9,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalView
 import androidx.navigation3.runtime.NavKey
 import eu.kanade.presentation.more.settings.Preference
+import eu.kanade.presentation.more.settings.PreferenceDependency
 import eu.kanade.presentation.reader.settings.WEBGPU_FILTER_PRESET_LIMIT
 import eu.kanade.presentation.reader.settings.WebGpuFilterPresetDialog
 import eu.kanade.tachiyomi.ui.reader.setting.ReaderBottomButton
@@ -25,6 +26,7 @@ import kotlinx.collections.immutable.persistentMapOf
 import kotlinx.collections.immutable.toImmutableMap
 import kotlinx.serialization.Serializable
 import mihon.app.di.globalAppGraph
+import tachiyomi.domain.feature.model.AppFeature
 import tachiyomi.i18n.MR
 import tachiyomi.i18n.kmk.KMR
 import tachiyomi.i18n.sy.SYMR
@@ -224,6 +226,7 @@ data object SettingsReaderRoute : NavKey, SearchableRoute {
 
     @Composable
     private fun getReadingGroup(readerPreferences: ReaderPreferences): Preference.PreferenceGroup {
+        val appFeaturePreferences = remember { globalAppGraph.appFeaturePreferences }
         return Preference.PreferenceGroup(
             title = stringResource(MR.strings.pref_category_reading),
             preferenceItems = persistentListOf(
@@ -248,11 +251,17 @@ data object SettingsReaderRoute : NavKey, SearchableRoute {
                     preference = readerPreferences.chapterCompletionSound(),
                     title = stringResource(KMR.strings.pref_chapter_completion_sound),
                     subtitle = stringResource(KMR.strings.pref_chapter_completion_sound_summary),
+                    dependsOn = PreferenceDependency(
+                        appFeaturePreferences.gate(AppFeature.CHAPTER_COMPLETION_SOUNDS),
+                    ),
                 ),
                 Preference.PreferenceItem.SwitchPreference(
                     preference = readerPreferences.chapterCompletionSoundRandomLocation(),
                     title = stringResource(KMR.strings.pref_chapter_completion_sound_random_location),
                     subtitle = stringResource(KMR.strings.pref_chapter_completion_sound_random_location_summary),
+                    dependsOn = PreferenceDependency(
+                        appFeaturePreferences.gate(AppFeature.CHAPTER_COMPLETION_SOUNDS),
+                    ),
                 ),
                 // KMK <--
             ),

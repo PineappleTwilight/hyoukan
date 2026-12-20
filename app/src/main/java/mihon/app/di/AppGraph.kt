@@ -279,6 +279,9 @@ interface AppGraph : ViewModelGraph {
 
     // Preferences
     val basePreferences: BasePreferences
+    // KMK --> onboarding's feature gates (18+ master + one switch per AppFeature)
+    val appFeaturePreferences: tachiyomi.domain.feature.service.AppFeaturePreferences
+    // KMK <--
     val uiPreferences: UiPreferences
     val readerPreferences: ReaderPreferences
     val networkPreferences: NetworkPreferences

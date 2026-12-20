@@ -24,6 +24,7 @@ import mihon.core.concurrency.AppDispatchersHolder
 import mihon.domain.extension.interactor.GetExtensionStores
 import mihon.domain.extension.model.ContentWarning
 import mihon.domain.extension.model.ExtensionStore
+import mihon.feature.featureflags.allowedNow
 import tachiyomi.core.common.util.system.logcat
 import tachiyomi.domain.source.model.legacyLang
 import uy.kohesive.injekt.injectLazy
@@ -389,7 +390,7 @@ internal object ExtensionLoader {
             appInfo.metaData.getInt(METADATA_NSFW) == 1 -> ContentWarning.NSFW
             else -> ContentWarning.SAFE
         }
-        if (contentWarning !in preferences.enabledContentWarnings().get()) {
+        if (contentWarning !in preferences.enabledContentWarnings().get().allowedNow()) {
             logcat(LogPriority.WARN) { "[ExtInstall] Extension $pkgName with $contentWarning not allowed — returning Error" }
             return attributedError(pkgInfo, "Content warning not allowed: $pkgName")
         }

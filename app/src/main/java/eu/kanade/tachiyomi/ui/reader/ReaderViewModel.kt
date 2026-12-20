@@ -102,6 +102,7 @@ import tachiyomi.domain.chapter.model.ChapterUpdate
 import tachiyomi.domain.chapter.service.applyScanlatorVisibility
 import tachiyomi.domain.chapter.service.getChapterSort
 import tachiyomi.domain.download.service.DownloadPreferences
+import tachiyomi.domain.feature.model.AppFeature
 import tachiyomi.domain.history.interactor.GetNextChapters
 import tachiyomi.domain.history.interactor.UpsertHistory
 import tachiyomi.domain.history.model.HistoryUpdate
@@ -575,7 +576,9 @@ class ReaderViewModel(
         // KMK -->
         // Force player construction so sounds are decoded before the first
         // chapter completes; lazy init on completion would skip playing.
-        if (readerPreferences.chapterCompletionSound().get()) {
+        if (readerPreferences.chapterCompletionSound().get() &&
+            globalAppGraph.appFeaturePreferences.isActive(AppFeature.CHAPTER_COMPLETION_SOUNDS)
+        ) {
             chapterCompleteSoundPlayer
         }
         // KMK <--
@@ -1212,7 +1215,9 @@ class ReaderViewModel(
         if (chapterIdValue != null) chaptersReadThisSession += chapterIdValue
         if (!firstCompletion) return
         // KMK -->
-        val deferBetweenChapters = readerPreferences.chapterCompletionSoundRandomLocation().get() &&
+        val deferBetweenChapters = globalAppGraph.appFeaturePreferences
+            .isActive(AppFeature.CHAPTER_COMPLETION_SOUNDS) &&
+            readerPreferences.chapterCompletionSoundRandomLocation().get() &&
             kotlin.random.Random.nextBoolean()
         // If defer is chosen but there is no next chapter, fall back to immediate playback
         // so the sound is not lost when the manga is finished.

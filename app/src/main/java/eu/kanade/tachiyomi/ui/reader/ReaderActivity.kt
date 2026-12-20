@@ -64,6 +64,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import com.davemorrissey.labs.subscaleview.SubsamplingScaleImageView
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.transition.platform.MaterialContainerTransform
 import com.hippo.unifile.UniFile
 import dev.zacsweers.metro.Inject
@@ -170,6 +171,7 @@ import tachiyomi.core.common.util.lang.launchNonCancellable
 import tachiyomi.core.common.util.lang.withUIContext
 import tachiyomi.core.common.util.system.UrlUtils
 import tachiyomi.core.common.util.system.logcat
+import tachiyomi.domain.feature.model.AppFeature
 import tachiyomi.domain.manga.model.MangaCover
 import tachiyomi.domain.manga.model.asMangaCover
 import tachiyomi.domain.source.service.SourceManager
@@ -1614,6 +1616,22 @@ class ReaderActivity : BaseActivity() {
      * shows `loadingIndicator` over the empty container for exactly this window, so nothing flashes.
      * KMK <--
      */
+    // KMK -->
+    private var bookReaderDisabledDialogShown = false
+
+    /** One dialog, then the reader closes: there is nothing behind it that could render a book. */
+    private fun showBookReaderDisabledDialog() {
+        if (isFinishing || isDestroyed || bookReaderDisabledDialogShown) return
+        bookReaderDisabledDialogShown = true
+        MaterialAlertDialogBuilder(this)
+            .setTitle(stringResource(KMR.strings.book_reader_disabled_title))
+            .setMessage(stringResource(KMR.strings.book_reader_disabled_message))
+            .setPositiveButton(stringResource(MR.strings.action_ok)) { _, _ -> finish() }
+            .setOnCancelListener { finish() }
+            .show()
+    }
+    // KMK <--
+
     private fun updateViewer(force: Boolean = false) {
         val mode = viewModel.getMangaReadingMode()
         val prevViewer = viewModel.state.value.viewer
@@ -1637,6 +1655,16 @@ class ReaderActivity : BaseActivity() {
                     "(chapter=${viewModel.state.value.currentChapter?.chapter?.url ?: "none"}, " +
                     "viewerChapters=${viewModel.state.value.viewerChapters != null})"
             }
+            return
+        }
+        // KMK <--
+        // KMK -->
+        // The book reader is a feature onboarding can turn off, and an EPUB has no other
+        // renderer: say so instead of handing it to a pager that would only draw blank pages.
+        if (viewModel.state.value.currentChapter?.pageLoader is TextPageLoader &&
+            !globalAppGraph.appFeaturePreferences.isActive(AppFeature.BOOK_READER)
+        ) {
+            showBookReaderDisabledDialog()
             return
         }
         // KMK <--

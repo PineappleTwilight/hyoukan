@@ -30,6 +30,7 @@ import eu.kanade.tachiyomi.source.online.HttpSource
 import eu.kanade.tachiyomi.ui.browse.BulkFavoriteViewModel
 import eu.kanade.tachiyomi.ui.browse.source.browse.SourceFilterDialog
 import eu.kanade.tachiyomi.util.system.toast
+import exh.pref.isHentaiActive
 import exh.source.ExhPreferences
 import exh.source.anyIs
 import exh.source.isEhBasedSource
@@ -80,7 +81,7 @@ fun SourceFeedScreen(sourceId: Long) {
     val bulkFavoriteState by bulkFavoriteScreenModel.state.collectAsState()
     val showingFeedOrderScreen = rememberSaveable { mutableStateOf(false) }
 
-    val isHentaiEnabled: Boolean = globalAppGraph.exhPreferences.isHentaiEnabled().get()
+    val isHentaiEnabled: Boolean = globalAppGraph.exhPreferences.isHentaiActive()
     val isConfigurableSource = screenModel.source.anyIs<ConfigurableSource>() ||
         (screenModel.source.isEhBasedSource() && isHentaiEnabled)
 

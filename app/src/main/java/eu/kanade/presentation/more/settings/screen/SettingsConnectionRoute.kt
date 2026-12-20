@@ -42,6 +42,7 @@ import androidx.compose.ui.unit.dp
 import androidx.navigation3.runtime.NavKey
 import dev.icerock.moko.resources.StringResource
 import eu.kanade.presentation.more.settings.Preference
+import eu.kanade.presentation.more.settings.PreferenceDependency
 import eu.kanade.tachiyomi.data.connections.ConnectionsManager
 import eu.kanade.tachiyomi.data.connections.ConnectionsService
 import eu.kanade.tachiyomi.util.system.toast
@@ -52,6 +53,7 @@ import mihon.core.navigation.DiscordLoginRoute
 import mihon.core.navigation.util.LocalBackStack
 import tachiyomi.core.common.util.lang.launchIO
 import tachiyomi.core.common.util.lang.withUIContext
+import tachiyomi.domain.feature.model.AppFeature
 import tachiyomi.i18n.MR
 import tachiyomi.i18n.kmk.KMR
 import tachiyomi.presentation.core.i18n.stringResource
@@ -67,6 +69,7 @@ data object SettingsConnectionRoute : NavKey, SearchableRoute {
     override fun getPreferences(): List<Preference> {
         val backStack = LocalBackStack.current
         val connectionsManager = remember { globalAppGraph.connectionsManager }
+        val appFeaturePreferences = remember { globalAppGraph.appFeaturePreferences }
 
         var dialog by remember { mutableStateOf<Any?>(null) }
         dialog?.run {
@@ -95,6 +98,7 @@ data object SettingsConnectionRoute : NavKey, SearchableRoute {
                             backStack.add(DiscordLoginRoute)
                         },
                         openSettings = { backStack.add(SettingsDiscordRoute) },
+                        dependsOn = PreferenceDependency(appFeaturePreferences.gate(AppFeature.DISCORD_RPC)),
                     ),
                     // KMK -->
                     Preference.PreferenceItem.TextPreference(

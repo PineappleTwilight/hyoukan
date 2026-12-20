@@ -26,6 +26,7 @@ import mihon.core.navigation.util.LocalBackStack
 import mihon.domain.extension.interactor.GetExtensionStoreCountAsFlow
 import mihon.domain.extension.model.ContentWarning
 import tachiyomi.core.common.i18n.stringResource
+import tachiyomi.domain.feature.model.AppFeature
 import tachiyomi.domain.manga.model.ContentRating
 import tachiyomi.i18n.MR
 import tachiyomi.i18n.kmk.KMR
@@ -47,6 +48,7 @@ data object SettingsBrowseRoute : NavKey, SearchableRoute {
         val backStack = LocalBackStack.current
 
         val sourcePreferences = remember { globalAppGraph.sourcePreferences }
+        val appFeaturePreferences = remember { globalAppGraph.appFeaturePreferences }
         val getExtensionStoreCountAsFlow = remember { globalAppGraph.getExtensionStoreCountAsFlow }
 
         val reposCount by getExtensionStoreCountAsFlow().collectAsState(0)
@@ -102,6 +104,7 @@ data object SettingsBrowseRoute : NavKey, SearchableRoute {
                         preference = uiPreferences.showSequelPrequel(),
                         title = stringResource(KMR.strings.pref_sequel_prequel),
                         subtitle = stringResource(KMR.strings.pref_sequel_prequel_summary),
+                        dependsOn = PreferenceDependency(appFeaturePreferences.gate(AppFeature.SEQUEL_PREQUEL)),
                     ),
                     // KMK <--
                     run {
@@ -183,6 +186,7 @@ data object SettingsBrowseRoute : NavKey, SearchableRoute {
                             .associate { it to stringResource(it.labelRes) }
                             .toImmutableMap(),
                         title = stringResource(MR.strings.pref_allowed_content_warnings),
+                        dependsOn = PreferenceDependency(appFeaturePreferences.gate(AppFeature.NSFW_EXTENSION_CONTENT)),
                         onValueChanged = { newValue ->
                             // KMK -->
                             val added = newValue - sourcePreferences.enabledContentWarnings().get()
@@ -207,6 +211,7 @@ data object SettingsBrowseRoute : NavKey, SearchableRoute {
                             ContentRating.Adults to stringResource(MR.strings.content_rating_adults),
                         ).toImmutableMap(),
                         title = stringResource(MR.strings.pref_max_content_rating),
+                        dependsOn = PreferenceDependency(appFeaturePreferences.gate(AppFeature.NSFW_EXTENSION_CONTENT)),
                         onValueChanged = { newValue ->
                             if (newValue > sourcePreferences.maxContentRating().get()) {
                                 (context as FragmentActivity).authenticate(

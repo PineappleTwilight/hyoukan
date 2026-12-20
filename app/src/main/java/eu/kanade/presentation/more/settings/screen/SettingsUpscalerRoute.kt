@@ -34,6 +34,7 @@ import kotlinx.serialization.Serializable
 import mihon.app.di.globalAppGraph
 import tachiyomi.core.common.i18n.stringResource
 import tachiyomi.domain.category.model.Category
+import tachiyomi.domain.feature.model.AppFeature
 import tachiyomi.i18n.MR
 import tachiyomi.i18n.kmk.KMR
 import tachiyomi.presentation.core.i18n.stringResource
@@ -54,6 +55,9 @@ import androidx.compose.runtime.collectAsState as flowCollectAsState
  */
 @Serializable
 data object SettingsUpscalerRoute : NavKey, SearchableRoute {
+    override fun isEnabled(): Boolean =
+        globalAppGraph.appFeaturePreferences.isActive(AppFeature.UPSCALING)
+
     @ReadOnlyComposable
     @Composable
     override fun getTitleRes() = KMR.strings.pref_upscale_title

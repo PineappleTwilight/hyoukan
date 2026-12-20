@@ -32,6 +32,8 @@ import mtl.store.DiskPageStore
 import okhttp3.OkHttpClient
 import tachiyomi.core.common.preference.Preference
 import tachiyomi.core.common.preference.PreferenceStore
+import tachiyomi.domain.feature.model.AppFeature
+import tachiyomi.domain.feature.service.AppFeaturePreferences
 import java.io.File
 
 // KMK --> App-side adapters for the MTL spine: thin, one-to-one mappings from the app's
@@ -48,12 +50,15 @@ import java.io.File
 /** Live source of [MtlConfig] values from the translation preferences. */
 class PrefsConfigSource(
     private val prefs: TranslationPreferences,
+    private val appFeaturePreferences: AppFeaturePreferences,
 ) : ConfigSource {
 
     override fun current(): MtlConfig {
         val prompt = prefs.promptPolicy()
         return MtlConfig(
-            enabled = prefs.enabled().get(),
+            // The onboarding feature gate is a layer: the stored switch is untouched, so turning
+            // MTL back on restores the reader's own choice.
+            enabled = prefs.enabled().get() && appFeaturePreferences.isActive(AppFeature.MTL),
             sourceLang = "JA", // the old pipeline never had a source-language preference
             targetLang = prefs.targetLang().get(),
             longPageSlicingEnabled = prefs.longPageSlicingEnabled().get(),
@@ -260,12 +265,13 @@ object MtlBindings {
         client: OkHttpClient,
         components: MtlComponents,
         pageStore: DiskPageStore,
+        appFeaturePreferences: AppFeaturePreferences,
     ): MtlBootstrap {
         val parentScope = CoroutineScope(SupervisorJob() + AppDispatchersHolder.get().default)
         val codec = mtl.provider.AndroidCodec()
         return MtlBootstrap(
             parentScope = parentScope,
-            configSource = PrefsConfigSource(prefs),
+            configSource = PrefsConfigSource(prefs, appFeaturePreferences),
             policySource = PrefsPolicySource(prefs),
             toggles = PrefsPerMangaToggles(perMangaStore),
             gates = PrefsPrivacyGates(preferenceStore),

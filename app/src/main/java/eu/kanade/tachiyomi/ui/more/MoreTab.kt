@@ -45,6 +45,8 @@ import mihon.core.navigation.util.LocalBackStack
 import mihon.core.navigation.util.LocalTopLevelBackStack
 import mihon.presentation.core.util.isTabletUi
 import tachiyomi.core.common.util.lang.launchIO
+import tachiyomi.domain.feature.model.AppFeature
+import tachiyomi.domain.feature.service.AppFeaturePreferences
 
 @Composable
 fun MoreTab() {
@@ -102,6 +104,9 @@ class MoreViewModel(
     // SY -->
     uiPreferences: UiPreferences,
     // SY <--
+    // KMK -->
+    private val appFeaturePreferences: AppFeaturePreferences,
+    // KMK <--
 ) : ViewModel() {
 
     var downloadedOnly by preferences.downloadedOnly().asState(viewModelScope)
@@ -113,15 +118,21 @@ class MoreViewModel(
         uiPreferences.discoveryNavModeFlow(),
     ) { order, hidden, mode ->
         // A forced-hidden tab is only a More row when its screen lives there; Discovery in
-        // the classic layout is a tab of the Sources page instead.
-        order.filter { it in hidden && NavTabPolicy.isListedInMore(it, mode) }
+        // the classic layout is a tab of the Sources page instead. A feature the onboarding
+        // gate turned off is not offered anywhere, More included.
+        order.filter {
+            it in hidden &&
+                NavTabPolicy.isListedInMore(it, mode) &&
+                (it != NavTabId.DISCOVERY || appFeaturePreferences.isActive(AppFeature.DISCOVERY))
+        }
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5_000),
         initialValue = uiPreferences.getOrderedNavTabs()
             .filter {
                 it in uiPreferences.getHiddenNavTabs() &&
-                    NavTabPolicy.isListedInMore(it, uiPreferences.discoveryNavMode())
+                    NavTabPolicy.isListedInMore(it, uiPreferences.discoveryNavMode()) &&
+                    (it != NavTabId.DISCOVERY || appFeaturePreferences.isActive(AppFeature.DISCOVERY))
             },
     )
 

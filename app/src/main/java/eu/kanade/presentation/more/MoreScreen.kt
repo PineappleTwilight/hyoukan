@@ -46,6 +46,7 @@ import eu.kanade.tachiyomi.R
 import eu.kanade.tachiyomi.ui.more.DownloadQueueState
 import eu.kanade.tachiyomi.util.system.openInBrowser
 import exh.pref.DelegateSourcePreferences
+import exh.pref.isHentaiFeatureAvailable
 import exh.source.ExhPreferences
 import mihon.app.di.globalAppGraph
 import tachiyomi.core.common.Constants
@@ -192,7 +193,11 @@ fun MoreScreen(
                 )
             }
             // SY -->
-            if (exhPreferences.isHentaiEnabled().get() || delegateSourcePreferences.delegateSources().get()) {
+            // The 18+ gate hides batch add even when delegated sources are on: it adds E-H
+            // galleries, so it is an adult surface regardless of which source is delegated.
+            if (exhPreferences.isHentaiFeatureAvailable() &&
+                (exhPreferences.isHentaiEnabled().get() || delegateSourcePreferences.delegateSources().get())
+            ) {
                 item {
                     TextPreferenceWidget(
                         title = stringResource(SYMR.strings.eh_batch_add),

@@ -66,6 +66,8 @@ import eu.kanade.domain.base.BasePreferences
 import eu.kanade.domain.connections.service.ConnectionsPreferences
 import eu.kanade.domain.source.interactor.GetIncognitoState
 import eu.kanade.domain.sync.SyncPreferences
+import eu.kanade.domain.ui.model.NavTabId
+import eu.kanade.domain.ui.model.NavTabPolicy
 import eu.kanade.presentation.browse.ExtensionErrorConfirm
 import eu.kanade.presentation.browse.ExtensionErrorDisableSystemDialog
 import eu.kanade.presentation.browse.ExtensionErrorReportDialog
@@ -150,6 +152,7 @@ import tachiyomi.core.common.preference.Preference
 import tachiyomi.core.common.util.lang.launchIO
 import tachiyomi.core.common.util.system.logcat
 import tachiyomi.domain.backup.service.BackupPreferences
+import tachiyomi.domain.feature.model.AppFeature
 import tachiyomi.domain.library.service.LibraryPreferences
 import tachiyomi.domain.release.interactor.GetApplicationRelease
 import tachiyomi.i18n.MR
@@ -322,7 +325,18 @@ class MainActivity : BaseActivity() {
 
             val backStack = rememberNavBackStack(HomeRoute)
             val initialTab = remember {
-                globalAppGraph.uiPreferences.resolveStartNavTab().toTopLevelRoute()
+                val resolved = globalAppGraph.uiPreferences.resolveStartNavTab()
+                // A start tab for a feature the onboarding gate turned off falls back like any
+                // other unavailable tab.
+                val effective = if (globalAppGraph.appFeaturePreferences.isActive(AppFeature.DISCOVERY)) {
+                    resolved
+                } else {
+                    NavTabPolicy.resolveStartTab(
+                        resolved,
+                        globalAppGraph.uiPreferences.getVisibleNavTabs().filterNot { it == NavTabId.DISCOVERY },
+                    )
+                }
+                effective.toTopLevelRoute()
             }
             val topLevelBackStack = rememberTopLevelBackStack(initialTab)
             val twoPaneStrategy = rememberTwoPaneSettingsSceneStrategy<NavKey>()
@@ -530,6 +544,19 @@ class MainActivity : BaseActivity() {
                             }
                         }.launchIn(this)
                     // <-- AM (DISCORD)
+                    // KMK --> The onboarding feature gate owns Discord RPC as well: turning it
+                    // off stops a presence that is already running, and turning it back on
+                    // restarts one the user had enabled.
+                    globalAppGraph.appFeaturePreferences.gate(AppFeature.DISCORD_RPC).changes()
+                        .drop(1)
+                        .onEach { active ->
+                            if (!active) {
+                                DiscordRPCService.stop(this@MainActivity.applicationContext, 0L)
+                            } else if (connectionsPreferences.enableDiscordRPC().get()) {
+                                DiscordRPCService.start(this@MainActivity.applicationContext)
+                            }
+                        }.launchIn(this)
+                    // KMK <--
                 }
 
                 HandleOnNewIntent(

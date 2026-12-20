@@ -43,6 +43,7 @@ import mihon.app.di.globalAppGraph
 import mihon.core.navigation.util.LocalBackStack
 import tachiyomi.core.common.preference.PreferenceStore
 import tachiyomi.domain.category.interactor.GetCategories
+import tachiyomi.domain.feature.model.AppFeature
 import tachiyomi.i18n.MR
 import tachiyomi.i18n.kmk.KMR
 import tachiyomi.presentation.core.components.material.padding
@@ -50,6 +51,9 @@ import tachiyomi.presentation.core.i18n.stringResource
 
 @Serializable
 data object SettingsDiscordRoute : NavKey, SearchableRoute {
+    override fun isEnabled(): Boolean =
+        globalAppGraph.appFeaturePreferences.isActive(AppFeature.DISCORD_RPC)
+
     @Suppress("unused")
     @ReadOnlyComposable
     @Composable

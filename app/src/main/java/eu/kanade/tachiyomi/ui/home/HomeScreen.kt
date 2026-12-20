@@ -88,9 +88,11 @@ import mihon.core.navigation.util.LocalBackStack
 import mihon.core.navigation.util.LocalTopLevelBackStack
 import mihon.core.navigation.util.TabOptions
 import mihon.core.navigation.util.TopLevelBackStack
+import mihon.feature.featureflags.isActiveNow
 import mihon.presentation.core.util.isTabletUi
 import soup.compose.material.motion.animation.materialFadeThroughIn
 import soup.compose.material.motion.animation.materialFadeThroughOut
+import tachiyomi.domain.feature.model.AppFeature
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.components.material.FloatingNavigationBar
 import tachiyomi.presentation.core.components.material.FloatingNavigationBarItem
@@ -225,8 +227,12 @@ fun HomeScreen() {
     val orderedTabs by uiPreferences.navTabOrderFlow().collectAsState(initial = uiPreferences.getOrderedNavTabs())
     val hiddenTabs by uiPreferences.hiddenNavTabsFlow().collectAsState(initial = uiPreferences.getHiddenNavTabs())
     val discoveryMode by uiPreferences.discoveryNavModeFlow().collectAsState(initial = uiPreferences.discoveryNavMode())
-    val visibleTabs = remember(orderedTabs, hiddenTabs, discoveryMode) {
-        NavTabPolicy.visibleTabs(orderedTabs, hiddenTabs, discoveryMode).map { it.toTopLevelRoute() }
+    // The onboarding feature gate can remove Discovery from navigation entirely.
+    val discoveryAvailable = AppFeature.DISCOVERY.isActiveNow()
+    val visibleTabs = remember(orderedTabs, hiddenTabs, discoveryMode, discoveryAvailable) {
+        NavTabPolicy.visibleTabs(orderedTabs, hiddenTabs, discoveryMode)
+            .filterNot { !discoveryAvailable && it == NavTabId.DISCOVERY }
+            .map { it.toTopLevelRoute() }
     }
     val autoHideOnScroll by remember {
         globalAppGraph.uiPreferences.navBarAutoHideOnScroll().asState(scope)

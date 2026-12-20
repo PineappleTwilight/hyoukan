@@ -66,7 +66,9 @@ import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.launch
 import logcat.LogPriority
 import mihon.app.di.appGraph
+import mihon.feature.featureflags.isActiveNow
 import tachiyomi.core.common.util.system.logcat
+import tachiyomi.domain.feature.model.AppFeature
 import tachiyomi.domain.manga.model.Manga
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.components.material.Scaffold
@@ -104,7 +106,7 @@ fun MangaCoverDialog(
     LaunchedEffect(Unit) {
         webGpuAvailable = runCatching { WebGpuRenderer.isAvailable }.getOrDefault(false)
     }
-    val useNewRenderer = wantsNewRenderer && webGpuAvailable
+    val useNewRenderer = wantsNewRenderer && webGpuAvailable && AppFeature.WEBGPU_READER.isActiveNow()
     // KMK <--
     // Mihon <--
     Dialog(

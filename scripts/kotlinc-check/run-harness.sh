@@ -120,6 +120,13 @@ for MAIN in "$HARNESS_DIR"/*Harness.kt; do
             "$REPO_ROOT/scripts/kotlinc-check/stubs/tachiyomi/i18n/KMR.kt"
         )
     fi
+    # The onboarding feature gates: the one rule deciding whether a feature is active.
+    if [ "$NAME" = "AppFeaturePolicyHarness" ]; then
+        SOURCES=(
+            "$REPO_ROOT/domain/src/main/java/tachiyomi/domain/feature/model/AppFeature.kt"
+            "$REPO_ROOT/domain/src/main/java/tachiyomi/domain/feature/service/AppFeaturePolicy.kt"
+        )
+    fi
     # The Discovery tab's tracker/section selection and pinned-source rule are pure policy, and
     # its filter presets are a stored line format that has to round-trip.
     if [ "$NAME" = "DiscoveryPolicyHarness" ]; then

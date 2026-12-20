@@ -7,6 +7,8 @@ import eu.kanade.tachiyomi.R
 import eu.kanade.tachiyomi.ui.reader.setting.ReaderPreferences
 import logcat.LogPriority
 import logcat.logcat
+import mihon.app.di.globalAppGraph
+import tachiyomi.domain.feature.model.AppFeature
 import java.io.File
 import kotlin.random.Random
 
@@ -133,6 +135,11 @@ class ChapterCompleteSoundPlayer(
 
     fun playChapterCompleteSound() {
         if (!readerPreferences.chapterCompletionSound().get()) {
+            return
+        }
+        // The onboarding 18+ gate is a layer over the switch above: turning it off silences the
+        // sound without clearing the reader's own choice.
+        if (!globalAppGraph.appFeaturePreferences.isActive(AppFeature.CHAPTER_COMPLETION_SOUNDS)) {
             return
         }
 

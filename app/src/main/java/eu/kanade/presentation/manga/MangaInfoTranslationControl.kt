@@ -25,6 +25,8 @@ import androidx.compose.ui.unit.dp
 import eu.kanade.tachiyomi.ui.manga.MangaInfoErrorKind
 import eu.kanade.tachiyomi.ui.manga.MangaInfoUiState
 import mihon.app.di.globalAppGraph
+import mihon.feature.featureflags.isActiveNow
+import tachiyomi.domain.feature.model.AppFeature
 import tachiyomi.domain.manga.model.Manga
 import tachiyomi.i18n.kmk.KMR
 import tachiyomi.presentation.core.i18n.stringResource
@@ -42,8 +44,9 @@ fun TranslateMangaToggle(manga: tachiyomi.domain.manga.model.Manga) {
     val incognito by preferenceStore.getBoolean(tachiyomi.core.common.preference.Preference.appStateKey("incognito_mode"), false).collectAsState()
     val censor by preferenceStore.getBoolean("pref_censor_lewd_manga", false).collectAsState()
     val isGated = manager.isGated() && (incognito || censor)
-    // When global MTL is off, hide the per-manga toggle entirely.
-    if (!globalEnabled) return
+    // When global MTL is off - or onboarding turned the whole feature off - hide the per-manga
+    // toggle entirely.
+    if (!globalEnabled || !AppFeature.MTL.isActiveNow()) return
     val subtitle = if (isGated) {
         stringResource(tachiyomi.i18n.kmk.KMR.strings.pref_yakuyomi_enabled_summary)
     } else {
@@ -103,6 +106,8 @@ fun MangaInfoTranslationControl(
     onReset: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    // The onboarding gate can remove translation entirely.
+    if (!AppFeature.MTL.isActiveNow()) return
     when (uiState) {
         MangaInfoUiState.Unresolved -> Unit
         MangaInfoUiState.Hidden -> Unit

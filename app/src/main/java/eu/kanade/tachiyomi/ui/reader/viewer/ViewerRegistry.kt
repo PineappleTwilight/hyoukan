@@ -18,6 +18,7 @@ import logcat.LogPriority
 import logcat.LogPriority.DEBUG
 import mihon.app.di.globalAppGraph
 import tachiyomi.core.common.util.system.logcat
+import tachiyomi.domain.feature.model.AppFeature
 
 /**
  * Pluggable factory for [Viewer] implementations.
@@ -165,7 +166,10 @@ private object WebGpuProvider : ViewerProvider {
         // high-quality and paged-only toggles are the only preference gates.
         // KMK <--
         val basePreferences = globalAppGraph.basePreferences
-        val wantsHighQuality = basePreferences.highQualityRenderer().get()
+        // The onboarding feature gate is a layer over the stored switch; with it off the
+        // standard viewers handle every mode.
+        val wantsHighQuality = basePreferences.highQualityRenderer().get() &&
+            globalAppGraph.appFeaturePreferences.isActive(AppFeature.WEBGPU_READER)
         val pagedOnly = basePreferences.webGpuPagedOnly().get()
         // KMK --> Diagnostic only: a session that gave up on its GPU device (or died natively
         // before it could close) leaves a marker; consuming it here writes the previous session's

@@ -52,6 +52,7 @@ import tachiyomi.core.common.util.lang.withUIContext
 import tachiyomi.core.common.util.system.ImageUtil
 import tachiyomi.core.common.util.system.logcat
 import tachiyomi.domain.download.service.DownloadPreferences
+import tachiyomi.domain.feature.model.AppFeature
 import tachiyomi.domain.library.service.LibraryPreferences
 import tachiyomi.domain.release.service.AppUpdatePolicy
 import tachiyomi.i18n.MR
@@ -366,6 +367,7 @@ data object SettingsAdvancedRoute : NavKey, SearchableRoute {
         // KMK <--
     ): Preference.PreferenceGroup {
         val context = LocalContext.current
+        val appFeaturePreferences = remember { globalAppGraph.appFeaturePreferences }
         val chooseColorProfile = rememberLauncherForActivityResult(
             contract = ActivityResultContracts.OpenDocument(),
         ) { uri ->
@@ -411,17 +413,20 @@ data object SettingsAdvancedRoute : NavKey, SearchableRoute {
                     // preference, with no "temporarily unavailable" state to explain.
                     subtitle = stringResource(MR.strings.pref_high_quality_renderer_summary),
                     // KMK <--
+                    dependsOn = PreferenceDependency(appFeaturePreferences.gate(AppFeature.WEBGPU_READER)),
                 ),
                 // KMK -->
                 Preference.PreferenceItem.SwitchPreference(
                     preference = basePreferences.webGpuPagedOnly(),
                     title = stringResource(KMR.strings.pref_webgpu_paged_only),
                     subtitle = stringResource(KMR.strings.pref_webgpu_paged_only_summary),
+                    dependsOn = PreferenceDependency(appFeaturePreferences.gate(AppFeature.WEBGPU_READER)),
                 ),
                 Preference.PreferenceItem.SwitchPreference(
                     preference = basePreferences.webGpuTileCache(),
                     title = stringResource(KMR.strings.pref_webgpu_tile_cache),
                     subtitle = stringResource(KMR.strings.pref_webgpu_tile_cache_summary),
+                    dependsOn = PreferenceDependency(appFeaturePreferences.gate(AppFeature.WEBGPU_READER)),
                 ),
                 Preference.PreferenceItem.SwitchPreference(
                     preference = readerPreferences.dualPageMatchHeights(),

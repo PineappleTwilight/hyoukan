@@ -62,6 +62,7 @@ import tachiyomi.core.common.i18n.stringResource
 import tachiyomi.core.common.util.lang.launchNonCancellable
 import tachiyomi.core.common.util.lang.withUIContext
 import tachiyomi.core.common.util.system.logcat
+import tachiyomi.domain.feature.model.AppFeature
 import tachiyomi.i18n.MR
 import tachiyomi.i18n.kmk.KMR
 import tachiyomi.i18n.sy.SYMR
@@ -464,6 +465,7 @@ internal fun getDeveloperToolsGroup(): Preference.PreferenceGroup {
     val backStack = LocalBackStack.current
     val sourcePreferences = remember { globalAppGraph.sourcePreferences }
     val exhPreferences = remember { globalAppGraph.exhPreferences }
+    val appFeaturePreferences = remember { globalAppGraph.appFeaturePreferences }
     val securityPreferences = remember { globalAppGraph.securityPreferences }
     // KMK -->
     val delegateSourcePreferences = remember { globalAppGraph.delegateSourcePreferences }
@@ -475,6 +477,7 @@ internal fun getDeveloperToolsGroup(): Preference.PreferenceGroup {
                 preference = exhPreferences.isHentaiEnabled(),
                 title = stringResource(SYMR.strings.toggle_hentai_features),
                 subtitle = stringResource(SYMR.strings.toggle_hentai_features_summary),
+                dependsOn = PreferenceDependency(appFeaturePreferences.gate(AppFeature.EHENTAI)),
                 onValueChanged = {
                     true
                 },
@@ -497,6 +500,9 @@ internal fun getDeveloperToolsGroup(): Preference.PreferenceGroup {
                 preference = sourcePreferences.extensionErrorTextEnabled(),
                 title = stringResource(KMR.strings.ext_error_text_enabled),
                 subtitle = stringResource(KMR.strings.ext_error_text_enabled_summary),
+                dependsOn = PreferenceDependency(
+                    appFeaturePreferences.gate(AppFeature.EXTENSION_ERROR_REPORTING),
+                ),
             ),
             Preference.PreferenceItem.SwitchPreference(
                 // KMK --> The switch the app was left without after the delegated sources were
@@ -510,6 +516,7 @@ internal fun getDeveloperToolsGroup(): Preference.PreferenceGroup {
                     stringResource(MR.strings.app_name),
                     "Komga",
                 ),
+                dependsOn = PreferenceDependency(appFeaturePreferences.gate(AppFeature.KOMGA)),
             ),
             // KMK <--
             Preference.PreferenceItem.ListPreference(
@@ -523,6 +530,7 @@ internal fun getDeveloperToolsGroup(): Preference.PreferenceGroup {
                 }.toMap().toImmutableMap(),
                 title = stringResource(SYMR.strings.log_level),
                 subtitle = stringResource(SYMR.strings.log_level_summary),
+                dependsOn = PreferenceDependency(appFeaturePreferences.gate(AppFeature.EHENTAI)),
             ),
             run {
                 var enableEncryptDatabase by rememberSaveable { mutableStateOf(false) }

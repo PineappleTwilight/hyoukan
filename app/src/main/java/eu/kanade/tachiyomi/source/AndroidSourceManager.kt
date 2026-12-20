@@ -12,11 +12,14 @@ import eu.kanade.domain.source.service.SourcePreferences
 import eu.kanade.tachiyomi.data.download.DownloadManager
 import eu.kanade.tachiyomi.data.novel.NovelPluginSource
 import eu.kanade.tachiyomi.extension.ExtensionManager
+import eu.kanade.tachiyomi.extension.model.Extension
 import eu.kanade.tachiyomi.source.online.HttpSource
 import eu.kanade.tachiyomi.source.online.all.EHentai
 import eu.kanade.tachiyomi.source.online.all.MergedSource
 import eu.kanade.tachiyomi.source.online.all.komga.Komga
 import exh.log.xLogD
+import exh.pref.isHentaiActiveFlow
+import exh.pref.shouldHideEhExtension
 import exh.source.BlacklistedSources
 import exh.source.EHENTAI_EXT_SOURCES
 import exh.source.EXHENTAI_EXT_SOURCES
@@ -37,6 +40,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import mihon.app.di.globalAppGraph
+import tachiyomi.domain.feature.model.AppFeature
 import tachiyomi.domain.manga.interactor.GetMergedReferencesById
 import tachiyomi.domain.source.model.StubSource
 import tachiyomi.domain.source.repository.StubSourceRepository
@@ -50,6 +54,22 @@ import java.util.concurrent.ConcurrentHashMap
  * name so a build of the extension that renames the class still delegates.
  */
 private const val KOMGA_EXTENSION_PACKAGE = "eu.kanade.tachiyomi.extension.all.komga"
+// KMK <--
+
+// KMK -->
+/**
+ * Everything whose change rebuilds [AndroidSourceManager]'s source map.
+ *
+ * A named shape rather than nested pairs so the collect body stays readable. [komgaEnabled] rides
+ * here because Komga is a built-in source and a delegation target, not an extension, so it has no
+ * presence in the extension flow.
+ */
+private data class SourceMapInputs(
+    val extensions: List<Extension.Installed>,
+    val enableExhentai: Boolean = false,
+    val isHentaiEnabled: Boolean = true,
+    val komgaEnabled: Boolean = true,
+)
 // KMK <--
 
 @Inject
@@ -97,22 +117,30 @@ class AndroidSourceManager(
             extensionManager.installedExtensionsFlow
                 // SY -->
                 .combine(exhPreferences.enableExhentai().changes()) { extensions, enableExhentai ->
-                    extensions to enableExhentai
+                    SourceMapInputs(extensions = extensions, enableExhentai = enableExhentai)
                 }
                 // KMK -->
-                .combine(
-                    exhPreferences.isHentaiEnabled().changes(),
-                ) { (a, b), c -> Triple(a, b, c) }
+                // The 18+ gate rides along with the hentai switch, and the Komga gate with it, so
+                // changing either in onboarding rebuilds the source map instead of waiting for a
+                // restart.
+                .combine(exhPreferences.isHentaiActiveFlow()) { inputs, isHentaiEnabled ->
+                    inputs.copy(isHentaiEnabled = isHentaiEnabled)
+                }
+                .combine(globalAppGraph.appFeaturePreferences.gate(AppFeature.KOMGA).changes()) { inputs, komgaEnabled ->
+                    inputs.copy(komgaEnabled = komgaEnabled)
+                }
                 // KMK <--
                 // SY <--
                 // KMK --> Installed novel plugins (#104): importing or deleting one rebuilds the
                 // source map through this flow, so no restart is needed.
-                .combine(globalAppGraph.novelPluginRepository.plugins) { triple, plugins ->
-                    triple to plugins
+                .combine(globalAppGraph.novelPluginRepository.plugins) { inputs, plugins ->
+                    inputs to plugins
                 }
                 // KMK <--
-                .collectLatest { (triple, novelPlugins) ->
-                    val (extensions, enableExhentai, isHentaiEnabled) = triple
+                .collectLatest { (inputs, novelPlugins) ->
+                    val extensions = inputs.extensions
+                    val enableExhentai = inputs.enableExhentai
+                    val isHentaiEnabled = inputs.isHentaiEnabled
                     // KMK -->
                     try {
                         // KMK <--
@@ -155,10 +183,13 @@ class AndroidSourceManager(
                             put(MERGED_SOURCE_ID, MergedSource())
                             // SY <--
                             // KMK --> Baked-in Komga server source: browse + read, EPUB chapters
-                            // land in the book reader. Registered unconditionally — an unconfigured
-                            // instance shows "Set the server address" on first browse, which is the
-                            // same answer every other self-hosted source gives.
-                            put(KOMGA_SOURCE_ID, Komga(context, KOMGA_SOURCE_ID))
+                            // land in the book reader. When the onboarding feature gate is off the
+                            // built-in and the Keiyoushi extension are both left out of the map
+                            // (see below); their library entries stay in the database and come
+                            // back when it is turned on again.
+                            if (inputs.komgaEnabled) {
+                                put(KOMGA_SOURCE_ID, Komga(context, KOMGA_SOURCE_ID))
+                            }
                             // KMK <--
                             // KMK --> User-installed novel plugins (#104). Their ids come from a
                             // range no extension uses; a deleted plugin leaves a stub behind so
@@ -171,21 +202,27 @@ class AndroidSourceManager(
                             // KMK <--
                         }
                         // KMK -->
-                        extensions.forEach { extension ->
-                            extension.sources.filterIsInstance<Source>()
-                                .mapNotNull {
-                                    try {
-                                        it.toInternalSource(isHentaiEnabled)
-                                    } catch (e: Throwable) {
-                                        xLogD("Failed to internalize source from extension: %s", e.message)
-                                        null
+                        extensions
+                            // KMK --> The Komga feature owns both the built-in source and the
+                            // Keiyoushi extension it can delegate to, so off means neither
+                            // appears. Library rows stay until it is turned back on.
+                            .filter { inputs.komgaEnabled || it.pkgName != KOMGA_EXTENSION_PACKAGE }
+                            // KMK <--
+                            .forEach { extension ->
+                                extension.sources.filterIsInstance<Source>()
+                                    .mapNotNull {
+                                        try {
+                                            it.toInternalSource(exhPreferences.shouldHideEhExtension())
+                                        } catch (e: Throwable) {
+                                            xLogD("Failed to internalize source from extension: %s", e.message)
+                                            null
+                                        }
                                     }
-                                }
-                                .forEach {
-                                    mutableMap[it.id] = it
-                                    registerStubSource(StubSource.from(it))
-                                }
-                        }
+                                    .forEach {
+                                        mutableMap[it.id] = it
+                                        registerStubSource(StubSource.from(it))
+                                    }
+                            }
                         // KMK <--
                         sourcesMapFlow.value = mutableMap
                     } catch (e: Throwable) {
@@ -212,7 +249,7 @@ class AndroidSourceManager(
 
     private fun Source?.toInternalSource(
         // KMK -->
-        isHentaiEnabled: Boolean,
+        hideEhExtension: Boolean,
         // KMK <--
     ): Source? {
         // KMK -->
@@ -221,7 +258,7 @@ class AndroidSourceManager(
         // EXH -->
         return if (
             // KMK -->
-            isHentaiEnabled &&
+            hideEhExtension &&
             // KMK <--
             src.id in BlacklistedSources.BLACKLISTED_EXT_SOURCES
         ) {
