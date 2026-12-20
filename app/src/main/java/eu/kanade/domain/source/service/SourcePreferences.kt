@@ -5,6 +5,7 @@ import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
 import eu.kanade.domain.base.BasePreferences
 import eu.kanade.domain.source.interactor.SetMigrateSorting
+import eu.kanade.tachiyomi.extension.ExtensionErrorReport
 import eu.kanade.tachiyomi.ui.browse.source.globalsearch.SourceFilter
 import eu.kanade.tachiyomi.util.system.LocaleHelper
 import kotlinx.serialization.builtins.ListSerializer
@@ -129,6 +130,42 @@ class SourcePreferences(
     fun extensionErrorPromptsSuppressed() = preferenceStore.getStringSet(
         Preference.appStateKey("extension_error_prompts_suppressed"),
         emptySet(),
+    )
+
+    /**
+     * Recorded extension failures, oldest first, so the extensions list still explains a broken
+     * source after a restart. App state rather than a backed-up preference: it describes this
+     * install's current trouble, not something the user chose.
+     *
+     * JSON for the same reason as [sourceHealthRecords] - the shape grows with the feature and a
+     * handful of rows does not warrant a table - and a malformed value decodes to empty instead of
+     * crashing the extensions tab.
+     */
+    fun extensionErrorEntries() = preferenceStore.getObjectFromString(
+        Preference.appStateKey("extension_error_entries"),
+        emptyList(),
+        serializer = { reports ->
+            Json.encodeToString(ListSerializer(ExtensionErrorReport.serializer()), reports)
+        },
+        deserializer = { raw ->
+            runCatching {
+                Json.decodeFromString(ListSerializer(ExtensionErrorReport.serializer()), raw)
+            }.getOrDefault(emptyList())
+        },
+    )
+
+    /** Prompts still waiting to be shown, persisted so a restart does not drop one. */
+    fun extensionErrorPromptQueue() = preferenceStore.getObjectFromString(
+        Preference.appStateKey("extension_error_prompt_queue"),
+        emptyList(),
+        serializer = { reports ->
+            Json.encodeToString(ListSerializer(ExtensionErrorReport.serializer()), reports)
+        },
+        deserializer = { raw ->
+            runCatching {
+                Json.decodeFromString(ListSerializer(ExtensionErrorReport.serializer()), raw)
+            }.getOrDefault(emptyList())
+        },
     )
 
     /**

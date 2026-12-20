@@ -12,5 +12,10 @@ files moved. See .github/scripts/release_notes.py.
 
 ### Improve
 - The Discovery detail sheet's primary action is now labelled **Search Across Sources**: it opens a Global Search across your pinned sources instead of suggesting the entry is added directly.
+- Extension error popups now queue instead of silently dropping a report while another popup is open, and the same failure no longer re-prompts just because its message contains a different URL, request id or timeout.
+- "Don't show again" only marks a failure as seen once you confirm it, and one source recovering no longer hides a different broken source of the same extension.
+
+### Fix
+- Recorded extension errors and pending error popups now survive an app restart, and state left over from a version you updated or uninstalled is dropped instead of lingering.
 
 ### Fix

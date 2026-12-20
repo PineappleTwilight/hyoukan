@@ -782,11 +782,15 @@ class MainActivity : BaseActivity() {
                 onOk = reporter::dismissPrompt,
                 onDontShowAgain = {
                     confirm = ExtensionErrorConfirm.Suppress(current)
-                    reporter.dismissPrompt()
+                    // Not dismissPrompt(): the answer is still undecided, so the failure must not
+                    // be marked as seen until the confirmation is accepted.
+                    reporter.beginSuppress(current)
                 },
                 onDisableSystem = {
                     confirm = ExtensionErrorConfirm.DisableSystem
-                    reporter.dismissPrompt()
+                    // Same as the suppression path: the prompt is withdrawn while the user is
+                    // still deciding, so a cancelled confirmation must not count as seen.
+                    reporter.beginSuppress(current)
                 },
                 onSearchGitHub = { url -> context.openExtensionRepoLink(url) },
                 onCopyReport = { context.copyExtensionErrorToClipboard(current) },

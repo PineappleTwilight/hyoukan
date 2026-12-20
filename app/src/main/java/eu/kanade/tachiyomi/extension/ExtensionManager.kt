@@ -174,8 +174,9 @@ class ExtensionManager(
      * Loads and registers the installed extensions.
      */
     private suspend fun initExtensions() {
+        var installedVersions: Map<String, Long>? = null
         try {
-            loadAndRegisterExtensions()
+            installedVersions = loadAndRegisterExtensions()
         } catch (e: CancellationException) {
             throw e
         } catch (e: Throwable) {
@@ -183,11 +184,17 @@ class ExtensionManager(
             // on a flag that was never set. A failed load must still complete.
             logcat(LogPriority.ERROR, e) { "[ExtInstall] initExtensions: extension load failed" }
         } finally {
+            // Also publishes a restored prompt. With a failed load the map is empty and nothing
+            // is pruned, because no extension is known to be gone.
+            errorReporter.reconcile(
+                installedVersions ?: emptyMap(),
+                dropMissing = installedVersions != null,
+            )
             _isInitialized.value = true
         }
     }
 
-    private suspend fun loadAndRegisterExtensions() {
+    private suspend fun loadAndRegisterExtensions(): Map<String, Long> {
         logcat(LogPriority.INFO) { "[ExtInstall] initExtensions: starting extension load" }
         val extensions = ExtensionLoader.loadExtensions(context)
         logcat(LogPriority.INFO) { "[ExtInstall] initExtensions: loaded ${extensions.size} results (${extensions.count { it is LoadResult.Success }} success, ${extensions.count { it is LoadResult.Untrusted }} untrusted, ${extensions.count { it is LoadResult.Error }} error)" }
@@ -211,6 +218,20 @@ class ExtensionManager(
             reportLoadFailure(error)
             // KMK <--
         }
+
+        // KMK --> One entry per installed APK, whatever state it loaded in: a failed extension is
+        // still installed, and reconciling against only the successfully loaded ones would treat
+        // its own error as belonging to something that is gone.
+        return buildMap {
+            extensions.forEach { result ->
+                when (result) {
+                    is LoadResult.Success -> put(result.extension.pkgName, result.extension.versionCode)
+                    is LoadResult.Untrusted -> put(result.extension.pkgName, result.extension.versionCode)
+                    is LoadResult.Error -> result.pkgName?.let { put(it, result.versionCode) }
+                }
+            }
+        }
+        // KMK <--
     }
 
     // KMK -->
@@ -301,6 +322,7 @@ class ExtensionManager(
                 repoName = store?.name ?: installed?.storeName,
                 repoWebsiteUrl = store?.contact?.website,
                 sourceName = src.name.takeIf { it != name },
+                sourceId = src.id,
                 stackTrace = throwable.stackTraceText(),
                 searchUrl = ExtensionRepoLinks.githubIssueSearchUrl(name, store),
             ),
@@ -321,11 +343,21 @@ class ExtensionManager(
      */
     fun clearSourceError(source: Source?) {
         val src = source ?: return
-        val pkgName = getExtensionPackage(src.id) ?: return
+        getExtensionPackage(src.id) ?: return
         // KMK --> The source answered, so the recorded failure streak is over.
         sourceHealthStore.recordSuccess(src.id, src.name)
         // KMK <--
-        errorReporter.clear(pkgName)
+        // Only this source's report: a sibling source of the same extension may still be broken,
+        // and the extension's own load error is not about any source at all.
+        errorReporter.clearForSource(src.id)
+    }
+
+    /**
+     * An extension was installed or updated: anything recorded for the version it replaced is
+     * dead, and a prompt saved for that old version must not reappear after the restart.
+     */
+    private fun reconcileExtension(extension: Extension.Installed) {
+        errorReporter.reconcile(mapOf(extension.pkgName to extension.versionCode))
     }
     // KMK <--
 
@@ -595,6 +627,9 @@ class ExtensionManager(
             iconMap.remove(extension.pkgName)
             registerNewExtension(extension.withUpdateCheck())
             updatePendingUpdatesCount()
+            // KMK -->
+            reconcileExtension(extension)
+            // KMK <--
             // KMK --> Only on install, not onExtensionUpdated below: these tiers count sources
             // the user added, and an update to an existing source is not a new one.
             runCatching { globalAppGraph.achievementManager.incrementCounter("sources") }
@@ -607,6 +642,9 @@ class ExtensionManager(
             iconMap.remove(extension.pkgName)
             registerUpdatedExtension(extension.withUpdateCheck())
             updatePendingUpdatesCount()
+            // KMK -->
+            reconcileExtension(extension)
+            // KMK <--
         }
 
         override fun onExtensionUntrusted(extension: Extension.Untrusted) {

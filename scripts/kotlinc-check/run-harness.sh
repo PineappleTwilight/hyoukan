@@ -127,6 +127,11 @@ for MAIN in "$HARNESS_DIR"/*Harness.kt; do
             "$REPO_ROOT/domain/src/main/java/tachiyomi/domain/feature/service/AppFeaturePolicy.kt"
         )
     fi
+    # The fingerprint that decides which extension failures share one prompt: too raw and one
+    # broken scraper re-prompts per page, too loose and two different failures share a prompt.
+    if [ "$NAME" = "ExtensionErrorHarness" ]; then
+        SOURCES=("$REPO_ROOT/app/src/main/java/eu/kanade/tachiyomi/extension/ExtensionErrorReason.kt")
+    fi
     # The Discovery tab's tracker/section selection and pinned-source rule are pure policy, and
     # its filter presets are a stored line format that has to round-trip.
     if [ "$NAME" = "DiscoveryPolicyHarness" ]; then
