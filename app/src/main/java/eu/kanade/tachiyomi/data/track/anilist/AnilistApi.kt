@@ -3,14 +3,17 @@ package eu.kanade.tachiyomi.data.track.anilist
 import android.net.Uri
 import androidx.core.net.toUri
 import eu.kanade.tachiyomi.data.database.models.Track
+import eu.kanade.tachiyomi.data.track.DiscoveryPage
 import eu.kanade.tachiyomi.data.track.anilist.dto.ALAddMangaResult
 import eu.kanade.tachiyomi.data.track.anilist.dto.ALCurrentUserResult
 import eu.kanade.tachiyomi.data.track.anilist.dto.ALError
+import eu.kanade.tachiyomi.data.track.anilist.dto.ALGenreCollectionResult
 import eu.kanade.tachiyomi.data.track.anilist.dto.ALIdSearchResult
 import eu.kanade.tachiyomi.data.track.anilist.dto.ALMangaMetadata
 import eu.kanade.tachiyomi.data.track.anilist.dto.ALMangaRelations
 import eu.kanade.tachiyomi.data.track.anilist.dto.ALOAuth
 import eu.kanade.tachiyomi.data.track.anilist.dto.ALSearchResult
+import eu.kanade.tachiyomi.data.track.anilist.dto.ALTagCollectionResult
 import eu.kanade.tachiyomi.data.track.anilist.dto.ALUserListMangaQueryResult
 import eu.kanade.tachiyomi.data.track.model.TrackMangaMetadata
 import eu.kanade.tachiyomi.data.track.model.TrackSearch
@@ -21,8 +24,10 @@ import eu.kanade.tachiyomi.network.jsonMime
 import eu.kanade.tachiyomi.network.parseAs
 import eu.kanade.tachiyomi.util.lang.htmlDecode
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonObject
@@ -263,6 +268,142 @@ class AnilistApi(val client: OkHttpClient, interceptor: AnilistInterceptor) {
             }
         }
     }
+
+    /**
+     * One page of the AniList catalogue for [sort] (`TRENDING_DESC`, `POPULARITY_DESC`,
+     * `SCORE_DESC`), or of the search when [search] is set.
+     *
+     * The app filters adult entries from the result by the user's content settings, so the
+     * request asks for them rather than narrowing the page.
+     */
+    suspend fun discovery(sort: String, search: String?, page: Int, filters: Map<String, List<String>>): DiscoveryPage {
+        return withIOContext {
+            val genre = filters[FILTER_GENRE].orEmpty()
+            val tag = filters[FILTER_TAG].orEmpty()
+            val format = filters[FILTER_FORMAT].orEmpty()
+            val status = filters[FILTER_STATUS].orEmpty()
+
+            // AniList answers a null format_in/status_in with a 500, and GraphQL rejects a declared
+            // variable that is never used, so a filter adds its declaration and its argument only
+            // when it has a value. genre_in/tag_in tolerate null, but are treated the same way.
+            val filterVariables = buildString {
+                if (genre.isNotEmpty()) append(", \$genre: [String]")
+                if (tag.isNotEmpty()) append(", \$tag: [String]")
+                if (format.isNotEmpty()) append(", \$format: [MediaFormat]")
+                if (status.isNotEmpty()) append(", \$status: [MediaStatus]")
+            }
+            val filterArguments = buildString {
+                if (genre.isNotEmpty()) append(", genre_in: \$genre")
+                if (tag.isNotEmpty()) append(", tag_in: \$tag")
+                if (format.isNotEmpty()) append(", format_in: \$format")
+                if (status.isNotEmpty()) append(", status_in: \$status")
+            }
+
+            val query = $$"""
+            |query Discovery($page: Int, $sort: [MediaSort], $search: String$${filterVariables}) {
+                |Page (page: $page, perPage: 30) {
+                    |pageInfo {
+                        |hasNextPage
+                    |}
+                    |media(search: $search, type: MANGA, format_not_in: [NOVEL], sort: $sort$${filterArguments}) {
+                        |id
+                        |staff {
+                            |edges {
+                                |role
+                                |id
+                                |node {
+                                    |name {
+                                        |full
+                                        |userPreferred
+                                        |native
+                                    |}
+                                |}
+                            |}
+                        |}
+                        |title {
+                            |userPreferred
+                        |}
+                        |coverImage {
+                            |large
+                        |}
+                        |format
+                        |status
+                        |chapters
+                        |description
+                        |startDate {
+                            |year
+                            |month
+                            |day
+                        |}
+                        |averageScore
+                        |isAdult
+                    |}
+                |}
+            |}
+            |
+            """.trimMargin()
+            val payload = buildJsonObject {
+                put("query", query)
+                putJsonObject("variables") {
+                    put("page", page)
+                    put("sort", sort)
+                    if (search.isNullOrBlank()) put("search", JsonNull) else put("search", search)
+                    if (genre.isNotEmpty()) put("genre", JsonArray(genre.map { JsonPrimitive(it) }))
+                    if (tag.isNotEmpty()) put("tag", JsonArray(tag.map { JsonPrimitive(it) }))
+                    if (format.isNotEmpty()) put("format", JsonArray(format.map { JsonPrimitive(it) }))
+                    if (status.isNotEmpty()) put("status", JsonArray(status.map { JsonPrimitive(it) }))
+                }
+            }
+            with(json) {
+                authClient.newCall(
+                    POST(
+                        API_URL,
+                        body = payload.toString().toRequestBody(jsonMime),
+                    ),
+                )
+                    .awaitALSuccess()
+                    .parseAs<ALSearchResult>()
+                    .data.page
+                    .let {
+                        DiscoveryPage(
+                            entries = it.media.map { media -> media.toALManga().toTrack() },
+                            hasNextPage = it.pageInfo.hasNextPage,
+                        )
+                    }
+            }
+        }
+    }
+
+    // KMK -->
+    /** The genres AniList lets a catalogue filter by. */
+    suspend fun genreOptions(): List<String> {
+        return withIOContext {
+            val payload = buildJsonObject { put("query", "query { GenreCollection }") }
+            with(json) {
+                authClient.newCall(POST(API_URL, body = payload.toString().toRequestBody(jsonMime)))
+                    .awaitALSuccess()
+                    .parseAs<ALGenreCollectionResult>()
+                    .data
+                    .genres
+            }
+        }
+    }
+
+    /** The tags AniList lets a catalogue filter by. */
+    suspend fun tagOptions(): List<String> {
+        return withIOContext {
+            val payload = buildJsonObject { put("query", "query { MediaTagCollection { name } }") }
+            with(json) {
+                authClient.newCall(POST(API_URL, body = payload.toString().toRequestBody(jsonMime)))
+                    .awaitALSuccess()
+                    .parseAs<ALTagCollectionResult>()
+                    .data
+                    .tags
+                    .map { it.name }
+            }
+        }
+    }
+    // KMK <--
 
     suspend fun findLibManga(track: Track, userid: Int): Track? {
         return withIOContext {
@@ -611,6 +752,22 @@ class AnilistApi(val client: OkHttpClient, interceptor: AnilistInterceptor) {
         private const val API_URL = "https://graphql.anilist.co/"
         private const val BASE_URL = "https://anilist.co/api/v2/"
         private const val BASE_MANGA_URL = "https://anilist.co/manga/"
+
+        // KMK --> Discovery section keys, the AniList MediaSort values.
+        const val SECTION_TRENDING = "TRENDING_DESC"
+        const val SECTION_POPULAR = "POPULARITY_DESC"
+        const val SECTION_TOP_RATED = "SCORE_DESC"
+
+        // KMK --> Discovery filter keys, and the values that are fixed lists.
+        const val FILTER_GENRE = "genre"
+        const val FILTER_TAG = "tag"
+        const val FILTER_FORMAT = "format"
+        const val FILTER_STATUS = "status"
+
+        val FORMATS = listOf("MANGA", "ONE_SHOT")
+        val STATUSES = listOf("RELEASING", "FINISHED", "NOT_YET_RELEASED", "HIATUS", "CANCELLED")
+        // KMK <--
+        // KMK -->
 
         fun mangaUrl(mediaId: Long): String {
             return BASE_MANGA_URL + mediaId

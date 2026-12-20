@@ -58,6 +58,13 @@ class SourcePreferences(
         -1,
     )
 
+    // KMK --> the tracker the Discovery tab was last showing
+    fun discoveryTrackerId() = preferenceStore.getLong(
+        Preference.appStateKey("discovery_tracker_id"),
+        -1,
+    )
+    // KMK <--
+
     fun enabledContentWarnings() = preferenceStore.getEnumSet(
         "enabled_content_warnings",
         setOf(ContentWarning.SAFE, ContentWarning.MIXED, ContentWarning.NSFW),

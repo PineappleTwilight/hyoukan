@@ -4,12 +4,15 @@ import android.net.Uri
 import androidx.core.net.toUri
 import eu.kanade.tachiyomi.BuildConfig
 import eu.kanade.tachiyomi.data.database.models.Track
+import eu.kanade.tachiyomi.data.track.DiscoveryFilterOption
+import eu.kanade.tachiyomi.data.track.DiscoveryPage
 import eu.kanade.tachiyomi.data.track.core.TrackerId
 import eu.kanade.tachiyomi.data.track.mangabaka.dto.MangaBakaItem
 import eu.kanade.tachiyomi.data.track.mangabaka.dto.MangaBakaItemResult
 import eu.kanade.tachiyomi.data.track.mangabaka.dto.MangaBakaListResult
 import eu.kanade.tachiyomi.data.track.mangabaka.dto.MangaBakaOAuth
 import eu.kanade.tachiyomi.data.track.mangabaka.dto.MangaBakaSearchResult
+import eu.kanade.tachiyomi.data.track.mangabaka.dto.MangaBakaTagResult
 import eu.kanade.tachiyomi.data.track.mangabaka.dto.MangaBakaUserProfile
 import eu.kanade.tachiyomi.data.track.mangabaka.dto.MangaBakaUserProfileResponse
 import eu.kanade.tachiyomi.data.track.model.TrackSearch
@@ -26,6 +29,7 @@ import kotlinx.serialization.json.put
 import mihon.app.di.globalAppGraph
 import okhttp3.FormBody
 import okhttp3.Headers.Companion.headersOf
+import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
 import okhttp3.RequestBody.Companion.toRequestBody
 import tachiyomi.core.common.util.lang.withIOContext
@@ -190,6 +194,58 @@ class MangaBakaApi(
         }
     }
 
+    // KMK -->
+    /**
+     * One page of the catalogue ordered by [sortBy], or of the search when [query] is set.
+     */
+    suspend fun discovery(sortBy: String, query: String?, page: Int, filters: Map<String, List<String>>): DiscoveryPage {
+        return withIOContext {
+            val url = mangaBakaDiscoveryUrl(
+                baseUrl = "$API_BASE_URL/v1/series/search",
+                sortBy = sortBy,
+                query = query,
+                page = page,
+                tags = filters[FILTER_TAG].orEmpty(),
+                types = filters[FILTER_TYPE].orEmpty(),
+            )
+            with(json) {
+                val result = client.newCall(GET(url))
+                    .awaitSuccess()
+                    .parseAs<MangaBakaSearchResult>()
+                DiscoveryPage(
+                    entries = result.data.map { parseSearchItem(it) },
+                    hasNextPage = result.pagination?.next != null,
+                )
+            }
+        }
+    }
+
+    /**
+     * Tag values for the filter sheet: the top-level tags by default, matching ones when [query]
+     * is given.
+     */
+    suspend fun tagOptions(query: String?): List<DiscoveryFilterOption> {
+        return withIOContext {
+            val url = "$API_BASE_URL/v1/tags".toHttpUrl().newBuilder().apply {
+                if (query.isNullOrBlank()) {
+                    addQueryParameter("depth", "1")
+                    addQueryParameter("limit", "100")
+                } else {
+                    addQueryParameter("q", query)
+                    addQueryParameter("limit", "50")
+                }
+            }.build()
+            with(json) {
+                client.newCall(GET(url.toString()))
+                    .awaitSuccess()
+                    .parseAs<MangaBakaTagResult>()
+                    .data
+                    .map { DiscoveryFilterOption(it.name, it.namePath) }
+            }
+        }
+    }
+    // KMK <--
+
     private fun parseSearchItem(item: MangaBakaItem): TrackSearch {
         return TrackSearch.create(trackId).apply {
             remote_id = item.id
@@ -303,6 +359,19 @@ class MangaBakaApi(
          */
         const val BASE_URL = "https://mangabaka.org"
         private const val API_BASE_URL = "https://api.mangabaka.org"
+
+        // KMK --> Discovery section keys, the API's `sort_by` values.
+        const val SECTION_TRENDING = "trending_7d"
+        const val SECTION_POPULAR = "popularity_desc"
+        const val SECTION_TOP_RATED = "score_desc"
+        const val SECTION_SEARCH = "relevance_desc"
+
+        // KMK --> Discovery filter keys, and the media types a filter can pick.
+        const val FILTER_TAG = "tag"
+        const val FILTER_TYPE = "type"
+
+        val TYPES = listOf("manga", "manhwa", "manhua", "novel", "oel", "other")
+        // KMK <--
         private const val LIBRARY_API_URL = "$API_BASE_URL/v1/my/library"
         private const val OAUTH_URL = "$BASE_URL/auth/oauth2"
         private const val SCOPES = "library.read library.write offline_access openid"

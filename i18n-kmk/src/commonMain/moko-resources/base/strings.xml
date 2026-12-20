@@ -1368,4 +1368,25 @@
   <string name="track_accounts_button">Accounts</string>
   <string name="track_account_label_format">%1$s (%2$s)</string>
   <string name="track_unified_account_chip">%1$s · %2$s</string>
+  <!-- Discovery -->
+  <string name="discovery">Discovery</string>
+  <string name="discovery_section_trending">Trending</string>
+  <string name="discovery_section_popular">Popular</string>
+  <string name="discovery_section_top_rated">Top rated</string>
+  <string name="discovery_search_hint">Search this tracker</string>
+  <string name="discovery_no_trackers">No tracker to browse</string>
+  <string name="discovery_no_trackers_summary">Log in to a tracker that supports browsing to discover series here.</string>
+  <string name="discovery_open_tracker_settings">Tracker settings</string>
+  <string name="discovery_add_to_library">Add to library</string>
+  <string name="discovery_open_on_tracker">Open on tracker</string>
+  <string name="discovery_pin_sources_hint">Pin some sources first - the search only looks at pinned sources.</string>
+  <string name="discovery_go_to_sources">Go to sources</string>
+  <string name="discovery_error_retry">Retry</string>
+  <string name="discovery_search_results">Search results</string>
+  <string name="discovery_more">More</string>
+  <string name="discovery_filters">Filters</string>
+  <string name="discovery_filter_genre">Genre</string>
+  <string name="discovery_filter_tag">Tag</string>
+  <string name="discovery_filter_format">Format</string>
+  <string name="discovery_filter_status">Status</string>
 </resources>

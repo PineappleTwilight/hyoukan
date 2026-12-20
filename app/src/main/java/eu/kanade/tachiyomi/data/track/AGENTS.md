@@ -14,6 +14,7 @@ is a 3-step task with zero UI edits — the authoritative procedure lives in `co
 | `Tracker.kt`, `BaseTracker.kt` | Service contract + base (`getLoginMode()` defaults to `CREDENTIALS`) |
 | `TrackerManager.kt` | Registry: one field per tracker + `trackers: List<Tracker>`; companion constants delegate to `TrackerId` |
 | `EnhancedTracker.kt`, `DeletableTracker.kt` | Enhanced (Kavita/Komga/Suwayomi, auto-discovered, no credentials UI) vs standard services |
+| `TrackerDiscovery.kt` | Optional capability beside `Tracker`: a tracker that can browse its catalogue implements it and declares `discoverySections` / `discoveryFilters`. The Discovery tab (Browse) builds itself from `TrackerManager.discoveryTrackers()` - logged-in implementers with at least one section - never from a hard-coded list. Implementations: AniList, MangaBaka |
 | `TrackerSyncCoordinator.kt`, `TrackStatus.kt` | Cross-service sync coordination + status model |
 | `model/` | `TrackSearch`, `TrackMangaMetadata` |
 | `interceptor/` | Shared cookie-interceptor subclasses (e.g. 12-line AnimePlanet interceptor) |

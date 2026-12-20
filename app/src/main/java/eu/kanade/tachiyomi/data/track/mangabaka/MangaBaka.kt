@@ -5,7 +5,14 @@ import eu.kanade.tachiyomi.R
 import eu.kanade.tachiyomi.data.database.models.Track
 import eu.kanade.tachiyomi.data.track.BaseTracker
 import eu.kanade.tachiyomi.data.track.DeletableTracker
+import eu.kanade.tachiyomi.data.track.DiscoveryFilter
+import eu.kanade.tachiyomi.data.track.DiscoveryFilterOption
+import eu.kanade.tachiyomi.data.track.DiscoveryPage
+import eu.kanade.tachiyomi.data.track.DiscoveryRequest
+import eu.kanade.tachiyomi.data.track.DiscoverySection
+import eu.kanade.tachiyomi.data.track.TrackerDiscovery
 import eu.kanade.tachiyomi.data.track.core.TrackerLoginMode
+import eu.kanade.tachiyomi.data.track.discoveryLabel
 import eu.kanade.tachiyomi.data.track.mangabaka.dto.MangaBakaOAuth
 import eu.kanade.tachiyomi.data.track.model.TrackMangaMetadata
 import eu.kanade.tachiyomi.data.track.model.TrackSearch
@@ -19,9 +26,10 @@ import tachiyomi.core.common.util.system.logcat
 import tachiyomi.domain.manga.model.SequelPrequelEntry
 import tachiyomi.domain.manga.model.SequelPrequelRelation
 import tachiyomi.i18n.MR
+import tachiyomi.i18n.kmk.KMR
 import tachiyomi.domain.track.model.Track as DomainTrack
 
-class MangaBaka(id: Long) : BaseTracker(id, "MangaBaka"), DeletableTracker {
+class MangaBaka(id: Long) : BaseTracker(id, "MangaBaka"), DeletableTracker, TrackerDiscovery {
 
     private val json: Json by lazy { globalAppGraph.json }
 
@@ -185,6 +193,37 @@ class MangaBaka(id: Long) : BaseTracker(id, "MangaBaka"), DeletableTracker {
 
         return api.search(query)
     }
+
+    // KMK --> Discovery: MangaBaka's public catalogue ordering, and its search for a query.
+    override val discoverySections: List<DiscoverySection> = listOf(
+        DiscoverySection(MangaBakaApi.SECTION_TRENDING, KMR.strings.discovery_section_trending),
+        DiscoverySection(MangaBakaApi.SECTION_POPULAR, KMR.strings.discovery_section_popular),
+        DiscoverySection(MangaBakaApi.SECTION_TOP_RATED, KMR.strings.discovery_section_top_rated),
+    )
+
+    override suspend fun discoveryPage(request: DiscoveryRequest): DiscoveryPage {
+        return api.discovery(
+            sortBy = request.section?.key ?: MangaBakaApi.SECTION_SEARCH,
+            query = request.query,
+            page = request.page,
+            filters = request.filters,
+        )
+    }
+
+    override val discoveryFilters: List<DiscoveryFilter> = listOf(
+        DiscoveryFilter(MangaBakaApi.FILTER_TAG, KMR.strings.discovery_filter_tag, searchable = true),
+        DiscoveryFilter(MangaBakaApi.FILTER_TYPE, KMR.strings.discovery_filter_format),
+    )
+
+    override suspend fun discoveryFilterOptions(
+        filter: DiscoveryFilter,
+        query: String?,
+    ): List<DiscoveryFilterOption> = when (filter.key) {
+        MangaBakaApi.FILTER_TAG -> api.tagOptions(query)
+        MangaBakaApi.FILTER_TYPE -> MangaBakaApi.TYPES.map { DiscoveryFilterOption(it, it.discoveryLabel()) }
+        else -> emptyList()
+    }
+    // KMK <--
 
     override suspend fun refresh(track: Track): Track {
         val remoteTrack = api.findLibManga(track) ?: throw Exception("Could not find manga")

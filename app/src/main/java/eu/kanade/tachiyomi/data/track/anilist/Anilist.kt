@@ -6,9 +6,16 @@ import eu.kanade.tachiyomi.R
 import eu.kanade.tachiyomi.data.database.models.Track
 import eu.kanade.tachiyomi.data.track.BaseTracker
 import eu.kanade.tachiyomi.data.track.DeletableTracker
+import eu.kanade.tachiyomi.data.track.DiscoveryFilter
+import eu.kanade.tachiyomi.data.track.DiscoveryFilterOption
+import eu.kanade.tachiyomi.data.track.DiscoveryPage
+import eu.kanade.tachiyomi.data.track.DiscoveryRequest
+import eu.kanade.tachiyomi.data.track.DiscoverySection
+import eu.kanade.tachiyomi.data.track.TrackerDiscovery
 import eu.kanade.tachiyomi.data.track.anilist.dto.ALMangaRelations
 import eu.kanade.tachiyomi.data.track.anilist.dto.ALOAuth
 import eu.kanade.tachiyomi.data.track.core.TrackerLoginMode
+import eu.kanade.tachiyomi.data.track.discoveryLabel
 import eu.kanade.tachiyomi.data.track.model.TrackMangaMetadata
 import eu.kanade.tachiyomi.data.track.model.TrackSearch
 import exh.log.xLogW
@@ -22,10 +29,11 @@ import mihon.app.di.globalAppGraph
 import tachiyomi.domain.manga.model.SequelPrequelEntry
 import tachiyomi.domain.manga.model.SequelPrequelRelation
 import tachiyomi.i18n.MR
+import tachiyomi.i18n.kmk.KMR
 import java.util.concurrent.ConcurrentHashMap
 import tachiyomi.domain.track.model.Track as DomainTrack
 
-class Anilist(id: Long) : BaseTracker(id, "AniList"), DeletableTracker {
+class Anilist(id: Long) : BaseTracker(id, "AniList"), DeletableTracker, TrackerDiscovery {
 
     companion object {
         const val READING = 1L
@@ -418,6 +426,45 @@ class Anilist(id: Long) : BaseTracker(id, "AniList"), DeletableTracker {
     override suspend fun search(query: String): List<TrackSearch> {
         return apiFor().search(query)
     }
+
+    // KMK --> Discovery: AniList's own catalogue lists, and its search for a query.
+    override val discoverySections: List<DiscoverySection> = listOf(
+        DiscoverySection(AnilistApi.SECTION_TRENDING, KMR.strings.discovery_section_trending),
+        DiscoverySection(AnilistApi.SECTION_POPULAR, KMR.strings.discovery_section_popular),
+        DiscoverySection(AnilistApi.SECTION_TOP_RATED, KMR.strings.discovery_section_top_rated),
+    )
+
+    override suspend fun discoveryPage(request: DiscoveryRequest): DiscoveryPage {
+        return apiFor().discovery(
+            sort = request.section?.key ?: AnilistApi.SECTION_TRENDING,
+            search = request.query,
+            page = request.page,
+            filters = request.filters,
+        )
+    }
+
+    override val discoveryFilters: List<DiscoveryFilter> = listOf(
+        DiscoveryFilter(AnilistApi.FILTER_GENRE, KMR.strings.discovery_filter_genre),
+        DiscoveryFilter(AnilistApi.FILTER_TAG, KMR.strings.discovery_filter_tag, searchable = true),
+        DiscoveryFilter(AnilistApi.FILTER_FORMAT, KMR.strings.discovery_filter_format),
+        DiscoveryFilter(AnilistApi.FILTER_STATUS, KMR.strings.discovery_filter_status),
+    )
+
+    override suspend fun discoveryFilterOptions(
+        filter: DiscoveryFilter,
+        query: String?,
+    ): List<DiscoveryFilterOption> {
+        val api = apiFor()
+        return when (filter.key) {
+            AnilistApi.FILTER_GENRE -> api.genreOptions()
+            // The whole tag collection comes back at once; the sheet narrows it as the user types.
+            AnilistApi.FILTER_TAG -> api.tagOptions()
+            AnilistApi.FILTER_FORMAT -> AnilistApi.FORMATS
+            AnilistApi.FILTER_STATUS -> AnilistApi.STATUSES
+            else -> emptyList()
+        }.map { DiscoveryFilterOption(it, it.discoveryLabel()) }
+    }
+    // KMK <--
 
     suspend fun search(query: String, accountId: String): List<TrackSearch> {
         return apiFor(accountId).search(query)

@@ -13,7 +13,30 @@ data class MangaBakaItemResult(
 @Serializable
 data class MangaBakaSearchResult(
     val data: List<MangaBakaItem>,
+    // KMK --> Discovery pages through results; search ignores it.
+    val pagination: MangaBakaPagination? = null,
+    // KMK <--
 )
+
+// KMK -->
+@Serializable
+data class MangaBakaPagination(
+    val next: String? = null,
+)
+
+@Serializable
+data class MangaBakaTagResult(
+    val data: List<MangaBakaTag>,
+)
+
+@Serializable
+data class MangaBakaTag(
+    val id: Long,
+    val name: String,
+    @SerialName("name_path")
+    val namePath: String,
+)
+// KMK <--
 
 @Serializable
 data class MangaBakaItem(

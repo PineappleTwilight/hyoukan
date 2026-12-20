@@ -20,6 +20,9 @@ data class ALManga(
     val totalChapters: Long,
     val averageScore: Int,
     val staff: ALStaff,
+    // KMK --> tachiyomix discovery: adult entries are hidden unless the user allows them.
+    val isAdult: Boolean = false,
+    // KMK <--
 ) {
     fun toTrack() = TrackSearch.create(TrackerId.ANILIST).apply {
         remote_id = remoteId
@@ -31,6 +34,9 @@ data class ALManga(
         tracking_url = AnilistApi.mangaUrl(remote_id)
         publishing_status = publishingStatus
         publishing_type = format
+        // KMK -->
+        isAdult = this@ALManga.isAdult
+        // KMK <--
         if (startDateFuzzy != 0L) {
             start_date = try {
                 val outputDf = SimpleDateFormat("yyyy-MM-dd", Locale.US)

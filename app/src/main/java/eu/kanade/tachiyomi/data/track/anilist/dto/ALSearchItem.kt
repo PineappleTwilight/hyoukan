@@ -14,6 +14,9 @@ data class ALSearchItem(
     val chapters: Long?,
     val averageScore: Int?,
     val staff: ALStaff,
+    // KMK --> Discovery filters adult entries by the user's content settings.
+    val isAdult: Boolean = false,
+    // KMK <--
 ) {
     fun toALManga(): ALManga = ALManga(
         remoteId = id,
@@ -26,6 +29,9 @@ data class ALSearchItem(
         totalChapters = chapters ?: 0,
         averageScore = averageScore ?: -1,
         staff = staff,
+        // KMK -->
+        isAdult = isAdult,
+        // KMK <--
     )
 }
 

@@ -10,6 +10,7 @@ files moved. See .github/scripts/release_notes.py.
 
 ### New
 
+- A **Discovery** tab in Browse browses your logged-in trackers' catalogues - AniList and MangaBaka first - with their own Trending/Popular/Top lists, a search, and each tracker's filters (genre, tag, format, status, type). Tapping a series shows what the tracker knows about it, and **Add to library** runs a Global Search for it across your pinned sources.
 - Extensions built for the **TachiyomiX 1.7** API now load. Chapter details they provide - text chapter and volume numbers, several scanlators, language, content access, notes, thumbnails and counts - are stored with the chapter, and Settings → Browse has a new **Highest content rating for extensions** option that extensions can read.
 - The library can now be exported as a `.tachibk` backup that **Mihon** or **Komikku** restores (Settings → Data and storage → Library interoperability). This is the way to move the library into those apps: the native backup is not readable there because both apps gave the same field numbers to different data.
 - Three more launcher icons join the set: **Nebula** (a ringed planet over a starfield), **Matcha** (a tea leaf over bamboo), and **Sunset** (a sun over dusk waves). Pick one in Settings → Appearance → App icon & name.

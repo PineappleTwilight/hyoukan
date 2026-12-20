@@ -98,6 +98,12 @@ class TrackerManager {
 
     fun loggedInTrackers() = trackers.filter { it.isLoggedIn }
 
+    // KMK --> Trackers the Discovery tab can offer: logged in, able to browse, and with a list to show.
+    fun discoveryTrackers(): List<Tracker> = trackers.filter {
+        it.isLoggedIn && it is TrackerDiscovery && it.discoverySections.isNotEmpty()
+    }
+    // KMK <--
+
     fun loggedInTrackersFlow() = combine(trackers.map { it.isLoggedInFlow }) {
         it.mapIndexedNotNull { index, isLoggedIn ->
             if (isLoggedIn) trackers[index] else null

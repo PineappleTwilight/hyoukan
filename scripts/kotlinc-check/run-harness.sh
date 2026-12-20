@@ -109,6 +109,10 @@ for MAIN in "$HARNESS_DIR"/*Harness.kt; do
     if [ "$NAME" = "LibraryUpdateHarness" ]; then
         SOURCES=("$REPO_ROOT/app/src/main/java/eu/kanade/tachiyomi/data/library/LibraryUpdateScheduler.kt")
     fi
+    # The Discovery tab's tracker/section selection and pinned-source rule are pure policy.
+    if [ "$NAME" = "DiscoveryPolicyHarness" ]; then
+        SOURCES=("$REPO_ROOT/app/src/main/java/eu/kanade/tachiyomi/ui/browse/discovery/DiscoveryPolicy.kt")
+    fi
     # UpdateTimings is the Android-free accumulator behind the per-source update report
     # (issue #181): its arithmetic and concurrent recording are asserted directly.
     if [ "$NAME" = "LibraryUpdateTimingsHarness" ]; then

@@ -48,6 +48,9 @@ class TrackSearch : Track {
 
     // KMK -->
     var tags: List<String> = emptyList()
+
+    /** The tracker flagged the entry as adult content. */
+    var isAdult: Boolean = false
     // KMK <--
 
     var cover_url: String = ""

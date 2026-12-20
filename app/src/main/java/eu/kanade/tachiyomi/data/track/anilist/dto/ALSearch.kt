@@ -17,7 +17,18 @@ data class ALSearchPage(
 @Serializable
 data class ALSearchMedia(
     val media: List<ALSearchItem>,
+    // KMK --> Discovery asks for it; the older queries don't, and default to one page.
+    val pageInfo: ALPageInfo = ALPageInfo(),
+    // KMK <--
 )
+
+// KMK -->
+@Serializable
+data class ALPageInfo(
+    val hasNextPage: Boolean = false,
+    val currentPage: Int = 1,
+)
+// KMK <--
 
 // SY -->
 @Serializable
@@ -31,3 +42,27 @@ data class ALIdSearchMedia(
     val media: ALSearchItem,
 )
 // SY <--
+
+// KMK --> the catalogue filter values
+@Serializable
+data class ALGenreCollectionResult(
+    val data: ALGenreCollection,
+)
+
+@Serializable
+data class ALGenreCollection(
+    @SerialName("GenreCollection")
+    val genres: List<String>,
+)
+
+@Serializable
+data class ALTagCollectionResult(
+    val data: ALTagCollection,
+)
+
+@Serializable
+data class ALTagCollection(
+    @SerialName("MediaTagCollection")
+    val tags: List<ALTag>,
+)
+// KMK <--

@@ -1,0 +1,86 @@
+package eu.kanade.tachiyomi.ui.browse.discovery
+
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalContext
+import androidx.navigation3.runtime.result.LocalResultEventBus
+import dev.zacsweers.metrox.viewmodel.metroViewModel
+import eu.kanade.presentation.browse.discovery.DiscoveryEntrySheet
+import eu.kanade.presentation.browse.discovery.DiscoveryFilterSheet
+import eu.kanade.presentation.browse.discovery.DiscoveryScreen
+import eu.kanade.presentation.components.TabContent
+import eu.kanade.tachiyomi.data.track.TrackerDiscovery
+import eu.kanade.tachiyomi.ui.browse.BrowseSwitchToSourcesEventKey
+import eu.kanade.tachiyomi.ui.browse.source.globalsearch.SourceFilter
+import eu.kanade.tachiyomi.util.system.openInBrowser
+import mihon.app.di.globalAppGraph
+import mihon.core.navigation.GlobalSearchRoute
+import mihon.core.navigation.util.LocalBackStack
+import tachiyomi.i18n.kmk.KMR
+
+/**
+ * The Discovery tab.
+ */
+@Composable
+fun discoveryTab(): TabContent {
+    val backStack = LocalBackStack.current
+    val resultEventBus = LocalResultEventBus.current
+    val context = LocalContext.current
+    val sourcePreferences = remember { globalAppGraph.sourcePreferences }
+    val viewModel = metroViewModel<DiscoveryViewModel>()
+    val state by viewModel.state.collectAsState()
+
+    val tracker = state.trackers.firstOrNull { it.id == state.selectedTrackerId } as? TrackerDiscovery
+    if (state.filtersOpen) {
+        DiscoveryFilterSheet(
+            filters = tracker?.discoveryFilters.orEmpty(),
+            selected = state.filters,
+            options = state.filterOptions,
+            onFilterChange = viewModel::setFilter,
+            onFilterSearch = viewModel::searchFilterOptions,
+            onClear = viewModel::clearFilters,
+            onDismissRequest = viewModel::dismissFilters,
+        )
+    }
+
+    state.selectedEntry?.let { entry ->
+        DiscoveryEntrySheet(
+            entry = entry,
+            canSearchPinned = viewModel.canSearchPinnedSources(),
+            onDismissRequest = viewModel::dismissEntry,
+            onAddToLibrary = {
+                if (viewModel.canSearchPinnedSources()) {
+                    sourcePreferences.globalSearchPinnedState().set(SourceFilter.PinnedOnly)
+                    viewModel.dismissEntry()
+                    backStack.add(GlobalSearchRoute(entry.title))
+                }
+            },
+            onOpenSources = {
+                viewModel.dismissEntry()
+                resultEventBus.sendResult(resultKey = BrowseSwitchToSourcesEventKey, result = Unit)
+            },
+            onOpenTracker = { context.openInBrowser(entry.tracking_url) },
+        )
+    }
+
+    return TabContent(
+        titleRes = KMR.strings.discovery,
+        content = { contentPadding, _ ->
+            DiscoveryScreen(
+                state = state,
+                onSelectTracker = viewModel::selectTracker,
+                onSearch = viewModel::search,
+                onLoadMoreSection = viewModel::loadMoreSection,
+                onRetrySection = viewModel::retrySection,
+                onLoadMoreSearch = viewModel::loadMoreSearch,
+                onRetrySearch = viewModel::retrySearch,
+                onEntryClick = viewModel::selectEntry,
+                hasFilters = tracker?.discoveryFilters?.isNotEmpty() == true,
+                onOpenFilters = viewModel::openFilters,
+                contentPadding = contentPadding,
+            )
+        },
+    )
+}

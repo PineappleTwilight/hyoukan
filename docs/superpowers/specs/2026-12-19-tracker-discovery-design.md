@@ -55,20 +55,37 @@ A new optional interface beside `Tracker`:
 ```kotlin
 // data/track/TrackerDiscovery.kt
 interface TrackerDiscovery {
-    /** The sections this tracker can browse, in display order. Empty when none are available. */
+    /** The sections this tracker can browse, in display order. */
     val discoverySections: List<DiscoverySection>
 
-    /**
-     * One page of a section, or of a search when [DiscoveryRequest.query] is not blank.
-     * 1-based pages; an empty list is the end.
-     */
+    /** Filters this tracker applies to browsing and searching. Empty when it has none. */
+    val discoveryFilters: List<DiscoveryFilter> get() = emptyList()
+
+    /** The values a filter accepts right now (tags change server-side), narrowed by the query. */
+    suspend fun discoveryFilterOptions(filter: DiscoveryFilter, query: String? = null): List<DiscoveryFilterOption> = emptyList()
+
+    /** One page of a section, or of a search when the query is set, with the filters applied. */
     suspend fun discoveryPage(request: DiscoveryRequest): DiscoveryPage
 }
 
 data class DiscoverySection(val key: String, val titleRes: StringResource)
-data class DiscoveryRequest(val section: DiscoverySection?, val query: String?, val page: Int)
+data class DiscoveryFilter(val key: String, val titleRes: StringResource, val multiple: Boolean = true, val searchable: Boolean = false)
+data class DiscoveryFilterOption(val value: String, val label: String)
+data class DiscoveryRequest(
+    val section: DiscoverySection? = null,
+    val query: String? = null,
+    val page: Int = 1,
+    val filters: Map<String, List<String>> = emptyMap(),
+)
 data class DiscoveryPage(val entries: List<TrackSearch>, val hasNextPage: Boolean)
 ```
+
+Each tracker declares the filters its API actually supports, so the filter sheet is built from the tracker, never hard-coded:
+
+| Tracker | Sections | Filters |
+|---------|----------|---------|
+| AniList | Trending, Popular, Top rated | genre, tag (searchable), format, status |
+| MangaBaka | Trending, Popular, Top rated | tag (searchable, fetched from the tag tree), type |
 
 `TrackerManager.discoveryTrackers(): List<Tracker>` returns the logged-in trackers that
 implement `TrackerDiscovery` and have at least one section, so both the ViewModel and the UI
@@ -103,6 +120,10 @@ and the list have one entry model.
   the rest in. Alternative display modes are out of scope for v1.
 - A non-blank search query replaces the sections with a single result group, paged as the user
   scrolls. Clearing the query returns to the sections.
+- A filter button beside the search field opens the selected tracker's filters as a bottom
+  sheet: one chip group per filter, a search field for a searchable one (a tag list can hold
+  thousands, so the sheet shows a bounded first slice until searched), and a reset. Changing a
+  filter reloads the sections and the search.
 - The chip row is omitted when only one tracker is available.
 
 ### The detail sheet
@@ -159,15 +180,19 @@ data class State(
 
 | File | Change |
 |------|--------|
-| `app/.../ui/browse/discovery/DiscoveryTab.kt` | new: TabContent, screen |
-| `app/.../ui/browse/discovery/DiscoveryViewModel.kt` | new: state, paging, tracker selection |
-| `app/.../ui/browse/discovery/DiscoveryEntrySheet.kt` | new: detail sheet + add flow |
-| `app/.../presentation/browse/discovery/` | new: grid, section header, chip row components |
-| `app/.../data/track/TrackerDiscovery.kt` | new: capability interface + request/page models |
-| `app/.../data/track/anilist/Anilist.kt` (+ api) | implement discovery for AniList |
+| `app/.../ui/browse/discovery/DiscoveryTab.kt` | new: TabContent, sheet hosting, add-to-search navigation |
+| `app/.../ui/browse/discovery/DiscoveryViewModel.kt` | new: state, per-section and search paging, tracker selection, filters |
+| `app/.../ui/browse/discovery/DiscoveryPolicy.kt` | new: Android-free rules (offered trackers, selection fallback, pinned check, request tokens) |
+| `app/.../presentation/browse/discovery/DiscoveryScreen.kt` | new: search field, tracker chips, section grid |
+| `app/.../presentation/browse/discovery/DiscoveryEntrySheet.kt` | new: entry detail + Add to library / Open on tracker |
+| `app/.../presentation/browse/discovery/DiscoveryFilterSheet.kt` | new: per-tracker filters |
+| `app/.../data/track/TrackerDiscovery.kt` | new: capability interface, filter and page models |
+| `app/.../data/track/anilist/Anilist.kt` (+ api, dto) | implement discovery for AniList |
+| `app/.../data/track/mangabaka/MangaBaka.kt` (+ api, dto, search request) | implement discovery for MangaBaka |
 | `app/.../data/track/TrackerManager.kt` | `discoveryTrackers()` |
-| `app/.../ui/browse/BrowseTab.kt` | add the tab |
+| `app/.../ui/browse/BrowseTab.kt` | add the tab, its indexes, the sources event |
 | `app/.../domain/source/service/SourcePreferences.kt` | last-selected discovery tracker key |
+| `scripts/kotlinc-check/harness/DiscoveryPolicyHarness.kt` | new: asserts the policy |
 | `i18n-kmk/.../base/strings.xml` | KMR strings |
 
 ## Testing
