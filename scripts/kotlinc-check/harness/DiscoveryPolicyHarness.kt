@@ -79,6 +79,28 @@ fun main() {
     check("a marked entry is hidden when filtering", DiscoveryPolicy.isShown(42L, setOf(42L), hideInLibrary = true), false)
     check("an unset remote id is never hidden", DiscoveryPolicy.isShown(0L, setOf(0L), hideInLibrary = true), true)
 
+    // A restored preset may hold values whose option list was never loaded (a nested tag under
+    // its category); those are the ones the sheet has to resolve by id instead of showing a
+    // raw number.
+    check(
+        "chosen values without a label are listed once, in selection order",
+        DiscoveryPolicy.unnamedValues(
+            DiscoveryFilterSelection(included = listOf("10", "20"), excluded = listOf("20", "30")),
+            mapOf("20" to "Horror"),
+        ),
+        listOf("10", "30"),
+    )
+    check(
+        "a fully labelled selection needs no resolution",
+        DiscoveryPolicy.unnamedValues(DiscoveryFilterSelection(included = listOf("20")), mapOf("20" to "Horror")),
+        emptyList<String>(),
+    )
+    check(
+        "no selection has nothing to resolve",
+        DiscoveryPolicy.unnamedValues(null, emptyMap()),
+        emptyList<String>(),
+    )
+
     // A small option tree: a -> (a1 -> (a1x, a1y), a2), b.
     val tree = mapOf(
         null to listOf("a", "b"),

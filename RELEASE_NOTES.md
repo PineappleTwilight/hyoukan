@@ -38,6 +38,7 @@ files moved. See .github/scripts/release_notes.py.
 - Discovery shows a **back-to-top** button once you have scrolled, and keeps the catalogue's and the search's scroll positions separately. Pages are appended without copying the whole loaded list, so a long browse stays linear in memory instead of spiking on every page.
 
 ### Fix
+- A saved Discovery preset's tags show their names instead of numeric ids. The preset stores tag ids, and the tag tree's root list only names the categories, so a nested tag read as a number until its drawer was opened; the chosen ids are now resolved directly from MangaBaka.
 - Restoring a backup made by **Mihon** no longer fails with "backup is corrupted": the fields Mihon added at numbers this app uses for other data (alt titles, banner, a chapter's volume) are skipped instead of aborting the decode. Hyoukan backups are unaffected and keep their exact bytes.
 - AI translation now actually removes the original text before typesetting: the engine reconstructed a clean background and the result was discarded, so the source text stayed visible underneath the translation.
 - Translated text is now sized to the original glyphs again. It was measured from the detector's shrunken text kernel (3–4× thinner than the real glyphs), which capped every translation at the smallest font size.

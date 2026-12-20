@@ -49,6 +49,17 @@ interface TrackerDiscovery {
         filter: DiscoveryFilter,
         option: DiscoveryFilterOption,
     ): List<DiscoveryFilterOption> = emptyList()
+
+    /**
+     * Names for chosen [values] of [filter] that no loaded option list contained - a saved preset
+     * restores values by id, and a tree filter's root list does not hold its nested ones, so the
+     * sheet would otherwise show the raw id. Returns whatever it can resolve; the default is
+     * nothing, for trackers whose values all come from one full list.
+     */
+    suspend fun discoveryFilterLabels(
+        filter: DiscoveryFilter,
+        values: List<String>,
+    ): List<DiscoveryFilterOption> = emptyList()
 }
 
 /**

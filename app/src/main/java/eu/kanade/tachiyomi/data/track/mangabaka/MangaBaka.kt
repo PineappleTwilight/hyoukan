@@ -235,6 +235,16 @@ class MangaBaka(id: Long) : BaseTracker(id, "MangaBaka"), DeletableTracker, Trac
         MangaBakaApi.FILTER_TAG -> api.tagOptions(query = null, parentId = option.value.toLongOrNull())
         else -> emptyList()
     }
+
+    // A preset restores tag ids, and the root list only carries the categories: resolve the
+    // chosen ids themselves so the chips read by name without opening their drawers first.
+    override suspend fun discoveryFilterLabels(
+        filter: DiscoveryFilter,
+        values: List<String>,
+    ): List<DiscoveryFilterOption> = when (filter.key) {
+        MangaBakaApi.FILTER_TAG -> api.tagOptions(query = null, ids = values.mapNotNull { it.toLongOrNull() })
+        else -> emptyList()
+    }
     // KMK <--
 
     override suspend fun refresh(track: Track): Track {

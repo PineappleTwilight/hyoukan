@@ -79,6 +79,14 @@ object DiscoveryPolicy {
     fun isCurrent(token: Long, current: Long): Boolean = token == current
 
     /**
+     * The chosen values of [selection] that [labels] cannot name, in selection order and without
+     * duplicates. A restored preset brings values whose option list was never loaded (a nested
+     * tag under its category), so these are the ones worth resolving by id.
+     */
+    fun unnamedValues(selection: DiscoveryFilterSelection?, labels: Map<String, String>): List<String> =
+        selection?.let { (it.included + it.excluded).distinct().filterNot(labels::containsKey) }.orEmpty()
+
+    /**
      * Whether a browsed entry is already a tracked library entry of the open tracker.
      * [trackedRemoteIds] holds that tracker's remote ids read from the library's track rows, so
      * membership is the whole rule; an unset (0) remote id is never an entry.

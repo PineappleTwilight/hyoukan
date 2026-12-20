@@ -241,10 +241,20 @@ class MangaBakaApi(
      * Values are tag ids, not names: the series search's `tag` parameter matches ids (an id
      * matches its whole subtree) and returns nothing for a name.
      */
-    suspend fun tagOptions(query: String?, parentId: Long? = null): List<DiscoveryFilterOption> {
+    suspend fun tagOptions(
+        query: String?,
+        parentId: Long? = null,
+        ids: List<Long> = emptyList(),
+    ): List<DiscoveryFilterOption> {
+        // The endpoint resolves at most 100 ids per request; a large selection is split so
+        // every chosen value still gets a name instead of the rest being dropped.
+        if (ids.size > TAG_ID_LIMIT) {
+            return ids.chunked(TAG_ID_LIMIT).flatMap { tagOptions(query = null, ids = it) }
+        }
         return withIOContext {
             val url = "$API_BASE_URL/v1/tags".toHttpUrl().newBuilder().apply {
                 when {
+                    ids.isNotEmpty() -> ids.forEach { addQueryParameter("id", it.toString()) }
                     !query.isNullOrBlank() -> {
                         addQueryParameter("q", query)
                         addQueryParameter("limit", "50")
@@ -266,9 +276,9 @@ class MangaBakaApi(
                     .awaitSuccess()
                     .parseAs<MangaBakaTagResult>()
                     .data
-                if (parentId != null) {
+                when {
                     // The parent itself is part of the answer; the drawer already names it.
-                    tags.filter { it.id != parentId }
+                    parentId != null -> tags.filter { it.id != parentId }
                         .map { tag ->
                             DiscoveryFilterOption(
                                 value = tag.id.toString(),
@@ -277,8 +287,12 @@ class MangaBakaApi(
                                 hasChildren = tags.any { it.parentId == tag.id },
                             )
                         }
-                } else {
-                    tags.map { tag ->
+                    // Exact ids, resolved only for their names: they are chosen values whose
+                    // list is gone, and the sheet shows them as chips, not as tree rows.
+                    ids.isNotEmpty() -> tags.map { tag ->
+                        DiscoveryFilterOption(value = tag.id.toString(), label = tag.name)
+                    }
+                    else -> tags.map { tag ->
                         DiscoveryFilterOption(
                             value = tag.id.toString(),
                             label = tag.namePath,
@@ -419,6 +433,9 @@ class MangaBakaApi(
         const val FILTER_GENRE = "genre"
         const val FILTER_TYPE = "type"
         const val FILTER_STATUS = "status"
+
+        /** The tag endpoint's maximum number of ids one request can resolve. */
+        private const val TAG_ID_LIMIT = 100
 
         val TYPES = listOf("manga", "manhwa", "manhua", "novel", "oel", "other")
         val GENRES = listOf(

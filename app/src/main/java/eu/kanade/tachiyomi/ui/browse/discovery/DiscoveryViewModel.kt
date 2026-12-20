@@ -9,6 +9,7 @@ import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.binding
 import dev.zacsweers.metrox.viewmodel.ViewModelKey
 import eu.kanade.domain.source.service.SourcePreferences
+import eu.kanade.tachiyomi.data.track.DiscoveryFilter
 import eu.kanade.tachiyomi.data.track.DiscoveryFilterOption
 import eu.kanade.tachiyomi.data.track.DiscoveryFilterPreset
 import eu.kanade.tachiyomi.data.track.DiscoveryFilterPresetCodec
@@ -35,6 +36,8 @@ import mihon.core.viewmodel.StateViewModel
 import mihon.domain.extension.model.ContentWarning
 import tachiyomi.core.common.util.lang.launchIO
 import tachiyomi.core.common.util.system.logcat
+import tachiyomi.domain.feature.model.AppFeature
+import tachiyomi.domain.feature.service.AppFeaturePreferences
 import tachiyomi.domain.source.model.legacyLang
 import tachiyomi.domain.source.service.SourceManager
 import tachiyomi.domain.track.interactor.GetTracks
@@ -48,6 +51,7 @@ class DiscoveryViewModel(
     private val sourceManager: SourceManager,
     private val sourcePreferences: SourcePreferences,
     private val getTracks: GetTracks,
+    private val appFeaturePreferences: AppFeaturePreferences,
 ) : StateViewModel<DiscoveryViewModel.State>(State()) {
 
     /**
@@ -215,23 +219,50 @@ class DiscoveryViewModel(
         val discovery = selectedTracker() as? TrackerDiscovery ?: return
         val filters = discovery.discoveryFilters.filter { only == null || it.key in only }
         if (filters.isEmpty()) return
+        // The selection as it stands when the load starts: a preset restores values by id, and
+        // those ids may be absent from every list this tracker loads wholesale.
+        val chosen = mutableState.value.filters
         viewModelScope.launchIO {
             val options = filters.associate { filter ->
-                filter.key to try {
-                    discovery.discoveryFilterOptions(filter)
-                } catch (e: Exception) {
-                    if (e is CancellationException) throw e
-                    logcat(LogPriority.ERROR, e) { "Discovery filter options failed for ${filter.key}" }
-                    emptyList()
-                }
+                filter.key to loadOptions(discovery, filter)
             }
+            val labels = mergeLabels(mutableState.value.filterLabels, options)
+            // A tree filter's root list does not hold its nested values, so a restored preset
+            // would still show raw ids. Ask for exactly the chosen ones the lists could not name.
+            val resolved = filters.mapNotNull { filter ->
+                val missing = DiscoveryPolicy.unnamedValues(chosen[filter.key], labels[filter.key].orEmpty())
+                if (missing.isEmpty()) null else filter.key to loadLabels(discovery, filter, missing)
+            }.toMap()
             mutableState.update {
                 it.copy(
                     filterOptions = it.filterOptions + options,
-                    filterLabels = mergeLabels(it.filterLabels, options),
+                    filterLabels = mergeLabels(it.filterLabels, options + resolved),
                 )
             }
         }
+    }
+
+    private suspend fun loadOptions(
+        discovery: TrackerDiscovery,
+        filter: DiscoveryFilter,
+    ): List<DiscoveryFilterOption> = try {
+        discovery.discoveryFilterOptions(filter)
+    } catch (e: Exception) {
+        if (e is CancellationException) throw e
+        logcat(LogPriority.ERROR, e) { "Discovery filter options failed for ${filter.key}" }
+        emptyList()
+    }
+
+    private suspend fun loadLabels(
+        discovery: TrackerDiscovery,
+        filter: DiscoveryFilter,
+        values: List<String>,
+    ): List<DiscoveryFilterOption> = try {
+        discovery.discoveryFilterLabels(filter, values)
+    } catch (e: Exception) {
+        if (e is CancellationException) throw e
+        logcat(LogPriority.ERROR, e) { "Discovery filter labels failed for ${filter.key}" }
+        emptyList()
     }
 
     /** Narrows a searchable filter's values; the sheet calls this per keystroke. */
@@ -586,7 +617,10 @@ class DiscoveryViewModel(
         seen: MutableSet<Pair<Long, Long>>,
     ): PersistentList<TrackSearch> {
         if (pageNumber == 1) seen.clear()
-        val showAdult = ContentWarning.NSFW in sourcePreferences.enabledContentWarnings().get()
+        // Adult entries need both the content-warning choice and the onboarding adult gate; the
+        // stored choice is not changed when the gate is off.
+        val showAdult = appFeaturePreferences.isActive(AppFeature.ADULT_DISCOVERY) &&
+            ContentWarning.NSFW in sourcePreferences.enabledContentWarnings().get()
         var merged = if (pageNumber == 1) persistentListOf() else current
         page.forEach { entry ->
             if (entry.isAdult && !showAdult) return@forEach
