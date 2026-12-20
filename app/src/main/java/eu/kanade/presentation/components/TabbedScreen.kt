@@ -14,6 +14,7 @@ import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Tab
+import androidx.compose.material3.TabRowDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -128,19 +129,35 @@ fun TabbedScreen(
         Column(
             modifier = Modifier.padding(topStartEndPadding),
         ) {
-            PrimaryTabRow(
-                selectedTabIndex = state.currentPage,
-                modifier = Modifier.zIndex(1f),
-            ) {
-                tabs.forEachIndexed { index, tab ->
-                    Tab(
-                        selected = state.currentPage == index,
-                        onClick = { scope.launch { state.animateScrollToPage(index) } },
-                        text = { TabText(text = stringResource(tab.titleRes), badgeCount = tab.badgeNumber) },
-                        unselectedContentColor = MaterialTheme.colorScheme.onSurface,
-                    )
+            // KMK --> Two rows: five tabs in one row squeezed each of them on a phone.
+            val tabRows = remember(tabs) { tabs.chunked((tabs.size + 1) / 2) }
+            var rowStart = 0
+            tabRows.forEach { rowTabs ->
+                val start = rowStart
+                val selectedInRow = state.currentPage in start until (start + rowTabs.size)
+                PrimaryTabRow(
+                    selectedTabIndex = if (selectedInRow) state.currentPage - start else 0,
+                    modifier = Modifier.zIndex(1f),
+                    indicator = {
+                        if (selectedInRow) {
+                            TabRowDefaults.PrimaryIndicator(
+                                modifier = Modifier.tabIndicatorOffset(state.currentPage - start, matchContentSize = true),
+                            )
+                        }
+                    },
+                ) {
+                    rowTabs.forEachIndexed { index, tab ->
+                        Tab(
+                            selected = state.currentPage == start + index,
+                            onClick = { scope.launch { state.animateScrollToPage(start + index) } },
+                            text = { TabText(text = stringResource(tab.titleRes), badgeCount = tab.badgeNumber) },
+                            unselectedContentColor = MaterialTheme.colorScheme.onSurface,
+                        )
+                    }
                 }
+                rowStart += rowTabs.size
             }
+            // KMK <--
 
             HorizontalPager(
                 modifier = Modifier.fillMaxSize(),
