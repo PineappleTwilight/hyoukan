@@ -49,6 +49,7 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
@@ -70,6 +71,7 @@ import eu.kanade.presentation.util.UiMotion
 import eu.kanade.tachiyomi.R
 import eu.kanade.tachiyomi.ui.browse.BrowseSwitchToExtensionEventKey
 import eu.kanade.tachiyomi.ui.browse.BrowseTab
+import eu.kanade.tachiyomi.ui.browse.discovery.DiscoveryPage
 import eu.kanade.tachiyomi.ui.history.HistoryTab
 import eu.kanade.tachiyomi.ui.library.LibraryTab
 import eu.kanade.tachiyomi.ui.library.LibraryTabSearchEventKey
@@ -150,9 +152,10 @@ sealed interface TopLevelRoute : NavKey {
         }
     }
 
+    /** Tracker content discovery. It keeps the Browse name, slot and icon it always had. */
     @Serializable
-    data object Browse : TopLevelRoute {
-        override val tabId: NavTabId get() = NavTabId.BROWSE
+    data object Discovery : TopLevelRoute {
+        override val tabId: NavTabId get() = NavTabId.DISCOVERY
 
         @Composable
         override fun options(isSelected: Boolean): TabOptions {
@@ -160,6 +163,20 @@ sealed interface TopLevelRoute : NavKey {
             return TabOptions(
                 title = stringResource(MR.strings.browse),
                 icon = rememberAnimatedVectorPainter(image, isSelected),
+            )
+        }
+    }
+
+    /** The tabbed catalogue page the Browse entry used to open: sources, feed, extensions, migration. */
+    @Serializable
+    data object Sources : TopLevelRoute {
+        override val tabId: NavTabId get() = NavTabId.SOURCES
+
+        @Composable
+        override fun options(isSelected: Boolean): TabOptions {
+            return TabOptions(
+                title = stringResource(MR.strings.label_sources),
+                icon = painterResource(R.drawable.ic_extension_24dp),
             )
         }
     }
@@ -183,7 +200,8 @@ fun NavTabId.toTopLevelRoute(): TopLevelRoute = when (this) {
     NavTabId.LIBRARY -> TopLevelRoute.Library
     NavTabId.UPDATES -> TopLevelRoute.Updates
     NavTabId.HISTORY -> TopLevelRoute.History
-    NavTabId.BROWSE -> TopLevelRoute.Browse
+    NavTabId.DISCOVERY -> TopLevelRoute.Discovery
+    NavTabId.SOURCES -> TopLevelRoute.Sources
     NavTabId.MORE -> TopLevelRoute.More
 }
 
@@ -383,7 +401,11 @@ fun HomeScreen() {
                             HistoryTab()
                         }
 
-                        entry<TopLevelRoute.Browse> {
+                        entry<TopLevelRoute.Discovery> {
+                            DiscoveryPage()
+                        }
+
+                        entry<TopLevelRoute.Sources> {
                             BrowseTab()
                         }
 
@@ -410,14 +432,14 @@ fun HomeScreen() {
             is TabEvent.Library -> TopLevelRoute.Library
             TabEvent.Updates -> TopLevelRoute.Updates
             TabEvent.History -> TopLevelRoute.History
-            is TabEvent.Browse -> {
+            is TabEvent.Sources -> {
                 if (it.toExtensions) {
                     resultEventBus.sendResult(
                         resultKey = BrowseSwitchToExtensionEventKey,
                         result = Unit,
                     )
                 }
-                TopLevelRoute.Browse
+                TopLevelRoute.Sources
             }
             is TabEvent.More -> TopLevelRoute.More
         }
@@ -580,7 +602,7 @@ private fun NavigationIconItem(tab: TopLevelRoute, selected: Boolean) {
                         }
                     }
                 }
-                tab is TopLevelRoute.Browse -> {
+                tab is TopLevelRoute.Sources -> {
                     val count by produceState(initialValue = 0) {
                         globalAppGraph.sourcePreferences.extensionUpdatesCount().changes()
                             .collectLatest { value = it }
@@ -615,7 +637,7 @@ sealed interface TabEvent {
     data class Library(val mangaIdToOpen: Long? = null) : TabEvent
     data object Updates : TabEvent
     data object History : TabEvent
-    data class Browse(val toExtensions: Boolean = false) : TabEvent
+    data class Sources(val toExtensions: Boolean = false) : TabEvent
     data class More(
         val toDownloads: Boolean,
         // KMK -->

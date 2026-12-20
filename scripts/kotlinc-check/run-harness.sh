@@ -109,11 +109,24 @@ for MAIN in "$HARNESS_DIR"/*Harness.kt; do
     if [ "$NAME" = "LibraryUpdateHarness" ]; then
         SOURCES=("$REPO_ROOT/app/src/main/java/eu/kanade/tachiyomi/data/library/LibraryUpdateScheduler.kt")
     fi
-    # The Discovery tab's tracker/section selection and pinned-source rule are pure policy.
+    # The navigation bar's order/visibility/startup policy. The enum names generated string
+    # resources, so only those are stubbed - the policy and the enum are the real files.
+    if [ "$NAME" = "NavTabPolicyHarness" ]; then
+        SOURCES=(
+            "$REPO_ROOT/app/src/main/java/eu/kanade/domain/ui/model/NavBarConfig.kt"
+            "$REPO_ROOT/app/src/main/java/eu/kanade/domain/ui/model/NavTabPolicy.kt"
+            "$REPO_ROOT/scripts/kotlinc-check/stubs/dev/icerock/moko/resources/StringResource.kt"
+            "$REPO_ROOT/scripts/kotlinc-check/stubs/tachiyomi/i18n/MR.kt"
+            "$REPO_ROOT/scripts/kotlinc-check/stubs/tachiyomi/i18n/KMR.kt"
+        )
+    fi
+    # The Discovery tab's tracker/section selection and pinned-source rule are pure policy, and
+    # its filter presets are a stored line format that has to round-trip.
     if [ "$NAME" = "DiscoveryPolicyHarness" ]; then
         SOURCES=(
             "$REPO_ROOT/app/src/main/java/eu/kanade/tachiyomi/ui/browse/discovery/DiscoveryPolicy.kt"
             "$REPO_ROOT/app/src/main/java/eu/kanade/tachiyomi/data/track/DiscoveryFilterSelection.kt"
+            "$REPO_ROOT/app/src/main/java/eu/kanade/tachiyomi/data/track/DiscoveryFilterPreset.kt"
         )
     fi
     # The preprocessing queue's ordering, dedupe, retry and constraint rules are pure policy.

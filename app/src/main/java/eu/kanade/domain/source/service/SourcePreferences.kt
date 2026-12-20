@@ -63,6 +63,14 @@ class SourcePreferences(
         Preference.appStateKey("discovery_tracker_id"),
         -1,
     )
+
+    /**
+     * Saved Discovery filter presets, per tracker, in
+     * [eu.kanade.tachiyomi.data.track.DiscoveryFilterPresetCodec]'s line format.
+     *
+     * A normal key, not app state: these are the user's saved filters and ride backups.
+     */
+    fun discoveryFilterPresets() = preferenceStore.getString("discovery_filter_presets", "")
     // KMK <--
 
     fun enabledContentWarnings() = preferenceStore.getEnumSet(

@@ -109,7 +109,7 @@ fun BrowseTab() {
     // KMK <--
 
     TabbedScreen(
-        titleRes = MR.strings.browse,
+        titleRes = MR.strings.label_sources,
         tabs = tabs,
         state = state,
         searchQuery = extensionsState.searchQuery,

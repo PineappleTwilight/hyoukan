@@ -198,6 +198,13 @@ Nav3 route + screen composable in `ui/`, Metro `ViewModel` in `ui/`, content com
 - `MangaScreen.kt` → `MangaViewModel.kt` → `presentation/manga/`
 - `ReaderActivity` uses `ReaderViewModel` (AndroidX ViewModel)
 
+**Browse is Discovery; Sources is the old catalogue page.** `TopLevelRoute.Discovery` (nav label
+Browse, icon `anim_browse_enter`) renders `DiscoveryPage`; the tabbed
+sources/feed/extensions/migration page is `TopLevelRoute.Sources`, whose `TabbedScreen` lays its tabs
+in one scrollable row that hides on scroll. `NavTabId.HISTORY` is `lockedHidden` - History is listed
+in More and never in the navigation bar. Keep both storage keys (`browse` = Discovery,
+`sources` = the catalogue page) when touching nav preferences.
+
 ## Controller delegation (2026-11 structural rewrite)
 
 State-heavy ViewModels hold state, thin intent methods, and wire **controllers**; business logic

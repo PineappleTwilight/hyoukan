@@ -1304,6 +1304,7 @@
   <string name="pref_navbar_customize_tabs_hint">Drag handles to reorder tabs, and switch tabs off to hide them. Hidden tabs stay accessible from More.</string>
   <string name="pref_navbar_preview">Preview</string>
   <string name="pref_navbar_tab_required">Always shown so Settings stays reachable</string>
+  <string name="pref_navbar_tab_in_more">Shown in More</string>
   <string name="pref_navbar_tab_min_required">At least %1$d tabs must stay visible</string>
   <string name="pref_navbar_tab_startup_badge">Startup tab</string>
   <string name="pref_navbar_tab_move_up">Move up</string>
@@ -1394,6 +1395,11 @@
   <string name="discovery_filter_state_hint">Tap an option to include it, tap again to exclude it, tap again to clear it.</string>
   <string name="discovery_artists">Art: %1$s</string>
   <string name="discovery_chapters">%1$d chapters</string>
+  <string name="discovery_preset_save">Save preset</string>
+  <string name="discovery_preset_save_title">Save filter preset</string>
+  <string name="discovery_preset_name">Preset name</string>
+  <string name="discovery_preset_delete">Delete preset</string>
+  <string name="discovery_back_to_top">Back to top</string>
   <!-- Preprocessing queue -->
   <string name="preprocess_queue">Preprocessing</string>
   <string name="preprocess_queue_summary">%1$d waiting</string>

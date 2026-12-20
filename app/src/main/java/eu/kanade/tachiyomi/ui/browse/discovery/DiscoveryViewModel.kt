@@ -10,6 +10,8 @@ import dev.zacsweers.metro.binding
 import dev.zacsweers.metrox.viewmodel.ViewModelKey
 import eu.kanade.domain.source.service.SourcePreferences
 import eu.kanade.tachiyomi.data.track.DiscoveryFilterOption
+import eu.kanade.tachiyomi.data.track.DiscoveryFilterPreset
+import eu.kanade.tachiyomi.data.track.DiscoveryFilterPresetCodec
 import eu.kanade.tachiyomi.data.track.DiscoveryFilterSelection
 import eu.kanade.tachiyomi.data.track.DiscoveryPage
 import eu.kanade.tachiyomi.data.track.DiscoveryRequest
@@ -18,6 +20,8 @@ import eu.kanade.tachiyomi.data.track.Tracker
 import eu.kanade.tachiyomi.data.track.TrackerDiscovery
 import eu.kanade.tachiyomi.data.track.TrackerManager
 import eu.kanade.tachiyomi.data.track.model.TrackSearch
+import kotlinx.collections.immutable.PersistentList
+import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -46,10 +50,16 @@ class DiscoveryViewModel(
     private val getTracks: GetTracks,
 ) : StateViewModel<DiscoveryViewModel.State>(State()) {
 
-    /** One paged list: the catalogue in the chosen order, or the search results. */
+    /**
+     * One paged list: the catalogue in the chosen order, or the search results.
+     *
+     * [entries] is persistent so appending a page shares the list already loaded instead of
+     * copying it: an endless browse must not allocate a second whole list per page, which is
+     * exactly the transient spike that could run out of memory late in a long session.
+     */
     @Immutable
     data class PagedEntries(
-        val entries: List<TrackSearch> = emptyList(),
+        val entries: PersistentList<TrackSearch> = persistentListOf(),
         val nextPage: Int = 1,
         val hasNextPage: Boolean = true,
         val loading: Boolean = false,
@@ -78,6 +88,8 @@ class DiscoveryViewModel(
          * active value is still shown by name after a search replaces its options.
          */
         val filterLabels: Map<String, Map<String, String>> = emptyMap(),
+        /** The selected tracker's saved filter presets, in the order they were saved. */
+        val presets: List<DiscoveryFilterPreset> = emptyList(),
     )
 
     /** Answers for a trackers selection or a search older than the latest are dropped. */
@@ -97,6 +109,14 @@ class DiscoveryViewModel(
      * flow because the fetch removes its key from the IO thread while taps add from the main one.
      */
     private val loadingFilterChildren = MutableStateFlow<Set<Pair<String, String>>>(emptySet())
+
+    /**
+     * Keys already shown in each list. Kept beside the list so appending a page is O(page):
+     * scanning the whole loaded list for duplicates on every page would make a long browse
+     * quadratic in time and allocate a set of every entry each time.
+     */
+    private val catalogueSeen = HashSet<Pair<Long, Long>>()
+    private val searchSeen = HashSet<Pair<Long, Long>>()
 
     init {
         val offered = offeredTrackers()
@@ -122,6 +142,7 @@ class DiscoveryViewModel(
         val discovery = tracker as? TrackerDiscovery ?: return
         val token = ++trackerToken
         val sort = DiscoveryPolicy.defaultSection(discovery.discoverySections, { it.isDefault })
+        val presets = presetsFor(tracker.id)
         mutableState.update {
             it.copy(
                 sortKey = sort?.key,
@@ -132,8 +153,11 @@ class DiscoveryViewModel(
                 filterOptions = emptyMap(),
                 filterLabels = emptyMap(),
                 trackedRemoteIds = emptySet(),
+                presets = presets,
             )
         }
+        catalogueSeen.clear()
+        searchSeen.clear()
         searchQueries.value = ""
         filterSearches.value = null
         trackedTrackerId.value = tracker.id
@@ -167,10 +191,27 @@ class DiscoveryViewModel(
 
     /** Opens the filter sheet and loads the values of this tracker's filters. */
     fun openFilters() {
-        val discovery = selectedTracker() as? TrackerDiscovery ?: return
         mutableState.update { it.copy(filtersOpen = true) }
+        loadFilterOptions()
+    }
+
+    fun dismissFilters() {
+        // A tag filter can hold a whole tree; the lists are reloaded when the sheet opens
+        // again. Labels stay, so chosen values are still shown by name.
+        mutableState.update { it.copy(filtersOpen = false, filterOptions = emptyMap()) }
+    }
+
+    /**
+     * Loads the option lists of this tracker's filters, or only of [only], caching their labels.
+     * The sheet opening asks for all of them; applying a preset asks only for the filters it
+     * brings, so its chosen values render by name.
+     */
+    private fun loadFilterOptions(only: Set<String>? = null) {
+        val discovery = selectedTracker() as? TrackerDiscovery ?: return
+        val filters = discovery.discoveryFilters.filter { only == null || it.key in only }
+        if (filters.isEmpty()) return
         viewModelScope.launchIO {
-            val options = discovery.discoveryFilters.associate { filter ->
+            val options = filters.associate { filter ->
                 filter.key to try {
                     discovery.discoveryFilterOptions(filter)
                 } catch (e: Exception) {
@@ -181,15 +222,11 @@ class DiscoveryViewModel(
             }
             mutableState.update {
                 it.copy(
-                    filterOptions = options,
+                    filterOptions = it.filterOptions + options,
                     filterLabels = mergeLabels(it.filterLabels, options),
                 )
             }
         }
-    }
-
-    fun dismissFilters() {
-        mutableState.update { it.copy(filtersOpen = false) }
     }
 
     /** Narrows a searchable filter's values; the sheet calls this per keystroke. */
@@ -259,6 +296,43 @@ class DiscoveryViewModel(
     fun clearFilters() {
         mutableState.update { it.copy(filters = emptyMap()) }
         reload()
+    }
+
+    /** Saves the current filters under [name], replacing a preset of the same name. */
+    fun savePreset(name: String) {
+        val trackerId = mutableState.value.selectedTrackerId ?: return
+        val filters = mutableState.value.filters.filterValues { !it.isEmpty }
+        if (filters.isEmpty()) return
+        val preset = DiscoveryFilterPreset(name.trim(), filters)
+        if (preset.name.isEmpty()) return
+        val presets = DiscoveryFilterPresetCodec.upsert(mutableState.value.presets, preset)
+        writePresets(trackerId, presets)
+        mutableState.update { it.copy(presets = presets) }
+    }
+
+    /** Applies a saved preset: its filters replace the current ones and the list reloads. */
+    fun applyPreset(preset: DiscoveryFilterPreset) {
+        val filters = preset.filters.filterValues { !it.isEmpty }
+        if (filters == mutableState.value.filters) return
+        mutableState.update { it.copy(filters = filters) }
+        loadFilterOptions(filters.keys)
+        reload()
+    }
+
+    fun deletePreset(preset: DiscoveryFilterPreset) {
+        val trackerId = mutableState.value.selectedTrackerId ?: return
+        val presets = DiscoveryFilterPresetCodec.remove(mutableState.value.presets, preset.name)
+        writePresets(trackerId, presets)
+        mutableState.update { it.copy(presets = presets) }
+    }
+
+    private fun presetsFor(trackerId: Long): List<DiscoveryFilterPreset> =
+        DiscoveryFilterPresetCodec.decode(sourcePreferences.discoveryFilterPresets().get())[trackerId].orEmpty()
+
+    private fun writePresets(trackerId: Long, presets: List<DiscoveryFilterPreset>) {
+        val all = DiscoveryFilterPresetCodec.decode(sourcePreferences.discoveryFilterPresets().get()).toMutableMap()
+        if (presets.isEmpty()) all.remove(trackerId) else all[trackerId] = presets
+        sourcePreferences.discoveryFilterPresets().set(DiscoveryFilterPresetCodec.encode(all))
     }
 
     fun search(query: String) {
@@ -335,49 +409,77 @@ class DiscoveryViewModel(
     private fun loadList(token: Long, tracker: TrackerDiscovery, section: DiscoverySection, page: Int = 1) {
         if (!DiscoveryPolicy.isCurrent(token, trackerToken)) return
         mutableState.update { it.copy(list = it.list.copy(loading = true, error = false)) }
+        // Read together with the loading update: anything that replaces the list afterwards
+        // (a sort or filter change) is a different instance, and its page 1 wins over this page.
+        val base = mutableState.value.list
         viewModelScope.launchIO {
             val answer = request(tracker, DiscoveryRequest(section = section, page = page, filters = mutableState.value.filters))
             if (!DiscoveryPolicy.isCurrent(token, trackerToken)) return@launchIO
-            mutableState.update { state ->
-                state.copy(
-                    list = answer.fold(
-                        onSuccess = { result ->
-                            state.list.copy(
-                                entries = merge(state.list.entries, result.entries, page),
-                                nextPage = page + 1,
-                                hasNextPage = result.hasNextPage,
-                                loading = false,
+            answer.fold(
+                onSuccess = { result ->
+                    // Merged once, outside update: update retries its block on contention, and
+                    // the dedupe set must not be fed the same page twice.
+                    val merged = merge(base.entries, result.entries, page, catalogueSeen)
+                    mutableState.update { state ->
+                        if (state.list !== base) {
+                            state
+                        } else {
+                            state.copy(
+                                list = state.list.copy(
+                                    entries = merged,
+                                    nextPage = page + 1,
+                                    hasNextPage = result.hasNextPage,
+                                    loading = false,
+                                ),
                             )
-                        },
-                        onFailure = { state.list.copy(loading = false, error = true) },
-                    ),
-                )
-            }
+                        }
+                    }
+                },
+                onFailure = {
+                    mutableState.update { state ->
+                        if (state.list !== base) state else state.copy(list = state.list.copy(loading = false, error = true))
+                    }
+                },
+            )
         }
     }
 
     private fun loadSearch(token: Long, tracker: TrackerDiscovery, query: String, page: Int) {
         if (!DiscoveryPolicy.isCurrent(token, searchToken)) return
         mutableState.update { it.copy(search = (it.search ?: PagedEntries()).copy(loading = true, error = false)) }
+        val base = mutableState.value.search ?: PagedEntries()
         viewModelScope.launchIO {
             val answer = request(tracker, DiscoveryRequest(query = query, page = page, filters = mutableState.value.filters))
             if (!DiscoveryPolicy.isCurrent(token, searchToken)) return@launchIO
-            mutableState.update { state ->
-                val current = state.search ?: PagedEntries()
-                state.copy(
-                    search = answer.fold(
-                        onSuccess = { result ->
-                            current.copy(
-                                entries = merge(current.entries, result.entries, page),
-                                nextPage = page + 1,
-                                hasNextPage = result.hasNextPage,
-                                loading = false,
+            answer.fold(
+                onSuccess = { result ->
+                    val merged = merge(base.entries, result.entries, page, searchSeen)
+                    mutableState.update { state ->
+                        val current = state.search
+                        if (current !== base) {
+                            state
+                        } else {
+                            state.copy(
+                                search = base.copy(
+                                    entries = merged,
+                                    nextPage = page + 1,
+                                    hasNextPage = result.hasNextPage,
+                                    loading = false,
+                                ),
                             )
-                        },
-                        onFailure = { current.copy(loading = false, error = true) },
-                    ),
-                )
-            }
+                        }
+                    }
+                },
+                onFailure = {
+                    mutableState.update { state ->
+                        if (state.search !== base) {
+                            state
+                        } else {
+                            state.copy(search = base.copy(loading = false, error = true))
+                        }
+                    }
+                },
+            )
         }
     }
 
@@ -393,24 +495,25 @@ class DiscoveryViewModel(
                 delay(SEARCH_DEBOUNCE_MILLIS)
                 val token = ++searchToken
                 mutableState.update { it.copy(search = PagedEntries(loading = true)) }
+                val base = mutableState.value.search
                 val answer = request(
                     discovery,
                     DiscoveryRequest(query = query, page = 1, filters = mutableState.value.filters),
                 )
                 if (!DiscoveryPolicy.isCurrent(token, searchToken)) return@collectLatest
+                val next = answer.fold(
+                    onSuccess = { result ->
+                        PagedEntries(
+                            entries = merge(persistentListOf(), result.entries, 1, searchSeen),
+                            nextPage = 2,
+                            hasNextPage = result.hasNextPage,
+                        )
+                    },
+                    onFailure = { PagedEntries(error = true) },
+                )
                 mutableState.update { state ->
-                    state.copy(
-                        search = answer.fold(
-                            onSuccess = { result ->
-                                PagedEntries(
-                                    entries = merge(emptyList(), result.entries, 1),
-                                    nextPage = 2,
-                                    hasNextPage = result.hasNextPage,
-                                )
-                            },
-                            onFailure = { PagedEntries(error = true) },
-                        ),
-                    )
+                    // A newer query replaced the list while this answer was being merged.
+                    if (state.search !== base) state else state.copy(search = next)
                 }
             }
         }
@@ -457,19 +560,27 @@ class DiscoveryViewModel(
         return merged
     }
 
-    /** Appends a page, dropping entries that are already shown and those the content setting hides. */
-    private fun merge(current: List<TrackSearch>, page: List<TrackSearch>, pageNumber: Int): List<TrackSearch> {
-        val base = if (pageNumber == 1) emptyList() else current
-        return (base + page.filterVisible())
-            .distinctBy { it.tracker_id to it.remote_id }
-    }
-
-    private fun List<TrackSearch>.filterVisible(): List<TrackSearch> =
-        if (ContentWarning.NSFW in sourcePreferences.enabledContentWarnings().get()) {
-            this
-        } else {
-            filterNot { it.isAdult }
+    /**
+     * Appends a page, dropping entries that are already shown and those the content setting
+     * hides. A first page starts a new list and a new identity set; a later page only looks at
+     * itself and appends to the persistent list, so the memory a long browse holds stays the
+     * entries themselves instead of a fresh copy of every entry per page.
+     */
+    private fun merge(
+        current: PersistentList<TrackSearch>,
+        page: List<TrackSearch>,
+        pageNumber: Int,
+        seen: MutableSet<Pair<Long, Long>>,
+    ): PersistentList<TrackSearch> {
+        if (pageNumber == 1) seen.clear()
+        val showAdult = ContentWarning.NSFW in sourcePreferences.enabledContentWarnings().get()
+        var merged = if (pageNumber == 1) persistentListOf() else current
+        page.forEach { entry ->
+            if (entry.isAdult && !showAdult) return@forEach
+            if (seen.add(entry.tracker_id to entry.remote_id)) merged = merged.add(entry)
         }
+        return merged
+    }
 
     private companion object {
         const val SEARCH_DEBOUNCE_MILLIS = 400L

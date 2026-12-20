@@ -19,11 +19,23 @@ enum class NavTabId(
     val storageKey: String,
     val titleRes: StringResource,
     val lockedVisible: Boolean = false,
+    /** Never shown in the navigation bar; it is reached from More instead. */
+    val lockedHidden: Boolean = false,
 ) {
     LIBRARY("library", MR.strings.label_library),
     UPDATES("updates", MR.strings.label_recent_updates),
-    HISTORY("history", MR.strings.label_recent_manga),
-    BROWSE("browse", MR.strings.browse),
+
+    /** History is listed in More now; the entry stays so the screen and its settings keep working. */
+    HISTORY("history", MR.strings.label_recent_manga, lockedHidden = true),
+
+    /**
+     * Tracker content discovery. It keeps the old Browse slot, label and icon - it is what the
+     * Browse entry now opens - while the tabbed catalogue page beside it became Sources.
+     */
+    DISCOVERY("browse", MR.strings.browse),
+
+    /** The former Browse page: sources, feed, extensions and migration. */
+    SOURCES("sources", MR.strings.label_sources),
     MORE("more", MR.strings.label_more, lockedVisible = true),
     ;
 

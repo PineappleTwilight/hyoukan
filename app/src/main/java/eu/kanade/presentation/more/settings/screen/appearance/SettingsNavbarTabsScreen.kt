@@ -358,6 +358,7 @@ private fun ReorderableCollectionItemScope.NavbarTabEditorRow(
                 )
                 val subtitle = when {
                     tab.lockedVisible -> stringResource(KMR.strings.pref_navbar_tab_required)
+                    tab.lockedHidden -> stringResource(KMR.strings.pref_navbar_tab_in_more)
                     isStartupTab -> stringResource(KMR.strings.pref_navbar_tab_startup_badge)
                     !isVisible && !toggleEnabled -> null
                     !toggleEnabled -> stringResource(KMR.strings.pref_navbar_tab_min_required, NavTabPolicy.MIN_VISIBLE_TABS)

@@ -1,5 +1,8 @@
 package eu.kanade.presentation.components
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.calculateEndPadding
@@ -10,19 +13,24 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.PrimaryTabRow
+import androidx.compose.material3.PrimaryScrollableTabRow
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Tab
-import androidx.compose.material3.TabRowDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
@@ -32,6 +40,7 @@ import eu.kanade.tachiyomi.ui.browse.feed.FeedViewModel
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.launch
+import tachiyomi.presentation.core.components.material.LocalAutoHideTopBarOnScroll
 import tachiyomi.presentation.core.components.material.Scaffold
 import tachiyomi.presentation.core.components.material.TabText
 import tachiyomi.presentation.core.i18n.stringResource
@@ -54,6 +63,38 @@ fun TabbedScreen(
     // KMK -->
     val feedState by feedScreenModel.state.collectAsState()
     val bulkFavoriteState by bulkFavoriteScreenModel.state.collectAsState()
+
+    // The tab rows scroll away like the search bar above them: a drag towards the end hides
+    // them, a drag back reveals them. Gated on the same setting as the header, so turning
+    // header auto-hide off keeps the whole top of the screen pinned.
+    val autoHideHeader = LocalAutoHideTopBarOnScroll.current
+    var tabRowsVisible by remember { mutableStateOf(true) }
+    LaunchedEffect(state.currentPage) { tabRowsVisible = true }
+    val tabRowsScrollConnection = remember {
+        object : NestedScrollConnection {
+            private var accumulated = 0f
+
+            override fun onPostScroll(
+                consumed: Offset,
+                available: Offset,
+                source: NestedScrollSource,
+            ): Offset {
+                val dy = consumed.y
+                if (dy == 0f) return Offset.Zero
+                if ((accumulated > 0f && dy < 0f) || (accumulated < 0f && dy > 0f)) accumulated = 0f
+                accumulated += dy
+                // Thresholds, like the bottom bar: a small jitter must not flicker the rows.
+                if (accumulated < -36f) {
+                    tabRowsVisible = false
+                    accumulated = 0f
+                } else if (accumulated > 24f) {
+                    tabRowsVisible = true
+                    accumulated = 0f
+                }
+                return Offset.Zero
+            }
+        }
+    }
     // KMK <--
 
     Scaffold(
@@ -127,35 +168,31 @@ fun TabbedScreen(
             }
         }
         Column(
-            modifier = Modifier.padding(topStartEndPadding),
+            modifier = Modifier
+                .padding(topStartEndPadding)
+                .nestedScroll(tabRowsScrollConnection),
         ) {
-            // KMK --> Two rows: five tabs in one row squeezed each of them on a phone.
-            val tabRows = remember(tabs) { tabs.chunked((tabs.size + 1) / 2) }
-            var rowStart = 0
-            tabRows.forEach { rowTabs ->
-                val start = rowStart
-                val selectedInRow = state.currentPage in start until (start + rowTabs.size)
-                PrimaryTabRow(
-                    selectedTabIndex = if (selectedInRow) state.currentPage - start else 0,
+            // KMK --> One scrollable row: the five tabs used to be split over two rows on a phone.
+            AnimatedVisibility(
+                visible = tabRowsVisible || !autoHideHeader,
+                enter = expandVertically(expandFrom = Alignment.Top),
+                exit = shrinkVertically(shrinkTowards = Alignment.Top),
+            ) {
+                PrimaryScrollableTabRow(
+                    selectedTabIndex = state.currentPage,
+                    edgePadding = 0.dp,
+                    divider = {},
                     modifier = Modifier.zIndex(1f),
-                    indicator = {
-                        if (selectedInRow) {
-                            TabRowDefaults.PrimaryIndicator(
-                                modifier = Modifier.tabIndicatorOffset(state.currentPage - start, matchContentSize = true),
-                            )
-                        }
-                    },
                 ) {
-                    rowTabs.forEachIndexed { index, tab ->
+                    tabs.forEachIndexed { index, tab ->
                         Tab(
-                            selected = state.currentPage == start + index,
-                            onClick = { scope.launch { state.animateScrollToPage(start + index) } },
+                            selected = state.currentPage == index,
+                            onClick = { scope.launch { state.animateScrollToPage(index) } },
                             text = { TabText(text = stringResource(tab.titleRes), badgeCount = tab.badgeNumber) },
                             unselectedContentColor = MaterialTheme.colorScheme.onSurface,
                         )
                     }
                 }
-                rowStart += rowTabs.size
             }
             // KMK <--
 

@@ -7,6 +7,7 @@ package eu.kanade.domain.ui.model
  * MoreScreen, and unit tests share one authoritative invariant set:
  * - Tab order always contains every [NavTabId] exactly once.
  * - [NavTabId.lockedVisible] tabs (`More`) can be reordered but never hidden.
+ * - [NavTabId.lockedHidden] tabs (`History`, listed in More) are never shown in the bar.
  * - At least [MIN_VISIBLE_TABS] tabs remain visible so navigation can never become stranded.
  */
 object NavTabPolicy {
@@ -34,7 +35,8 @@ object NavTabPolicy {
     }
 
     fun parseHidden(raw: String): Set<NavTabId> {
-        if (raw.isBlank()) return emptySet()
+        // Still clamped when nothing is stored: locked-hidden tabs are hidden by definition.
+        if (raw.isBlank()) return clampHiddenSet(emptySet())
         val parsed = raw.splitToSequence(',')
             .mapNotNull { NavTabId.fromStorageKey(it) }
             .filterNot { it.lockedVisible }
@@ -62,7 +64,7 @@ object NavTabPolicy {
         visible: Boolean,
         currentHidden: Set<NavTabId>,
     ): Boolean {
-        if (visible) return true
+        if (visible) return !tab.lockedHidden
         if (tab.lockedVisible) return false
         val after = clampHiddenSet(currentHidden) + tab
         return (NavTabId.entries.size - after.size) >= MIN_VISIBLE_TABS
@@ -74,7 +76,7 @@ object NavTabPolicy {
         visible: Boolean,
     ): Set<NavTabId> {
         val base = clampHiddenSet(currentHidden)
-        if (visible) return base - tab
+        if (visible) return if (tab.lockedHidden) base else base - tab
         if (!canSetVisible(tab, visible = false, currentHidden = base)) return base
         return base + tab
     }
@@ -97,12 +99,13 @@ object NavTabPolicy {
     }
 
     private fun clampHiddenSet(candidates: Set<NavTabId>): Set<NavTabId> {
+        val forced = NavTabId.entries.filter { it.lockedHidden }
         val maxHidden = (NavTabId.entries.size - MIN_VISIBLE_TABS).coerceAtLeast(0)
-        val filtered = candidates.filterNot { it.lockedVisible }
+        val filtered = (candidates + forced).filterNot { it.lockedVisible }
         if (filtered.size <= maxHidden) return filtered.toSet()
         // Drop excess hidden flags starting from the highest-priority default tabs so core
-        // navigation (e.g., Library/Browse) recovers first.
-        val kept = mutableSetOf<NavTabId>()
+        // navigation (e.g., Library/Browse) recovers first. Locked-hidden tabs always stay.
+        val kept = forced.toMutableSet()
         for (tab in NavTabId.defaultOrder.asReversed()) {
             if (tab in filtered && kept.size < maxHidden) {
                 kept.add(tab)

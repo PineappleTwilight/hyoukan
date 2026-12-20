@@ -15,10 +15,11 @@ class NavTabPolicyTest {
         val parsed = NavTabPolicy.parseOrder("more, unknown, browse, browse, library")
         parsed shouldBe listOf(
             NavTabId.MORE,
-            NavTabId.BROWSE,
+            NavTabId.DISCOVERY,
             NavTabId.LIBRARY,
             NavTabId.UPDATES,
             NavTabId.HISTORY,
+            NavTabId.SOURCES,
         )
     }
 
@@ -34,15 +35,17 @@ class NavTabPolicyTest {
     fun `canSetVisible refuses hiding More or dropping below minimum visible tabs`() {
         NavTabPolicy.canSetVisible(NavTabId.MORE, visible = false, currentHidden = emptySet()) shouldBe false
 
-        val threeHidden = setOf(NavTabId.UPDATES, NavTabId.HISTORY, NavTabId.BROWSE)
-        NavTabPolicy.canSetVisible(NavTabId.LIBRARY, visible = false, currentHidden = threeHidden) shouldBe false
-        NavTabPolicy.canSetVisible(NavTabId.UPDATES, visible = true, currentHidden = threeHidden) shouldBe true
+        val fourHidden = setOf(NavTabId.UPDATES, NavTabId.HISTORY, NavTabId.DISCOVERY, NavTabId.SOURCES)
+        NavTabPolicy.canSetVisible(NavTabId.LIBRARY, visible = false, currentHidden = fourHidden) shouldBe false
+        NavTabPolicy.canSetVisible(NavTabId.UPDATES, visible = true, currentHidden = fourHidden) shouldBe true
+        // History lives in More now: it can never be pulled back into the bar.
+        NavTabPolicy.canSetVisible(NavTabId.HISTORY, visible = true, currentHidden = emptySet()) shouldBe false
     }
 
     @Test
     fun `resolveStartTab falls back when configured tab is hidden`() {
-        val visible = listOf(NavTabId.BROWSE, NavTabId.MORE)
-        NavTabPolicy.resolveStartTab(NavTabId.LIBRARY, visible) shouldBe NavTabId.BROWSE
+        val visible = listOf(NavTabId.DISCOVERY, NavTabId.MORE)
+        NavTabPolicy.resolveStartTab(NavTabId.LIBRARY, visible) shouldBe NavTabId.DISCOVERY
         NavTabPolicy.resolveStartTab(NavTabId.MORE, visible) shouldBe NavTabId.MORE
     }
 
@@ -66,7 +69,8 @@ class NavTabPolicyTest {
         prefs.getVisibleNavTabs().contains(NavTabId.MORE) shouldBe true
 
         val reordered = listOf(
-            NavTabId.BROWSE,
+            NavTabId.DISCOVERY,
+            NavTabId.SOURCES,
             NavTabId.LIBRARY,
             NavTabId.MORE,
             NavTabId.UPDATES,
@@ -77,7 +81,8 @@ class NavTabPolicyTest {
 
         prefs.resetNavTabsCustomization()
         prefs.getOrderedNavTabs() shouldBe NavTabId.defaultOrder
-        prefs.getHiddenNavTabs() shouldBe emptySet()
+        // History is locked hidden, so it is in the hidden set even after a reset.
+        prefs.getHiddenNavTabs() shouldBe setOf(NavTabId.HISTORY)
         prefs.navBarStartTab().get() shouldBe NavTabId.LIBRARY
     }
 }

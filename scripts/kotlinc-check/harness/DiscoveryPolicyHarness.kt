@@ -1,4 +1,6 @@
+import eu.kanade.tachiyomi.data.track.DiscoveryFilterPreset
 import eu.kanade.tachiyomi.data.track.DiscoveryFilterSelection
+import eu.kanade.tachiyomi.data.track.DiscoveryFilterPresetCodec
 import eu.kanade.tachiyomi.ui.browse.discovery.DiscoveryPolicy
 
 // The Discovery tab's Android-free rules, linked from the real source (see run-harness.sh).
@@ -166,6 +168,67 @@ fun main() {
             multiple = false,
         ),
         DiscoveryFilterSelection(excluded = listOf("y")),
+    )
+
+    // Filter presets: the stored line format round-trips, and a damaged line never takes the
+    // rest of the store with it (it can come from a backup written by another build).
+    check("an empty store decodes to nothing", DiscoveryFilterPresetCodec.decode(""), emptyMap<Long, List<DiscoveryFilterPreset>>())
+
+    val action = DiscoveryFilterPreset(
+        name = "Action | drama",
+        filters = mapOf(
+            "genre" to DiscoveryFilterSelection(included = listOf("Action", "Drama"), excluded = listOf("Hentai")),
+            "tag" to DiscoveryFilterSelection(included = listOf("100% hero, maybe")),
+        ),
+    )
+    val saved = DiscoveryFilterPreset(
+        name = "Saved",
+        filters = mapOf("format" to DiscoveryFilterSelection(excluded = listOf("NOVEL"))),
+    )
+    val store = mapOf(1L to listOf(action), 42L to listOf(saved))
+    val encoded = DiscoveryFilterPresetCodec.encode(store)
+    check("presets round-trip through the stored format", DiscoveryFilterPresetCodec.decode(encoded), store)
+    check(
+        "the stored format is one line per filter",
+        encoded.lines().filter { it.isNotBlank() }.size,
+        3,
+    )
+
+    check(
+        "a malformed line is skipped, the rest kept",
+        DiscoveryFilterPresetCodec.decode("not-a-line\n1|Kept|genre|Action|\n"),
+        mapOf(1L to listOf(DiscoveryFilterPreset("Kept", mapOf("genre" to DiscoveryFilterSelection(included = listOf("Action")))))),
+    )
+    check(
+        "a line with no selected values decodes to nothing",
+        DiscoveryFilterPresetCodec.decode("1|Empty|genre||"),
+        emptyMap<Long, List<DiscoveryFilterPreset>>(),
+    )
+
+    val replaced = DiscoveryFilterPresetCodec.upsert(
+        listOf(action, saved),
+        action.copy(filters = mapOf("status" to DiscoveryFilterSelection(included = listOf("RELEASING")))),
+    )
+    check("upsert replaces a preset in place", replaced.map { it.name }, listOf("Action | drama", "Saved"))
+    check(
+        "upsert stores the new filters",
+        replaced.first().filters,
+        mapOf("status" to DiscoveryFilterSelection(included = listOf("RELEASING"))),
+    )
+    check(
+        "upsert appends a new preset",
+        DiscoveryFilterPresetCodec.upsert(listOf(action), saved).map { it.name },
+        listOf("Action | drama", "Saved"),
+    )
+    check(
+        "upsert refuses a preset with no filters",
+        DiscoveryFilterPresetCodec.upsert(listOf(action), DiscoveryFilterPreset("Empty", emptyMap())),
+        listOf(action),
+    )
+    check(
+        "remove deletes by name",
+        DiscoveryFilterPresetCodec.remove(listOf(action, saved), "Saved"),
+        listOf(action),
     )
 
     if (failures > 0) {

@@ -248,7 +248,7 @@ fun MigrateSourceSearchScreen(
                 onComplete = {
                     scope.launch {
                         backStack.popUntilRoot()
-                        resultEventBus.sendResult(result = TabEvent.Browse())
+                        resultEventBus.sendResult(result = TabEvent.Sources())
                         backStack.add(MangaRoute(dialog.target.id))
                     }
                 },
