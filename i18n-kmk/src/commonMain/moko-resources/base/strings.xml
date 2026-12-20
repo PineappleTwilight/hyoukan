@@ -1382,7 +1382,7 @@
   <string name="discovery_no_trackers">No tracker to browse</string>
   <string name="discovery_no_trackers_summary">Log in to a tracker that supports browsing to discover series here.</string>
   <string name="discovery_open_tracker_settings">Tracker settings</string>
-  <string name="discovery_add_to_library">Add to library</string>
+  <string name="discovery_add_to_library">Search Across Sources</string>
   <string name="discovery_in_library">In library</string>
   <string name="discovery_open_on_tracker">Open on tracker</string>
   <string name="discovery_pin_sources_hint">Pin some sources first - the search only looks at pinned sources.</string>

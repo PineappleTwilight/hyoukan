@@ -11,5 +11,6 @@ files moved. See .github/scripts/release_notes.py.
 ### New
 
 ### Improve
+- The Discovery detail sheet's primary action is now labelled **Search Across Sources**: it opens a Global Search across your pinned sources instead of suggesting the entry is added directly.
 
 ### Fix
