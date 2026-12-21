@@ -1,11 +1,26 @@
+import com.hippo.unifile.UniFile
 import eu.kanade.tachiyomi.ui.storage.StoredSize
 import eu.kanade.tachiyomi.ui.storage.StorageEntry
 import eu.kanade.tachiyomi.ui.storage.StorageOverview
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.sync.Semaphore
 import tachiyomi.domain.category.model.Category
 import tachiyomi.domain.manga.model.Manga
 
 fun check(condition: Boolean, message: String) {
     if (!condition) error(message)
+}
+
+/** An in-memory stand-in for a UniFile entry: a directory with children, or a file with a size. */
+private class FakeFile(
+    override val name: String?,
+    override val isDirectory: Boolean = false,
+    private val children: List<FakeFile> = emptyList(),
+    private val bytes: Long = 0L,
+) : UniFile() {
+    override val isFile: Boolean get() = !isDirectory
+    override fun listFiles(): Array<UniFile> = children.toTypedArray()
+    override fun length(): Long = bytes
 }
 
 private fun manga(id: Long): Manga = Manga.create().copy(id = id, ogTitle = "Manga $id", favorite = true)
@@ -89,5 +104,32 @@ fun main() {
     check(StorageOverview.formatSize(2_000_000_000).replace(',', '.') == "2.00 GB", "decimal GB size")
     check(StorageOverview.sizeOf(null) == 0L, "unreadable/null files count as zero")
 
-    println("ok: StorageOverview ordering, size, chapter totals, ancestors, merged members, uncategorized, filtering")
+    runBlocking {
+        val semaphore = Semaphore(2)
+        val chapterA = FakeFile(
+            name = "Chapter 1",
+            isDirectory = true,
+            children = listOf(FakeFile("1.jpg", bytes = 10), FakeFile("2.jpg", bytes = 20)),
+        )
+        val chapterB = FakeFile(name = "Chapter 2.cbz", bytes = 100)
+        val incomplete = FakeFile(
+            name = "Chapter 3.tmp",
+            isDirectory = true,
+            children = listOf(FakeFile("half.jpg", bytes = 7)),
+        )
+        val mangaDir = FakeFile("Manga", isDirectory = true, children = listOf(chapterA, chapterB, incomplete))
+        val isChapter = { file: UniFile -> file.name?.endsWith(".tmp") != true }
+
+        val measured = StorageOverview.measure(mangaDir, semaphore, isChapter)
+        check(measured.size == 137L, "size sums the whole tree, chapter or not")
+        check(measured.chapterCount == 2, "chapter count applies the caller's rule to direct children")
+
+        val single = StorageOverview.measure(FakeFile("Book.epub", bytes = 42), semaphore, isChapter)
+        check(single.size == 42L && single.chapterCount == 1, "a single-file entry is its own chapter")
+
+        val missing = StorageOverview.measure(null, semaphore, isChapter)
+        check(missing.size == 0L && missing.chapterCount == 0, "a missing entry measures as zero")
+    }
+
+    println("ok: StorageOverview ordering, size, chapter totals, ancestors, merged members, uncategorized, filtering, measuring")
 }

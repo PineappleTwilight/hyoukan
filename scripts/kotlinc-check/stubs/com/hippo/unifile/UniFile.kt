@@ -7,20 +7,22 @@ import java.io.InputStream
 import java.io.OutputStream
 
 open class UniFile {
-    val name: String? = null
+    // The handful of members a harness may fake (a directory tree) are open; the rest stays as
+    // the real library's callers use it.
+    open val name: String? = null
     val uri: android.net.Uri = android.net.Uri.EMPTY
     val filePath: String? = null
-    val isDirectory: Boolean = false
-    val isFile: Boolean = false
+    open val isDirectory: Boolean = false
+    open val isFile: Boolean = false
     val canRead: Boolean = false
     val canWrite: Boolean = false
     // NB: no `extension` / `nameWithoutExtension` here on purpose - those are extension functions in
     // tachiyomi.core.common.storage. Stubbing them would hide a missing import.
 
     fun lastModified(): Long = 0
-    fun length(): Long = 0
+    open fun length(): Long = 0
     fun exists(): Boolean = false
-    fun listFiles(): Array<UniFile>? = null
+    open fun listFiles(): Array<UniFile>? = null
     fun findFile(name: String): UniFile? = null
     fun createDirectory(name: String): UniFile? = null
     fun createFile(name: String): UniFile? = null

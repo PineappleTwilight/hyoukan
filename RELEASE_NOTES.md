@@ -17,5 +17,6 @@ files moved. See .github/scripts/release_notes.py.
 
 ### Fix
 - Recorded extension errors and pending error popups now survive an app restart, and state left over from a version you updated or uninstalled is dropped instead of lingering.
+- The storage overview opens much faster: each source folder is indexed once instead of searched for every entry, and directory sizes are measured in parallel. The difference is largest with a big library or downloads on an SD card.
 
 ### Fix

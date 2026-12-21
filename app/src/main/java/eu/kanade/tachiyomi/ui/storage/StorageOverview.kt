@@ -1,6 +1,11 @@
 package eu.kanade.tachiyomi.ui.storage
 
 import com.hippo.unifile.UniFile
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import tachiyomi.domain.category.model.Category
 import tachiyomi.domain.manga.model.Manga
 import java.util.Locale
@@ -61,6 +66,38 @@ object StorageOverview {
         if (file == null) return 0L
         if (!file.isDirectory) return file.length().coerceAtLeast(0L)
         return file.listFiles().orEmpty().sumOf { sizeOf(it) }
+    }
+
+    /**
+     * Size and chapter count of one storage entry.
+     *
+     * A directory is listed once, then every direct child - a chapter, or a file - is walked in
+     * parallel: those walks are thousands of blocking metadata calls, so [semaphore] bounds how
+     * many run at once across every caller, and latency hides behind the parallelism where the
+     * storage is slow (SAF documents answer each call with a provider round trip).
+     *
+     * [isChapter] only ever sees a listed child, never its contents, so it can be the
+     * downloader's own directory-naming rule or the local source's archive rule.
+     */
+    suspend fun measure(
+        file: UniFile?,
+        semaphore: Semaphore,
+        isChapter: (UniFile) -> Boolean,
+    ): StoredSize {
+        if (file == null) return StoredSize(size = 0, chapterCount = 0)
+        if (!file.isDirectory) {
+            return StoredSize(
+                size = semaphore.withPermit { file.length().coerceAtLeast(0L) },
+                chapterCount = if (isChapter(file)) 1 else 0,
+            )
+        }
+        val children = semaphore.withPermit { file.listFiles().orEmpty().toList() }
+        val sizes = coroutineScope {
+            children.map { child ->
+                async { semaphore.withPermit { sizeOf(child) } }
+            }.awaitAll()
+        }
+        return StoredSize(size = sizes.sum(), chapterCount = children.count(isChapter))
     }
 
     /** A short, readable size (decimal units, like the system storage settings). */
