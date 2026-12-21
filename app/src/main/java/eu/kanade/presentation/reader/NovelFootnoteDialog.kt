@@ -45,7 +45,7 @@ import tachiyomi.presentation.core.i18n.stringResource
 import java.io.ByteArrayInputStream
 
 /**
- * The footnote popup, Moon+ Reader style: the note's own markup in a small window over the book,
+ * The footnote popup: the note's own markup in a small window over the book,
  * instead of a turn to the notes document.
  *
  * The note renders in a **WebView**, not as spans — a footnote is book markup and may carry ruby,
@@ -184,7 +184,7 @@ private fun WebViewNote(
 }
 
 /**
- * The selection action sheet, Moon+ Reader's annotation surface: four pens, then copy and
+ * The selection action sheet: four pens, then copy and
  * look-up. When the selection arrived carrying an existing highlight's id, the pens give way to
  * removal — tapping inside a highlight and picking a colour again is how a highlight changes, so
  * "remove" must not sit where "add" would fight it.

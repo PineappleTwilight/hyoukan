@@ -76,7 +76,7 @@ data class NovelTypography(
     val fontSpacing: Float = 0.0f,
 
     /**
-     * Extra space between words, in em — Moon+ Reader's `word_space`, beside its character
+     * Extra space between words, in em, beside character
      * spacing. 0 is the font's own default, which emits no rule: word spacing is the one
      * typographic answer where the browser's default is almost always right, and a reader
      * changing it is compensating for a specific book's face.
@@ -123,8 +123,8 @@ data class NovelTypography(
     val paragraphIndent: Boolean? = true,
 
     /**
-     * How deep that indent goes, in em — Moon+ Reader's `indent_length`, which our fixed `1em`
-     * could not express. Applies only while [paragraphIndent] is true; a reader who turned the
+     * How deep that indent goes, in em. Our fixed `1em`
+     * could not express it. Applies only while [paragraphIndent] is true; a reader who turned the
      * indent off has no length to configure, and emitting a `text-indent` for one anyway would
      * make "off" a lie.
      */
@@ -143,7 +143,7 @@ data class NovelTypography(
     /**
      * Soft text shadow; null to follow the book.
      *
-     * Moon+ Reader's `fontShadow`, kept as a tri-state for the same reason as every other
+     * Kept as a tri-state for the same reason as every other
      * styling answer. The shadow follows the text's own colour — CSS resolves a colourless
      * `text-shadow` against `currentColor` — so it reads on light text over dark backgrounds
      * exactly as it does the other way round, and no second colour setting is needed.
@@ -153,7 +153,7 @@ data class NovelTypography(
     /**
      * Thin outline around the glyphs; null to follow the book.
      *
-     * Moon+ Reader's `font_outline`, aimed at the same failure it is there for: low-contrast
+     * Aimed at the failure it is there for: low-contrast
      * reading surfaces and readers with weaker eyesight, where a hairline stroke separates the
      * glyph from its background without changing the palette. Emitted as `-webkit-text-stroke`,
      * which the reader's WebView implements; follows the text's own colour like [textShadow], so
@@ -283,7 +283,7 @@ data class NovelTypography(
         const val MIN_EFFECTIVE_SIZE_PT = 8f
         const val MAX_EFFECTIVE_SIZE_PT = 72f
 
-        /** The indent Moon+ Reader ships and the stylesheet forced before this was a setting. */
+        /** The indent the stylesheet forced before this was a setting. */
         const val DEFAULT_INDENT_LENGTH_EM = 1.0f
         const val MAX_INDENT_LENGTH_EM = 4.0f
 

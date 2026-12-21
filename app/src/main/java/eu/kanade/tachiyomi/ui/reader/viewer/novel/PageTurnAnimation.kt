@@ -2,7 +2,7 @@
 package eu.kanade.tachiyomi.ui.reader.viewer.novel
 
 /**
- * How a paged document's page turn is animated — Moon+ Reader's flip list, reduced to the effects a
+ * How a paged document's page turn is animated, reduced to the effects a
  * snapshot overlay can render honestly. Kept Android-free so preference and settings-flow checks can
  * link the real setting without pulling in the overlay.
  */
@@ -19,7 +19,7 @@ enum class PageTurnAnimation {
     /** The old page dissolves into the new one. */
     FADE,
 
-    /** The old page swings over on its spine — the simplified member of Moon+'s curl family. */
+    /** The old page swings over on its spine. */
     CURL,
     ;
 

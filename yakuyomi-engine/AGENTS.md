@@ -3,7 +3,7 @@
 On-device + cloud manga translation ("AI Translation" / MTL). Package root: `mtl.*` — the
 spine lives in the **`:mtl-spine` module** (`mtl-spine/`), shared verbatim by both MTL flavors
 with no source filters; this module keeps only `exh.yakuyomi.*` (native engine integration,
-Machina service, MLKit/llama.cpp providers in `flavor/`); the native vision pipeline (`li.joye.yakuyomi.engine.*`:
+Ichigo service, MLKit/llama.cpp providers in `flavor/`); the native vision pipeline (`li.joye.yakuyomi.engine.*`:
 Detector/Ocr/Inpainter/Grouping/Renderer/Pipeline) lives in `external/yakuyomi-engine`,
 a git **submodule** (PineappleTwilight/houri-engine, branch `main`) — commit the submodule
 pointer BEFORE the main repo. ABIs: arm64 + armeabi-v7a (x86 degrades to "not ready").
@@ -93,7 +93,7 @@ through `globalAppGraph`, and `yakuyomi-stub/` mirrors the same surface for the 
 every public member stays on the original class and delegates. The collaborators are `internal` and
 held `private`, so nothing outside the module can see them; a split must not widen an API.
 
-`MangaTranslatorService` (466 lines, 10 public) — Ichigo image translation
+`MangaTranslatorService` – Ichigo image translation
 - `MangaTranslatorFingerprint` — `clientUuid`, `fingerprint`, `buildFingerprint`,
   `deviceMemoryBucket`, `screenInfo`, `canvasHash`, `hashString`. Depends on `prefs` + `context`.
   It fabricates a **fixed** web-client profile (WebGL, connection, browser capability, touch,
@@ -107,7 +107,7 @@ held `private`, so nothing outside the module can see them; a split must not wid
 - The service keeps `baseUrl` / `isPrivateHost`, the `allowedTargetLangs` / `allowedModels`
   allowlists and their sanitisers, the translation path, and `executeWithAuthRetry`.
 
-`LocalLlmManager` (141 lines, 24 public) — on-device GGUF provider
+`LocalLlmManager` – on-device GGUF provider
 - `ImportedGgufModels` — the custom-model directory, `importGguf`, and its file mechanics. An
   import stages into a `.tmp` and drops it on **any** failure: a partial file is invisible to
   `importedModels` (which lists only `.gguf`) yet still counts against the storage check that gates
@@ -120,7 +120,7 @@ held `private`, so nothing outside the module can see them; a split must not wid
   passthroughs. The public `running` / `loading` / `importing` are typed `StateFlow<Boolean>`, not the
   collaborators' own types.
 
-`OrtUpscaleSession` (301), `ModelManager` (405) and `LocalLlmDownloadManager` (333) were checked and
+`OrtUpscaleSession`, `ModelManager` and `LocalLlmDownloadManager` were checked and
 are each already single-concern; do not split them for line count alone.
 
 ## Key classes
@@ -218,7 +218,8 @@ are each already single-concern; do not split them for line count alone.
   detections are not blanketed out of the artwork.
 - `colorMode="fixed"` resolves outline == fill on light backgrounds, so the renderer must skip
   the outline there — stroking black-on-black emboldens glyphs and closes their counters.
-- Settings UI: `SettingsYakuyomiScreen` (+ LLM/engine advanced screens); Gemini Nano toggle
-  + live status row; per-model sampling sliders hidden without a model.
+- Settings UI: `SettingsYakuyomiRoute` and its sub-routes (`Provider`, `Behavior`, `Prompt`,
+  `Models`, `LlmAdvanced`, `EngineAdvanced`); Gemini Nano toggle + live status row; per-model
+  sampling sliders hidden without a model.
 - Prompt/parse helpers are shared — do not fork per-provider copies.
 - Fork markers: `// KMK -->` for Komikku additions.

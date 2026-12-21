@@ -2089,7 +2089,7 @@ class ReaderViewModel(
         ) : Dialog
 
         /**
-         * The footnote popup, Moon+ Reader's style: the note's own markup rendered beside the text
+         * The footnote popup: the note's own markup rendered beside the text
          * instead of a turn to the notes document. Carries the note markup plus the base URL its
          * relative references resolve against (the notes document's directory, for a cross-document
          * note) — everything the popup WebView needs to draw the note as the book styled it.

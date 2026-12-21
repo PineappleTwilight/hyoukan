@@ -88,8 +88,8 @@ object NovelTypographySettingKeys {
     val PARAGRAPH_INDENT = SettingKey("pref_novel_paragraph_indent", "true")
 
     /**
-     * How deep the paragraph indent goes, in em — Moon+ Reader's `indent_length`, which the fixed
-     * `1em` this reader shipped could not express. Applies only while [PARAGRAPH_INDENT] is on.
+     * How deep the paragraph indent goes, in em. The fixed `1em` this reader shipped could not
+     * express it. Applies only while [PARAGRAPH_INDENT] is on.
      */
     val PARAGRAPH_INDENT_LENGTH = SettingKey("pref_novel_paragraph_indent_length", 1.0f)
 
@@ -154,7 +154,7 @@ object NovelTypographySettingKeys {
     /**
      * Whether the publisher's own stylesheets are dropped from text documents.
      *
-     * Moon+ Reader's `disable_css` family. Off by default — a book's stylesheet *is* the book's
+     * Off by default — a book's stylesheet *is* the book's
      * typography, and the reader's own overrides exist precisely so both can coexist. This is the
      * escape hatch for the books whose stylesheet actively fights the reader: hardcoded font sizes
      * in `px`, page-width `div`s, letter-spacing tuned for paper.
@@ -182,15 +182,15 @@ object NovelTypographySettingKeys {
     val PLAIN_TEXT_TRIM_SPACES = SettingKey("pref_novel_plain_text_trim_spaces", true)
 
     /**
-     * Whether a tap on a note reference opens a popup with the note beside the text, Moon+ Reader's
-     * footnote behaviour, instead of turning to the notes document.
+     * Whether a tap on a note reference opens a popup with the note beside the text instead of
+     * turning to the notes document.
      */
     val FOOTNOTE_POPUPS = SettingKey("pref_novel_footnote_popups", true)
 
     // ------------------------------------------------------------ page turn
 
     /**
-     * The animation a paged page turn is carried by — Moon+ Reader's flip list, reduced to the
+     * The animation a paged page turn is carried by, reduced to the
      * effects a snapshot overlay can render honestly. Stored as
      * [eu.kanade.tachiyomi.ui.reader.viewer.novel.PageTurnAnimation]'s ordinal; [NONE] (the
      * default, and everything this reader did before) adds no overlay at all.
@@ -206,7 +206,7 @@ object NovelTypographySettingKeys {
     val SHOW_BOOK_PROGRESS = SettingKey("pref_novel_show_book_progress", true)
 
     /**
-     * The status line Moon+ Reader draws in the page margin, ported as a Compose overlay beside
+     * The status line in the page margin, drawn as a Compose overlay beside
      * the book. The fields are a stored ordinal set ([eu.kanade.tachiyomi.ui.reader.viewer.novel.NovelStatusLine.Field]),
      * position is the [eu.kanade.tachiyomi.ui.reader.viewer.novel.NovelStatusLine.Position] ordinal;
      * everything defaults to off, because a line of chrome over the text is a choice, not a given.
@@ -220,7 +220,7 @@ object NovelTypographySettingKeys {
     // ------------------------------------------------------------ auto scroll
 
     /**
-     * Continuous-mode auto-scroll, Moon+ Reader's reading pace without the finger: the document
+     * Continuous-mode auto-scroll, reading pace without the finger: the document
      * scrolls itself at [AUTO_SCROLL_SPEED_DP] (dp per second), pauses when the reader touches the
      * page, and runs only in continuous mode — a paged document turns on taps, not on time.
      */

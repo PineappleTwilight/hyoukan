@@ -1002,7 +1002,7 @@ class ReaderActivity : BaseActivity() {
     }
 
     /**
-     * "Look up" for a selection: the ColorDictionary broadcast first (Moon+ Reader's dictionary
+     * "Look up" for a selection: the ColorDictionary broadcast first (the classic dictionary
      * hook — ColorDict, GoldenDict and anything else listening), falling back to the system web
      * search, which every device answers. Neither needs a permission; both leave the reader open.
      */
@@ -1353,7 +1353,7 @@ class ReaderActivity : BaseActivity() {
             // SY <--
         )
 
-        // KMK --> The status line, Moon+ Reader's margin facts as an overlay beside the book.
+        // KMK --> The status line, the page margin facts as an overlay beside the book.
         // Only for a book: a manga's page is an image, and a line of text over it is not a status,
         // it is a caption. Lives here — inside the same composition as the app bars — so it shows
         // and hides with the reader's own menu state, and so it has the same scope the viewer

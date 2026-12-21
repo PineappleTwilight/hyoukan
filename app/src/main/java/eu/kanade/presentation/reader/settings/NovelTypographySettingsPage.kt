@@ -331,8 +331,8 @@ internal fun NovelTypographyPage(
         onClick = { novelPrefs.paragraphIndent = typography.paragraphIndent.next() },
     )
 
-    // KMK --> How deep that indent goes, Moon+ Reader's `indent_length`: the depth the indent rule
-    // emits. Only meaningful while the indent is on, and the slider says so by sitting under it.
+    // KMK --> How deep that indent goes: the depth the indent rule emits, in em.
+    // Only meaningful while the indent is on, and the slider says so by sitting under it.
     PrefSliderItem(
         label = stringResource(KMR.strings.pref_novel_indent_length),
         value = percent(typography.paragraphIndentLengthEm / NovelTypography.MAX_INDENT_LENGTH_EM),
@@ -360,7 +360,7 @@ internal fun NovelTypographyPage(
         onClick = { novelPrefs.forceDark = typography.forceDark.next() },
     )
 
-    // KMK --> Italic and text shadow, Moon+ Reader's `fontItalic` / `fontShadow`: the same body-set
+    // KMK --> Italic and text shadow: the same body-set
     // answers bold is, for the same reasons — the book's own em/strong keep their meaning, and "off"
     // must beat a publisher who italicised or shadowed the whole body.
     TriStateItem(
@@ -450,7 +450,7 @@ internal fun NovelTypographyPage(
         )
     }
 
-    // KMK --> Moon+ Reader's disable_css: the escape hatch for the books whose own stylesheet
+    // KMK --> Ignore publisher styles: the escape hatch for the books whose own stylesheet
     // fights the reader — hardcoded pixel sizes, page-width divs, paper-tuned letter-spacing. Off
     // by default: a book's stylesheet is its typography, and the reader's overrides exist so both
     // can coexist. Applies on the next document render; the reader's own rules are emitted after
@@ -474,7 +474,7 @@ internal fun NovelTypographyPage(
     // ---------------------------------------------------------------- webnovels
     //
     // Machine-assembled plain text (the material `Kind.PLAIN` promises is paragraph-per-line) gets
-    // Moon+ Reader's cleanup suite: intelligent paragraphs, trimmed blank lines, trimmed spaces.
+    // The webnovel cleanup suite: intelligent paragraphs, trimmed blank lines, trimmed spaces.
     // All default on, because every pass only removes noise; a source whose text is deliberately
     // shaped can turn them off without losing anything structural.
 

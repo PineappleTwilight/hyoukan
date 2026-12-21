@@ -37,7 +37,7 @@ import java.util.Date
 import java.util.Locale
 
 /**
- * The reader's status line, Moon+ Reader style (`PrefStatusSetting`): one quiet line of facts at
+ * The reader's status line: one quiet line of facts at
  * the screen's edge — clock, chapter progress, the chapter's name and page count, battery — over the book.
  *
  * The composable resolves what only the device knows (the clock, the battery) and delegates the
@@ -47,8 +47,8 @@ import java.util.Locale
  * information.
  *
  * Visibility is the reader's menu state plus the reader's own "always show" choice: when the
- * chrome hides, the line hides with it unless the reader asked to keep it — Moon+ shows its status
- * outside the menu chrome, which is the whole point of a status line.
+ * chrome hides, the line hides with it unless the reader asked to keep it. A status line exists to
+ * stay outside the menu chrome, which is the whole point of one.
  */
 @Composable
 fun NovelStatusLineOverlay(

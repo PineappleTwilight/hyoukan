@@ -2,9 +2,8 @@
 package eu.kanade.tachiyomi.ui.reader.viewer.novel
 
 /**
- * The reader's status line: the one-line summary Moon+ Reader draws in the page margin
- * (decompiled `PrefStatusSetting`: `status_show_chapter` / `status_show_progress` /
- * `status_show_time`), ported to an overlay beside the book.
+ * The reader's status line: a one-line summary of the page margin facts, drawn as an overlay
+ * beside the book.
  *
  * Everything here is *formatting*, not acquisition: the caller resolves the clock, the progress
  * fraction and the battery level from their own sources and hands the resolved values in, so the

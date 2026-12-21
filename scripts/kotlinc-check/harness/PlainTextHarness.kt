@@ -1,4 +1,4 @@
-// Assertions for the Moon+ Reader port's pure halves: the webnovel plain-text converter, the
+// Assertions for the novel reader's pure halves: the webnovel plain-text converter, the
 // footnote extractor, the status line formatter, the new typography rules, and the auto-scroll
 // command grammar. Every file asserted here is import-free by design, so it links on a plain JVM.
 //

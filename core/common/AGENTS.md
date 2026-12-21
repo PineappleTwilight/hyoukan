@@ -43,7 +43,7 @@ challenged request does with the site's `cf_clearance`:
   `CloudflareClearanceTest` in `core/common`.
 
 - KMK: MangaDex cover interceptor, download-with-resume (exponential backoff)
-- 12 DNS-over-HTTPS providers in `DohProviders.kt`
+- 11 DNS-over-HTTPS providers in `DohProviders.kt`
 
 **Key files:**
 - `Requests.kt` – GET/POST/PUT/PATCH/DELETE builders

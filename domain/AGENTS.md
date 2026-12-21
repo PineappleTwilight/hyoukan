@@ -1,6 +1,6 @@
 # domain/ Module
 
-Core domain layer with116 interactors,28 models, and18 repository interfaces. Package root: `tachiyomi.domain.*` (90%), `mihon.domain.*` (Mihon upstream), `exh.*` (SY features).
+Core domain layer: interactors in `interactor/`, models in `model/`, repository interfaces in `repository/`. Package roots: `tachiyomi.domain.*` (most), `mihon.domain.*` (Mihon upstream), `exh.*` (SY features).
 
 ## Package structure
 
@@ -35,7 +35,7 @@ tachiyomi/domain/
 2. **Error-wrapping** (~20%): try/catch + logcat + safe default
 3. **Business logic** (~20%): Domain rules, multiple repos, `sealed interface Result`
 
-## Repository interfaces (18)
+## Repository interfaces (22)
 
 All pure interfaces in `domain/.../repository/`. Implemented in `data/` module.
 
@@ -43,7 +43,7 @@ All pure interfaces in `domain/.../repository/`. Implemented in `data/` module.
 - `getXById(id): T?` / `getXAsFlow(...): Flow<T>`
 - `insertAll(list)` / `update(update)` / `delete(id)`
 
-## Models (28)
+## Models
 
 **Core entities:** `Manga`, `Chapter`, `Category`, `Track`, `History`
 
@@ -51,9 +51,9 @@ All pure interfaces in `domain/.../repository/`. Implemented in `data/` module.
 
 **View/join models:** `LibraryManga`, `HistoryWithRelations`, `UpdatesWithRelations`, `MangaWithChapterCount`
 
-## Preferences (8 classes)
+## Preferences (10 classes)
 
-In `domain/.../service/`: `LibraryPreferences`, `HistoryPreferences`, `UpdatesPreferences`, `DownloadPreferences`, `BackupPreferences`, `StoragePreferences`, `ExhPreferences`
+In `domain/.../service/`: `LibraryPreferences`, `HistoryPreferences`, `UpdatesPreferences`, `DownloadPreferences`, `BackupPreferences`, `StoragePreferences`, `AchievementPreferences`, `AppFeaturePreferences`, `CategoryReaderPreferences`, and `ExhPreferences` (`exh/source/`).
 
 Wrap `PreferenceStore` from `core:common`. Registered in `AppModule.kt`.
 

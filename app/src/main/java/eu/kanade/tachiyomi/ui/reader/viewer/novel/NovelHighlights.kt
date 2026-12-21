@@ -3,10 +3,9 @@ package eu.kanade.tachiyomi.ui.reader.viewer.novel
 import android.webkit.JavascriptInterface
 
 /**
- * Highlights and the selection actions they ride in with — Moon+ Reader's annotation feature,
- * built for this reader's architecture.
+ * Highlights and the selection actions they ride in with, built for this reader's architecture.
  *
- * The model is the classic quotation anchor (Moon+ stores the same shape): the selected text plus
+ * The model is the classic quotation anchor: the selected text plus
  * enough surrounding context to find it again after every reflow. A character offset means
  * something different at every font size, so — exactly as [NovelProgress] argues — the anchor is
  * what survives. The quotation is whitespace-normalised on both ends, and the prefix/suffix are

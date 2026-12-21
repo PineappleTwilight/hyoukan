@@ -7,7 +7,7 @@ import exh.log.xLogE
 import java.util.Locale
 
 /**
- * The read-aloud controller, Moon+ Reader's "listen to your book", on the system TTS engine.
+ * The read-aloud controller on the system TTS engine.
  *
  * The queue is the document's own text, chunked by [NovelPlainText.chunkForSpeech]; when the last
  * chunk of a document finishes, [onDocumentEnd] fires and the *viewer* decides what "next" means

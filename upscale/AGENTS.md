@@ -49,7 +49,7 @@ backends it drives.
   must run a real page. `NcnnJniAbiTest` pins the exact JVM names.
 - **The spine never reads a pref store or an Android class.** `UpscaleConfig` + resolver
   lambdas in, plan out; that is what makes the policy assertable offline
-  (`scripts/kotlinc-check/run-harness.sh UpscaleSpineHarness`, 60 assertions).
+  (`scripts/kotlinc-check/run-harness.sh UpscaleSpineHarness`).
 - **Plans are chains, not choices.** `plan()` returns every step that MAY serve the page
   (e.g. VULKAN→NPU→CPU→Simple); the executor records demotions and falls through. Never
   collapse to one step at plan time — availability is per-session and racy.

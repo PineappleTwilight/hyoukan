@@ -3,7 +3,7 @@ package mihon.core.archive
 
 /**
  * Pulls a single footnote's markup out of a content document, by the id a note reference points
- * at — the decompiled Moon+ Reader `getFootnoteHtml` job, reduced to what a popup needs and made
+ * at — the job reduced to what a popup needs and made
  * safe for hostile input.
  *
  * ### Why string surgery and not a parser
@@ -11,8 +11,8 @@ package mihon.core.archive
  * The extraction runs on the tap path: the reader has just been shown a note reference, and the
  * answer has to arrive before the impression of the tap fades. A pull-parser walk that
  * reconstructs an element's outer markup has to replay every attribute byte-perfectly; a bounded
- * scan of the raw text does not reconstruct anything, it *copies* it. Moon+'s own implementation
- * scans for `id="…"` and the enclosing `</aside>` for the same reason, and EPUB 3 note markup is
+ * scan of the raw text does not reconstruct anything, it *copies* it. The scan looks only for
+ * `id="…"` and the enclosing `</aside>`, and EPUB 3 note markup is
  * exactly the shape that scan serves: an `<aside epub:type="footnote">` (or an `<li>` in an
  * endnotes list) whose id the reference names.
  *

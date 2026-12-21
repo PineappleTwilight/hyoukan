@@ -41,8 +41,7 @@ device, otherwise the UI would offer a `gpuLayers` slider that silently does not
 
 ## Windows: WSL is the only path
 
-Matches `external/imagedecoder-houri` — deliberately **no** MSYS2/Git Bash fallback. On a
-Windows host `build.gradle.kts`:
+Deliberately **no** MSYS2/Git Bash fallback. On a Windows host `build.gradle.kts`:
 
 1. hard-fails at configuration time if neither `C:/Windows/System32/wsl.exe` nor
    `C:/Windows/Sysnative/wsl.exe` exists (`Sysnative` matters: a 32-bit Gradle daemon has
@@ -79,7 +78,7 @@ probed WSL proxy stays pinned. A 32-bit Gradle daemon additionally cannot see
 `./gradle/configuration-cache` can hold a stale configuration on top of that.
 
 **Always wipe after editing `CMakeLists.txt`, switching NDK, or changing any `-Pmtl.*`
-property** — same trap documented in `external/imagedecoder-houri/AGENTS.md`.
+property** — a stale CMake cache keeps the old answers.
 
 ```bash
 llamatik-native/wipe-cache.sh                        # WSL / Linux
@@ -110,8 +109,8 @@ Every configure now prints what it probed, so a miss is a one-glance diagnosis:
   29). CMake turns the resulting link error into a clear `FATAL_ERROR`. The app still supports
   API 26; those devices just use the CPU path.
 - **All four ABIs are built** (`arm64-v8a`, `armeabi-v7a`, `x86_64`, `x86`) to match
-  `app/build.gradle.kts` `splits.abi.include` and external/imagedecoder-houri. With per-ABI
-  splits, a missing ABI yields a split APK with no LLM runtime at all.
+  `app/build.gradle.kts` `splits.abi.include`. With per-ABI splits, a missing ABI yields a
+  split APK with no LLM runtime at all.
 - **glslc resolution order** is native-first: `$VULKAN_SDK/bin/glslc`, `/usr/bin/glslc`,
   `/usr/local/bin/glslc`, `/opt/vulkan-sdk/bin/glslc`, `PATH`, then the copy the **NDK bundles
   at `shader-tools/<host>/glslc`**. The NDK toolchain's find root hides that last one from

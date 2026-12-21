@@ -1,12 +1,8 @@
 # Komikku – AI Agent Guide
 
-**Generated:** 2026-09-15
-**Commit:** 89a39453c
-**Branch:** master
-
 Hyoukan (`applicationId app.houri`) — Android manga reader (min SDK 26, target 36, compile 37, JVM 17 / Kotlin) forked from **Mihon** + **TachiyomiSY**. Stack: Jetpack Compose + Material3, Jetpack Navigation 3 (androidx.navigation3), SQLDelight, Metro DI (+ legacy Injekt bridge).
 
-**Scale:** ~2300 files, ~190k lines Kotlin/Java.
+**Scale:** ~2400 Kotlin/Java files, ~62k lines (excluding `external/` submodules and build output).
 
 ## Guides in this repo (read the child before touching its area)
 
@@ -16,7 +12,7 @@ Hyoukan (`applicationId app.houri`) — Android manga reader (min SDK 26, target
 | `app/.../tachiyomi/ui/reader/AGENTS.md` | ReaderActivity, viewers (pager/webtoon), loaders, upscale bridge, MTL hookup |
 | `app/.../tachiyomi/ui/reader/viewer/webgpu/AGENTS.md` | WebGPU reader pipeline: threads, page state machine, stuck-page ladder, device recovery, symptom→cause table — **update it whenever a new observation is made** |
 | `app/.../tachiyomi/data/track/AGENTS.md` | Tracker services + framework (add/remove: `track/core/README.md`) |
-| `app/.../exh/AGENTS.md` | E-Hentai/MangaDex/delegated sources, metadata, recommendations |
+| `app/.../exh/AGENTS.md` | E-Hentai/ExHentai integration, metadata, recommendations |
 | `app/.../settings/framework/AGENTS.md` | Modular settings framework (keys → hosts → screens) |
 | `domain/AGENTS.md` | Interactors, models, repository interfaces |
 | `data/AGENTS.md` | SQLDelight schema, migrations, repo impls, mappers |
@@ -27,6 +23,7 @@ Hyoukan (`applicationId app.houri`) — Android manga reader (min SDK 26, target
 | `scripts/kotlinc-check/` | Offline syntax check agents may run (no Gradle) — see *Fast offline syntax check* |
 | `scripts/bugsanitizer/` | Preferred gradle wrapper — run builds with `run.sh`, add `--agent` for a full step trace |
 | `presentation-widget/AGENTS.md` | Glance home-screen widget |
+| `upscale/AGENTS.md` | Standalone upscaling pipeline: policy spine, native backends, reader/download boundaries |
 | `yakuyomi-engine/AGENTS.md` | MTL orchestration (wrapper; native engine is a submodule, commit it first) |
 | `llamatik-native/AGENTS.md` | On-device LLM runtime: vendored llama.cpp from the `external/llamatik` fork (Vulkan on by default, 64-bit ABIs only; Windows hosts build in WSL) |
 
@@ -76,7 +73,7 @@ a missing `mockk-core`/`mockk-dsl`/`mockk-agent-api` jar in the spec list.
 
 `run-harness.sh` is the half that asserts behaviour rather than compilability: one `*Harness.kt` per
 subject in `scripts/kotlinc-check/harness/`, each linking the *real* project source (never a copy)
-and printing `ok:`/`FAIL:` per case. 40 harnesses at the time of writing, covering the archive and
+and printing `ok:`/`FAIL:` per case, covering the archive and
 novel readers, the MTL and upscale spines, and — since the WebGPU reader's policy was extracted into
 Android-free files — its decode priority, stuck ladder, spread geometry, memory budget, image-header
 validation, EXIF rotation, chapter-preload guard, continuous column width and session diagnostics.
@@ -201,7 +198,7 @@ Version catalogs: `gradle/libs.versions.toml`, `kotlinx.versions.toml`, `android
 
 ## Architecture
 
-**DI** – **Metro** (`dev.zacsweers.metro`) via `AppGraph` (`mihon/app/di/AppGraph.kt`). Annotate constructors `@Inject`; resolve from Compose/services via `context.appGraph.<accessor>` (`mihon.app.di.appGraph`), from non-Context classes via `globalAppGraph.<accessor>` (set in `App.onCreate`). Activities get `graph.inject(this)` + `@Inject lateinit var` fields; ViewModels use `@AssistedInject` + nested `@AssistedFactory` (`@ViewModelAssistedFactoryKey`) and are resolved with `viewModels<T> { graph.viewModelFactory }`. **Do not add new `uy.kohesive.injekt` usage** — it survives only as an extension-ABI bridge (`MetroInteropModule`, source-api base classes) plus a few documented infra keeps (see `todo.md` chore notes). Legacy registration lives in `DomainModule.kt`/`KMKDomainModule.kt`/`SYDomainModule.kt` (`eu/kanade/domain/`) and `di/AppModule.kt`/`PreferenceModule.kt`/`SYPreferenceModule.kt`.
+**DI** – **Metro** (`dev.zacsweers.metro`) via `AppGraph` (`mihon/app/di/AppGraph.kt`). Annotate constructors `@Inject`; resolve from Compose/services via `context.appGraph.<accessor>` (`mihon.app.di.appGraph`), from non-Context classes via `globalAppGraph.<accessor>` (set in `App.onCreate`). Activities get `graph.inject(this)` + `@Inject lateinit var` fields; ViewModels use `@AssistedInject` + nested `@AssistedFactory` (`@ViewModelAssistedFactoryKey`) and are resolved with `viewModels<T> { graph.viewModelFactory }`. **Do not add new `uy.kohesive.injekt` usage** — it survives only as an extension-ABI bridge (`MetroInteropModule`, source-api base classes) plus a few documented infra keeps (see `TODO.md` chore notes). Legacy registration lives in `DomainModule.kt`/`KMKDomainModule.kt`/`SYDomainModule.kt` (`eu/kanade/domain/`) and `di/AppModule.kt`/`PreferenceModule.kt`/`SYPreferenceModule.kt`.
 
 **UI & navigation** – [Navigation 3](https://developer.android.com/guide/navigation/navigation-3) (`androidx.navigation3`, cf. `core/navigation/`): every screen is a `@Serializable` route (`mihon.core.navigation.*Route`) rendered by the single `NavDisplay` in `MainActivity`. Composables live in `eu/kanade/tachiyomi/ui/*` (routes + screen fns) and `eu/kanade/presentation/*` (content). State via Metro ViewModels: no-arg `metroViewModel<VM>()`, parameterized `assistedMetroViewModel<VM, VM.Factory> { create(...) }`; models extend `mihon.core.viewmodel.StateViewModel<S>` or plain `ViewModel`. Use `viewModelScope` and `ioCoroutineScope` (`mihon.core.viewmodel`); use `launchIO` / `withIOContext` from `tachiyomi.core.common.util.lang`. `rememberCoroutineScope()` is fine in Compose; long-lived services may use their own `CoroutineScope`. Cross-screen events go through the nav3 `ResultEventBus` (e.g. `TabEvent`, `ShowBottomEvent`, `LibrarySearchEventKey`); in-tab sub-navigation (track dialogs) uses nested Nav3 back stacks inside an `AdaptiveSheet`.
 
@@ -251,17 +248,16 @@ The clean `tachiyomi.*` root does **not** live in `app/` — it lives in the ded
 
 ## Domain module patterns
 
-116 interactors (`Get*`/`Set*`/`Insert*`/`Delete*`/`Update*`; `await()` one-shot, `subscribe()` Flow,
-`invoke()` single-use), 18 repo interfaces (implemented in `data/`), 28 models + update DTOs.
+Interactors (`Get*`/`Set*`/`Insert*`/`Delete*`/`Update*`; `await()` one-shot, `subscribe()` Flow,
+`invoke()` single-use), 22 repo interfaces (implemented in `data/`), models + update DTOs.
 Full archetypes and DI wiring: `domain/AGENTS.md`.
 
 ---
 
 ## Data module patterns
 
-SQLDelight DB: 23 tables/views across 4 `.sq` files (`mangas`, `chapters`, `categories`, `history`,
-`manga_sync`, `merged`, `libraryUpdateError`), 46 migrations, 18 `*RepositoryImpl`
-(`handler.await` / `handler.subscribeTo*`), 11 mappers, coalesce-UPSERT conventions.
+SQLDelight DB: 24 tables across 23 `.sq` files plus 4 views, 75 migrations, 21 `*RepositoryImpl`
+(`handler.await` / `handler.subscribeTo*`), 13 mappers, coalesce-UPSERT conventions.
 Full schema/views/mappers: `data/AGENTS.md`.
 
 ---
@@ -269,7 +265,7 @@ Full schema/views/mappers: `data/AGENTS.md`.
 ## Extensions & sources
 
 - Catalog sources: installable APK extensions (not in this repo).
-- In-repo: delegated sources and metadata in `exh/` (E-Hentai, NHentai, MangaDex, `exh/recs/`).
+- In-repo: E-Hentai source, metadata and recommendations in `exh/` (see `exh/AGENTS.md`).
 - `source-api`: `eu.kanade.tachiyomi.source.*` — avoid breaking extension ABI (see `source-api/AGENTS.md`).
 
 ---
@@ -424,8 +420,8 @@ Package roots: `eu.kanade.tachiyomi.*` (legacy UI), `tachiyomi.*` (domain/data),
 
 ## Tests
 
-86 test files in 3 modules: `domain/src/test` (22), `app/src/test` (57, incl. `MigratorTest`), `yakuyomi-engine` (7).
-`data/`, presentation, and core modules have zero tests. No `androidTest`, no Robolectric.
+191 test files across modules: `app/src/test` (145), `domain/src/test` (29), `yakuyomi-engine` (8),
+`core/common` (6), `data` (2). Presentation and source-api have no tests. No `androidTest`, no Robolectric.
 
 Each tested module opts in with: `testImplementation(libs.bundles.test)` (JUnit Jupiter 6 + Kotest
 assertions + MockK) + `kotlinx.coroutines.test` + `testRuntimeOnly(junit-platform-launcher)`.

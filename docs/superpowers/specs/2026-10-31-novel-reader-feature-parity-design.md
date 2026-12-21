@@ -1,28 +1,25 @@
-# Novel reader: Moon+ Reader feature port
+# Novel reader: feature-parity design
 
 **Date:** 2026-10-31
 **Status:** Approved design
-**Source:** static analysis of Moon+ Reader Pro 10.87 (`/home/branden/moonreader-decomp/` — jadx +
-apktool output; main package `com.flyersoft.*` is unobfuscated: `books/Epub.java`,
-`staticlayout/SoftHyphenStaticLayout.java`, `views/NewCurl3D.java`, `moonreaderp/PrefVisual.java`).
 **Scope:** the WebView novel reader (`viewer/novel/`) — typography, webnovel plain text, publisher-CSS
 override, page-turn animation, status line, auto-scroll, footnote popups.
 
 ---
 
-## 1. What Moon+ Reader does that we ported
+## 1. Features covered
 
-| Moon+ feature (decompiled) | Port |
+| Feature | Port |
 |---|---|
-| `hyphenation` + TeX/Liang pattern files, `textJustified` | already ours (CSS tri-states) |
-| `indent_length` + `indent_paragraph` | **indent length** slider (em) |
-| `fontItalic`, `fontshadow` | **italic text**, **text shadow** tri-states |
-| `disable_css` family (drop the book's own CSS) | **ignore publisher styles** toggle |
-| intelligent paragraph / `trimBlacnkSpace` / PLAIN handling | **webnovel plain-text** converter + cleanup toggles |
-| 8 flip animations + `flipSpeed` | **page-turn animation** (none / slide-h / slide-v / fade / curl) + speed, paged mode |
-| `PrefStatusSetting` (`status_show_time/progress/chapter`) | **status line** overlay (time / progress / chapter / battery, top or bottom) |
-| 5 auto-scroll modes, real-time speed | **auto-scroll** for continuous mode (smooth rAF scroll, self-pauses on touch) |
-| `footnotes` + `getFootnoteHtml` (aside extraction popup) | **footnote popups** (EPUB 3 `noteref` → popup with the note's markup) |
+| hyphenation rules, justified text | already ours (CSS tri-states) |
+| paragraph indent length | **indent length** slider (em) |
+| italic text, text shadow | **italic text**, **text shadow** tri-states |
+| dropping the book's own CSS | **ignore publisher styles** toggle |
+| intelligent paragraphs / blank-space trimming / PLAIN handling | **webnovel plain-text** converter + cleanup toggles |
+| flip animations + speed | **page-turn animation** (none / slide-h / slide-v / fade / curl) + speed, paged mode |
+| status fields (time / progress / chapter) | **status line** overlay (time / progress / chapter / battery, top or bottom) |
+| auto-scroll modes, real-time speed | **auto-scroll** for continuous mode (smooth rAF scroll, self-pauses on touch) |
+| footnote extraction popup | **footnote popups** (EPUB 3 `noteref` → popup with the note's markup) |
 | TTS suite, highlights/annotations, dictionary, edge brightness | not this round — each is its own project |
 
 ## 2. Design decisions
@@ -64,10 +61,10 @@ A reader script (injected beside the bridge) intercepts clicks on note reference
 "noteref"` anchors, or anchors whose in-document target is `epub:type~="footnote|endnote|note"` /
 id-class-matched. In-document targets hand their `outerHTML` to the host via
 `addJavascriptInterface`; cross-document targets hand the URL and the host extracts the note from
-the archive (`EpubFootnotes` in `core/archive`, pure bounded string extraction — the same approach
-Moon+'s `getFootnoteHtml` takes). The popup is a small WebView loading the note markup at the
-**notes document's** base URL through the same resource-serving path, so note images and CSS work.
-Failure degrades to the old behaviour: the link navigates.
+the archive (`EpubFootnotes` in `core/archive`, pure bounded string extraction). The popup is a
+small WebView loading the note markup at the **notes document's** base URL through the same
+resource-serving path, so note images and CSS work. Failure degrades to the old behaviour: the
+link navigates.
 
 ## 3. Verification
 

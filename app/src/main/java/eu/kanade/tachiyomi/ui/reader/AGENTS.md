@@ -167,7 +167,7 @@ The reader's preferences are layered on as an injected stylesheet; the document 
 | `NovelInline.kt` | Rewrites a document's images and stylesheets into `data:` URIs. Pure |
 | `NovelBaseUrl.kt` | Absolute HTTP(S) `TextPage.baseHref` handling for webnovels/plugins; EPUB sources keep their own mapping. Pure |
 | `NovelMarkup.kt` | Render-time plain-text/image transforms and their inline-cache identity. Pure; this is where Show images is applied in both directions |
-| `NovelPlainText.kt` | The webnovel converter: `Kind.PLAIN` text → paragraph HTML, with Moon+'s cleanup passes; also `chunkForSpeech`, the read-aloud queue's sentence-aware chunker. Pure |
+| `NovelPlainText.kt` | The webnovel converter: `Kind.PLAIN` text → paragraph HTML, with its cleanup passes (blank lines, per-line spaces, intelligent paragraphs); also `chunkForSpeech`, the read-aloud queue's sentence-aware chunker. Pure |
 | `NovelFootnotes.kt` | Footnote popups: the document-side click detector (capture-phase, `epub:type` + id/class conventions) and the `@JavascriptInterface` receiver |
 | `NovelAutoScroll.kt` | The continuous auto-scroll engine script (`window.KmkAutoScroll`): rAF-paced `scrollBy`, self-stops at the document's end, pauses on touch. Pure strings |
 | `NovelPageTurnOverlay.kt` / `PageTurnAnimation.kt` | The paged turn's snapshot overlay / its Android-free animation setting and preference parser |
@@ -185,11 +185,10 @@ The reader's preferences are layered on as an injected stylesheet; the document 
 | `NovelTypographyCss.kt` | Turns that value into a stylesheet; `styleTag` escapes `</`; also styles the synthesized cover page |
 | `NovelProgress.kt` | Reading position and percentage progress. A `Position` carries the document's URL beside its index, so a restore survives the list being renumbered |
 
-### The Moon+ Reader port (2026-11, KMK)
+### Novel-reader feature parity work (2026-11, KMK)
 
-Feature parity work ported from static analysis of Moon+ Reader Pro 10.87
-(`/home/branden/moonreader-decomp/`; design: `docs/superpowers/specs/2026-10-31-novel-reader-moonreader-port-design.md`).
-What landed, and the one rule each lives by:
+What landed, and the one rule each lives by (design:
+`docs/superpowers/specs/2026-10-31-novel-reader-feature-parity-design.md`):
 
 - **Webnovel plain text** — `Kind.PLAIN` converts at the inline-build seam, so the conversion rides
   the inline cache; the cache key carries the cleanup token, so a settings change re-builds.

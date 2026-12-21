@@ -9,9 +9,9 @@ package eu.kanade.tachiyomi.ui.reader.viewer.novel
  * `TextPage.Kind.PLAIN` documents a contract the reader never honoured: *"Line breaks in [text]
  * are paragraph breaks."* A source that shipped plain text had its markup handed to the WebView
  * as-is, where the engine's whitespace collapsing merged the whole chapter into one wall of text.
- * This is the conversion that contract asks for, plus the cleanup Moon+ Reader ships for the same
- * material ("intelligent paragraph; indent paragraph; trim unwanted blank spaces" — decompiled
- * `BaseEBook` / `A.trimBlankSpace`), because webnovel text is machine-assembled and arrives with
+ * This is the conversion that contract asks for, plus the cleanup webnovel text needs
+ * ("intelligent paragraph; indent paragraph; trim unwanted blank spaces"), because it is
+ * machine-assembled and arrives with
  * the scars of that assembly: triple blank lines between paragraphs, stray leading spaces, and
  * paragraph breaks spelled as a single `\n` with no blank line between them.
  *

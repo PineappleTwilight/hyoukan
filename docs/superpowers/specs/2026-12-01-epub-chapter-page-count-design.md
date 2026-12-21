@@ -6,7 +6,7 @@
 
 ## Goal
 
-Add the active EPUB section's reflowed screen-page progress to the existing novel status line. When **Chapter** and **Page count** are enabled, the line renders values such as `Chapter 43 (1/11)`, matching the Moon+ Reader reference. The count describes the section on screen, not the whole-book progress indicator and not the EPUB's spine-document index.
+Add the active EPUB section's reflowed screen-page progress to the existing novel status line. When **Chapter** and **Page count** are enabled, the line renders values such as `Chapter 43 (1/11)`, matching the reference format. The count describes the section on screen, not the whole-book progress indicator and not the EPUB's spine-document index.
 
 ## Approved decisions
 

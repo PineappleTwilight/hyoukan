@@ -1,50 +1,50 @@
 # data/ Module
 
-SQLDelight database layer with23 tables/views,46 migrations, and18 repository implementations. Package root: `tachiyomi.data.*`.
+SQLDelight database layer: 24 tables across 23 `.sq` files, 4 views, 75 migrations, 21 repository implementations. Package root: `tachiyomi.data.*`.
 
 ## Schema organization
 
-**SQL files** in `src/main/sqldelight/tachiyomi/data/`:
-- `mangas.sq` (30 queries), `chapters.sq` (12), `history.sq` (6), `categories.sq` (5)
-- `manga_sync.sq` (5), `merged.sq` (10), `saved_search.sq` (7), `feed_saved_search.sq` (10)
-- `sources.sq` (3), `excluded_scanlators.sq` (3), `extension_store.sq` (5)
-- `libraryUpdateError.sq` (5), `libraryUpdateErrorMessage.sq` (3)
-- EH-specific: `search_titles.sq`, `search_tags.sq`, `search_metadata.sq`, `eh_favorites.sq`
+**SQL files** in `src/main/sqldelight/tachiyomi/data/` (23 files, 24 tables):
+- Core: `manga.sq`, `chapter.sq`, `history.sq`, `category.sq`, `manga_category.sq`, `manga_track.sq`, `source.sq`, `merged.sq`
+- Search, feeds and stores: `saved_search.sq`, `feed_saved_search.sq`, `excluded_scanlator.sq`, `extension_store.sq`, `manga_recommendations.sq`, `series_group.sq`, `page_bookmark.sq`
+- Error reporting: `libraryUpdateError.sq`, `libraryUpdateErrorMessage.sq`
+- EH-specific: `eh.sq`, `eh_favorites.sq`, `search_titles.sq`, `search_tags.sq`, `search_metadata.sq`
+- Fork (KMK/SY): `custom_manga_info.sq`
 
 **Views** in `src/main/sqldelight/tachiyomi/view/`:
-- `libraryView` (~100 lines) – Manga + aggregated chapter stats + categories (UNION for merged source 6969)
-- `updatesView` (~60) – Chapter updates with excluded scanlator awareness
-- `historyView` (~50) – History + max read tracking + chapter count stats
+- `libraryView` – Manga + aggregated chapter stats + categories (UNION for merged source 6969)
+- `updatesView` – Chapter updates with excluded scanlator awareness
+- `historyView` – History + max read tracking + chapter count stats
 - `libraryUpdateErrorView` – Error details with manga metadata
 
-**Migrations** in `src/main/sqldelight/tachiyomi/migrations/`: `1.sqm` through `58.sqm`
+**Migrations** in `src/main/sqldelight/tachiyomi/migrations/`: `1.sqm` through `75.sqm`
 
-## Repository implementations (18)
+## Repository implementations (21)
 
 All in `tachiyomi.data.*`:
-- `MangaRepositoryImpl` (219 lines), `ChapterRepositoryImpl` (198), `CategoryRepositoryImpl` (93)
-- `HistoryRepositoryImpl` (120), `TrackRepositoryImpl` (86), `SourceRepositoryImpl` (116)
-- `SavedSearchRepositoryImpl` (67), `FeedSavedSearchRepositoryImpl` (115)
-- `MangaMergeRepositoryImpl` (127), `UpdatesRepositoryImpl` (105)
-- `ExtensionStoreRepositoryImpl` (149), `LibraryUpdateErrorRepositoryImpl` (74)
-- `MangaMetadataRepositoryImpl` (119), `FavoritesEntryRepositoryImpl` (66)
+- `MangaRepositoryImpl`, `ChapterRepositoryImpl`, `CategoryRepositoryImpl`, `HistoryRepositoryImpl`
+- `TrackRepositoryImpl`, `SourceRepositoryImpl`, `SavedSearchRepositoryImpl`, `FeedSavedSearchRepositoryImpl`
+- `MangaMergeRepositoryImpl`, `UpdatesRepositoryImpl`, `ExtensionStoreRepositoryImpl`
+- `LibraryUpdateErrorRepositoryImpl`, `LibraryUpdateErrorWithRelationsRepositoryImpl`, `LibraryUpdateErrorMessageRepositoryImpl`
+- `MangaMetadataRepositoryImpl`, `FavoritesEntryRepositoryImpl`, `PageBookmarkRepositoryImpl`
+- `RecommendationCacheRepositoryImpl`, `SeriesGroupRepositoryImpl`, `StubSourceRepositoryImpl`
 - `CustomMangaRepositoryImpl` – user-edited manga metadata in `custom_manga_info` (KMK/SY table, migration 58); process-wide cache in front of the table because `Manga` snapshots edits in a `@Transient` initialiser
 
 **Common patterns:**
 ```kotlin
 // Simple query with mapper
-handler.awaitOne { mangasQueries.getMangaById(id, MangaMapper::mapManga) }
+handler.awaitOne { mangaQueries.getMangaById(id, MangaMapper::mapManga) }
 
 // Reactive query (Flow)
-handler.subscribeToOne { mangasQueries.getMangaById(id, MangaMapper::mapManga) }
+handler.subscribeToOne { mangaQueries.getMangaById(id, MangaMapper::mapManga) }
 
 // Transaction with partial update
-handler.await(inTransaction = true) { updates.forEach { mangasQueries.update(...) } }
+handler.await(inTransaction = true) { updates.forEach { mangaQueries.update(...) } }
 ```
 
-## Mappers (11)
+## Mappers (13)
 
-Objects: `MangaMapper`, `ChapterMapper`, `CategoryMapper`, `HistoryMapper`, `TrackMapper`, `MergedMangaMapper`, `SavedSearchMapper`, `FeedSavedSearchMapper`
+Objects: `MangaMapper`, `ChapterMapper`, `CategoryMapper`, `HistoryMapper`, `TrackMapper`, `MergedMangaMapper`, `SavedSearchMapper`, `FeedSavedSearchMapper`, `SeriesGroupMapper`, `CachedRecommendationMapper`
 
 Lambdas (KMK): `LibraryUpdateErrorMapper`, `LibraryUpdateErrorWithRelationsMapper`, `LibraryUpdateErrorMessageMapper`
 

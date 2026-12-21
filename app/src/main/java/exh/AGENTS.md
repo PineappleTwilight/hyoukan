@@ -1,6 +1,6 @@
 # exh/ Module
 
-E-Hentai/ExHentai integration and the Komga built-in source. Package root: `exh.*`.
+E-Hentai/ExHentai integration. Package root: `exh.*`.
 
 Every delegated source except E-Hentai was removed: NHentai, 8Muses, Pururin,
 LANraragi and the whole MangaDex client stack (`exh/md/`, OAuth login, follows
@@ -33,10 +33,10 @@ profile slots. Matching remains exact and case-sensitive so unrelated user profi
 
 ## Source implementations
 
-**`EHentai.kt`** (1463 lines) – Core E-Hentai/ExHentai source:
-- Implements5 interfaces: `HttpSource`, `MetadataSource`, `UrlImportableSource`, `NamespaceSource`, `PagePreviewSource`
+**`EHentai.kt`** – Core E-Hentai/ExHentai source:
+- Implements 5 interfaces: `HttpSource`, `MetadataSource`, `UrlImportableSource`, `NamespaceSource`, `PagePreviewSource`
 - Handles both EH and EXH (controlled by `exh: Boolean` constructor param)
-- KMK: per-language source IDs (36 total:18 EH +18 EXH)
+- KMK: per-language source IDs (36 total: 18 EH + 18 EXH)
 - Login via cookies: memberId, passHash, igneous, sk, s, hath_perks
 
 ## Metadata system

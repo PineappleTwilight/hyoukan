@@ -110,7 +110,7 @@ object NovelDocument {
          */
         extraScripts: List<String> = emptyList(),
         /**
-         * Drops the publisher's own stylesheets from the document, Moon+ Reader's `disable_css`.
+         * Drops the publisher's own stylesheets from the document.
          *
          * Stripping happens **here**, on the document as handed to the engine, not in the inliner:
          * the inline cache stays valid (the cached markup still carries the styles, so flipping the

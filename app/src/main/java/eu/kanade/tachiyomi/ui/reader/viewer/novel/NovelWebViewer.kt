@@ -600,7 +600,7 @@ internal class NovelWebViewer(
      */
     private var pageCountJob: Job? = null
 
-    // The paged timed page-turn (Moon+'s auto page-turn in a paged document): host-side, because
+    // The paged timed page-turn: host-side, because
     // a turn is a host decision — the page-side engines cannot reflow a column box.
     private var pagedAutoTurnJob: Job? = null
 
@@ -638,7 +638,7 @@ internal class NovelWebViewer(
             webView.evaluateJavascript(NovelAutoScroll.STOP_SCRIPT, null)
         }
         // KMK -->
-        // The paged timed page-turn (Moon+'s auto page-turn in a paged document): host-side,
+        // The paged timed page-turn: host-side,
         // because a turn is a host decision — the page-side engine cannot reflow a column box.
         // The interval maps the same speed slider the continuous engine reads, so one control
         // means one thing in both layouts.
@@ -1545,7 +1545,7 @@ internal class NovelWebViewer(
             // next turn, and so a disabled toggle can never leave a stale copy in the build.
             customCss = customCssForInjection(),
             customJs = customJsForInjection(),
-            // KMK --> Moon+ Reader's disable_css and the reader feature scripts (footnote click
+            // KMK --> Ignore publisher styles and the reader feature scripts (footnote click
             // listener, auto-scroll engine). Both are read per render: the strip toggle and the
             // footnote toggle land on the next turn, and the scripts are per-document by nature.
             stripPublisherCss = novelPrefs.ignorePublisherCss.get(),

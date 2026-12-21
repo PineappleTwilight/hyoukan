@@ -165,7 +165,7 @@ object NovelTypographyCss {
             // emit `0` rather than nothing, or a publisher that indents would keep indenting and the
             // setting would read as having done nothing. `null` omits the rule entirely, which is the
             // only way to say "follow the publisher" once the reader has seen both answers. The
-            // depth is the reader's own `indent_length` (Moon+'s spelling), not a fixed `1em`.
+            // depth is the reader's own indent length, not a fixed `1em`.
             t.paragraphIndent?.let {
                 appendLine("""p + p { text-indent: ${if (it) fmt(t.paragraphIndentLengthEm) + "em" else "0"} !important; }""")
             }
@@ -186,8 +186,7 @@ object NovelTypographyCss {
 
             // Italic rides the same set and the same exclusions as bold, for the same reason: the
             // book's own `em`/`i` are meaning, not decoration to flatten, and "off" must be able to
-            // beat a publisher that italicised the body. Moon+ Reader ships the same switch
-            // (`fontItalic` in its visual preferences).
+            // beat a publisher that italicised the body.
             t.italicText?.let {
                 appendLine(
                     "body, p, div, span, li, td, th, blockquote, dd, dt, section, article, figcaption, small " +

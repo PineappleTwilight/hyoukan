@@ -6,7 +6,7 @@ Shared Compose components, theme system, and i18n helpers. Package root: `tachiy
 
 | Path | Purpose |
 |------|---------|
-| `components/` | 17 reusable Compose components (ActionButton, AdaptiveSheet, Badges, etc.) |
+| `components/` | 18 reusable Compose components (ActionButton, AdaptiveSheet, Badges, etc.) |
 | `components/material/` | 12 Material3 customizations (AlertDialog, Button, NavigationBar, PullRefresh, etc.) |
 | `icons/` | `FlagEmoji.kt` (582 lines) - country flag emoji composables |
 | `theme/` | Theme utilities (not the main color schemes - those are in `app/`) |

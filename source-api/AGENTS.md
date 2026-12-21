@@ -76,7 +76,7 @@ R8 cannot see their implementations across the dex boundary.
 
 - `commonMain` source set defines the extension API
 - `androidTarget()` for Android platform
-- Non-standard: only this module uses KMP; all others use `kotlin("android")`
+- Non-standard: only `source-api` and `source-local` use KMP; all others use `kotlin("android")`
 
 ## Delegated sources
 

@@ -6,7 +6,7 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
 /**
- * Footnote popups, Moon+ Reader style (`show_footnote` / decompiled `getFootnoteHtml`): a tap on
+ * Footnote popups: a tap on
  * a note reference shows the note beside the text instead of turning to the notes document.
  *
  * The two halves live here because they answer to each other:
@@ -22,8 +22,8 @@ import kotlinx.serialization.json.Json
  *   JS-bridge thread, parses the payload there, and hands the result to [onNote] — which the
  *   viewer points at the main thread before installing it.
  *
- * Deliberately NOT a heuristic reimplementation of Moon+'s: their scan tolerates producers that
- * spell notes with no vocabulary at all, and pays for it with a 200-character attribute window
+ * Deliberately NOT a heuristic scan: tolerating producers that
+ * spell notes with no vocabulary at all costs a 200-character attribute window
  * and triple fallback matching. Ours says: a reference the book *labels* as a note pops up, a
  * link it does not navigates. A book whose notes are unlabelled keeps the ordinary behaviour,
  * which works and never lies.

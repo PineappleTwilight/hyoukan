@@ -1,6 +1,6 @@
 # app/ Module
 
-The monolithic application module containing UI, domain, data services, and DI wiring. Organized by fork origin (4 package roots), not architectural layer.
+The monolithic application module containing UI, domain, data services, and DI wiring. Organized by fork origin (5 package roots), not architectural layer.
 
 ## Package roots
 
@@ -337,7 +337,8 @@ The chapter's cached preprocessing is shared with the reader, and both caches ke
 
 ## Library imports (KMK)
 
-Resumable imports of another service's library export — MangaBaka today, any service through one
+Resumable imports of another service's library export — MangaBaka by default, plus
+Kototoro/Usagi/Aniyomi behind the `libraryInterop` opt-in; any service through one
 adapter. Code in `mihon/feature/libraryimport/` (app) + `tachiyomi/domain/importer/` (models,
 repository interface, interactors); Settings → Data and storage → **Library imports**.
 

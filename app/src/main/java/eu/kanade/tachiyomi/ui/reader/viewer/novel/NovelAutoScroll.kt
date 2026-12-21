@@ -2,9 +2,8 @@
 package eu.kanade.tachiyomi.ui.reader.viewer.novel
 
 /**
- * Continuous-mode auto-scroll — Moon+ Reader's "scrolling" mode (`pref_scrolling_speed`, five
- * movement modes), reduced to the one mode a WebView document renders honestly: a smooth,
- * constant-pace scroll driven by `requestAnimationFrame`.
+ * Continuous-mode auto-scroll, reduced to the one mode a WebView document renders honestly:
+ * a smooth, constant-pace scroll driven by `requestAnimationFrame`.
  *
  * ### Why page-side, and why it works
  *
