@@ -210,27 +210,39 @@ class LibraryUpdateNotifier(
      * @param updates a list of manga with new updates.
      */
     fun showUpdateNotifications(updates: List<Pair<Manga, Array<Chapter>>>) {
+        // KMK -->
+        // One release per chapter number and no decimal releases (#205): two scanlators
+        // uploading the same chapter used to raise two alerts, and a 10.5 extra raised its own.
+        val notifiableUpdates = updates.mapNotNull { (manga, chapters) ->
+            chapters.toList()
+                .notifiableReleases(Chapter::chapterNumber, Chapter::isRecognizedNumber)
+                .takeIf { it.isNotEmpty() }
+                ?.let { manga to it.toTypedArray() }
+        }
+        if (notifiableUpdates.isEmpty()) return
+        // KMK <--
+
         // Parent group notification
         context.notify(
             Notifications.ID_NEW_CHAPTERS,
             Notifications.CHANNEL_NEW_CHAPTERS,
         ) {
             setContentTitle(context.stringResource(MR.strings.notification_new_chapters))
-            if (updates.size == 1 && !securityPreferences.hideNotificationContent().get()) {
-                setContentText(updates.first().first.title.chop(NOTIF_TITLE_MAX_LEN))
+            if (notifiableUpdates.size == 1 && !securityPreferences.hideNotificationContent().get()) {
+                setContentText(notifiableUpdates.first().first.title.chop(NOTIF_TITLE_MAX_LEN))
             } else {
                 setContentText(
                     context.pluralStringResource(
                         MR.plurals.notification_new_chapters_summary,
-                        updates.size,
-                        updates.size,
+                        notifiableUpdates.size,
+                        notifiableUpdates.size,
                     ),
                 )
 
                 if (!securityPreferences.hideNotificationContent().get()) {
                     setStyle(
                         NotificationCompat.BigTextStyle().bigText(
-                            updates.joinToString("\n") {
+                            notifiableUpdates.joinToString("\n") {
                                 it.first.title.chop(NOTIF_TITLE_MAX_LEN)
                             },
                         ),
@@ -259,7 +271,7 @@ class LibraryUpdateNotifier(
         if (!securityPreferences.hideNotificationContent().get()) {
             launchUI {
                 context.notify(
-                    updates.map { (manga, chapters) ->
+                    notifiableUpdates.map { (manga, chapters) ->
                         NotificationManagerCompat.NotificationWithIdAndTag(
                             manga.id.hashCode(),
                             createNewChaptersNotification(manga, chapters),

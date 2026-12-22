@@ -109,6 +109,11 @@ for MAIN in "$HARNESS_DIR"/*Harness.kt; do
     if [ "$NAME" = "LibraryUpdateHarness" ]; then
         SOURCES=("$REPO_ROOT/app/src/main/java/eu/kanade/tachiyomi/data/library/LibraryUpdateScheduler.kt")
     fi
+    # The notification's release rule (#205): one entry per chapter number, whole numbers only.
+    # Android-free and Chapter-free by design, so it compiles here as-is.
+    if [ "$NAME" = "LibraryUpdateNotificationHarness" ]; then
+        SOURCES=("$REPO_ROOT/app/src/main/java/eu/kanade/tachiyomi/data/library/LibraryUpdateNotificationPolicy.kt")
+    fi
     # The navigation bar's order/visibility/startup policy. The enum names generated string
     # resources, so only those are stubbed - the policy and the enum are the real files.
     if [ "$NAME" = "NavTabPolicyHarness" ]; then

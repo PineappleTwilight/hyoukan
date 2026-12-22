@@ -11,5 +11,6 @@ files moved. See .github/scripts/release_notes.py.
 ### New
 
 ### Improve
+- Library update notifications list each chapter number once and stay quiet for decimal releases like 10.5: two scanlators uploading the same chapter no longer double the alert, and split or extra uploads no longer notify.
 
 ### Fix

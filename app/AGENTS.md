@@ -154,6 +154,14 @@ allowance: overlapping challenges clear or replace one another's `cf_clearance`,
 visible Cloudflare popup for every entry (issue #121). `LibraryUpdateHarness` pins the scheduling
 contract without Gradle, and `LibraryUpdateSchedulerTest` covers it in the unit-test suite.
 
+The update notification is a release summary, not a chapter dump:
+`LibraryUpdateNotificationPolicy.notifiableReleases` keeps one entry per chapter number and drops
+decimal releases (issue #205). Two scanlators uploading the same number raise one alert, and a 10.5
+split or extra still lands in the library and the updates list without a notification. The rule is
+generic over the item (the notifier passes `Chapter::chapterNumber` / `Chapter::isRecognizedNumber`)
+so `LibraryUpdateNotificationHarness` asserts it offline; `LibraryUpdateNotificationPolicyTest`
+covers the Chapter call site.
+
 The end-of-run timing report (`UpdateTimings`) splits each source's total into the source round trip
 and the local sync, so a multi-hour update can be attributed from logcat (issue #181). Keep the
 split when changing the update path: without it the report only says which source was slow, not
