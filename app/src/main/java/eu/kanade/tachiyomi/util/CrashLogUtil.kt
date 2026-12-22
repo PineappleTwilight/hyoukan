@@ -68,6 +68,15 @@ class CrashLogUtil(
                             appendLine("Previous crash report: $it")
                             appendLine()
                         }
+                        // KMK --> The one-tap dump must also answer a hang: the OS records the
+                        // ANR reason and, when it took one, the main thread's trace here. It is
+                        // the same permission-free read the dedicated system dump uses, so a
+                        // TECNO-style "has stopped responding" report no longer needs a second
+                        // dump variant the reporter may not have installed.
+                        appendLine("=== PROCESS EXIT HISTORY (system records, newest first) ===")
+                        appendLine(exitInfoSection())
+                        appendLine()
+                        // KMK <--
                         if (exception != null) {
                             appendLine("Thread: ${report.threadName}")
                             appendLine("Exception: ${report.type}: ${report.message ?: ""}")

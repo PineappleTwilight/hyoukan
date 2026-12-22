@@ -91,6 +91,13 @@ prefs into `SettingKey`s; the framework must never assume the default shared-pre
 
 ## Conventions
 
+- **Saved filter trees are matched by position, never indexed blindly.** `FilterSerializer`
+  deserializes a stored search against the source's *current* filter list, and a source's filters
+  change between versions: a group that lost a child leaves stored entries past the end of
+  `filter.state`, and a changed child kind leaves a non-Filter where an entry used to be.
+  `GroupSerializer` therefore restores only entries that still have a live counterpart and ignores
+  the rest; the top-level pass catches per-filter failures but dropping a group's tail silently
+  loses the user's saved filters on every load.
 - **NEVER** break extension ABI
 - Package root: `eu.kanade.tachiyomi.source.*`
 - Fork markers: `// SY -->` for TachiyomiSY additions

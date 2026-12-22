@@ -18,9 +18,10 @@ files moved. See .github/scripts/release_notes.py.
 - "Don't show again" only marks a failure as seen once you confirm it, and one source recovering no longer hides a different broken source of the same extension.
 - The Sources navigation icon now switches between an outline and a filled mark when selected, matching the other tabs.
 - The achievements page lists cards from lowest to highest tier, with secret achievements always last; the live rotating draw still stays at the top.
+- The regular log dump now also includes the device's process exit history, so a "stopped responding" report carries the ANR reason - and the main-thread trace when the system recorded one - without needing the separate system dump.
 
 ### Fix
 - Recorded extension errors and pending error popups now survive an app restart, and state left over from a version you updated or uninstalled is dropped instead of lingering.
 - The storage overview opens much faster: each source folder is indexed once instead of searched for every entry, and directory sizes are measured in parallel. The difference is largest with a big library or downloads on an SD card.
-
-### Fix
+- Saved searches now restore the filters that still line up with the current source instead of losing a whole filter group when the source's filter list changed since the search was saved.
+- Updating an entry whose chapter urls no longer match a duplicate no longer aborts the duplicate-chain check for that entry, and the check no longer runs on the main thread.

@@ -4,6 +4,7 @@ import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.boolean
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
@@ -11,7 +12,6 @@ import kotlinx.serialization.json.double
 import kotlinx.serialization.json.float
 import kotlinx.serialization.json.int
 import kotlinx.serialization.json.jsonObject
-import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.long
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonObject
@@ -85,10 +85,15 @@ class FilterSerializer {
     }
 
     fun deserialize(filter: Filter<Any?>, json: JsonObject) {
+        // KMK --> A stored tree can predate the fields the current serializer expects. A missing
+        // marker means there is nothing to match against, so leave the filter at its default
+        // instead of throwing a NullPointerException out of a background saved-search load.
+        val type = (json[TYPE] as? JsonPrimitive)?.content ?: return
+        // KMK <--
         val serializer = serializers
             .filterIsInstance<Serializer<Filter<Any?>>>()
             .firstOrNull {
-                it.type == json[TYPE]!!.jsonPrimitive.content
+                it.type == type
             } ?: throw IllegalArgumentException("Cannot deserialize this type!")
 
         // KMK --> A saved filter tree can drift from the current source filter list (entries are
@@ -101,10 +106,15 @@ class FilterSerializer {
 
         serializer.mappings().forEach {
             if (it.second is KMutableProperty1) {
-                val obj = json[it.first]!!.jsonPrimitive
+                // KMK --> The stored tree may not carry a mapping the current serializer has
+                // (an extension added a field): skip that one field and keep the rest.
+                val obj = (json[it.first] as? JsonPrimitive) ?: return@forEach
+                val mappedClass = ((json[CLASS_MAPPINGS] as? JsonObject)?.get(it.first) as? JsonPrimitive)
+                    ?.content ?: return@forEach
+                // KMK <--
 
                 @Suppress("PLATFORM_CLASS_MAPPED_TO_KOTLIN")
-                val res: Any? = when (json[CLASS_MAPPINGS]!!.jsonObject[it.first]!!.jsonPrimitive.content) {
+                val res: Any? = when (mappedClass) {
                     java.lang.Integer::class.java.name -> obj.int
                     java.lang.Long::class.java.name -> obj.long
                     java.lang.Float::class.java.name -> obj.float

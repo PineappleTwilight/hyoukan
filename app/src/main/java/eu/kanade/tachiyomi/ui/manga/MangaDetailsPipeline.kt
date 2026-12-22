@@ -15,9 +15,9 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.onEach
-import kotlinx.coroutines.launch
 import logcat.LogPriority
 import mihon.app.di.globalAppGraph
+import tachiyomi.core.common.util.lang.launchIO
 import tachiyomi.core.common.util.system.logcat
 import tachiyomi.domain.chapter.interactor.GetMergedChaptersByMangaId
 import tachiyomi.domain.chapter.model.Chapter
@@ -75,10 +75,15 @@ internal class MangaDetailsPipeline(
                     DebugToggles.ENABLE_EXH_ROOT_REDIRECT.enabled
                 ) {
                     // Check for gallery in library and accept manga with lowest id
-                    // Find chapters sharing same root
-                    scope.launch {
+                    // Find chapters sharing same root. This is database and chain work, and
+                    // the chain merge is quadratic in a gallery's duplicate chapters, so it
+                    // must not run on the main thread - the 2026-12-22 report caught it
+                    // throwing on the looper while the details screen was open.
+                    scope.launchIO {
                         try {
-                            val (acceptedChain) = updateHelper.findAcceptedRootAndDiscardOthers(manga.source, chapters)
+                            val acceptedChain = updateHelper
+                                .findAcceptedRootAndDiscardOthers(manga.source, chapters)
+                                ?.first ?: return@launchIO
                             // Redirect if we are not the accepted root
                             if (manga.id != acceptedChain.manga.id && acceptedChain.manga.favorite) {
                                 // Update if any of our chapters are not in accepted manga's chapters

@@ -256,7 +256,7 @@ class EHentaiUpdateWorker(private val context: Context, workerParams: WorkerPara
         }
 
         val (acceptedRoot, discardedRoots, exhNew) =
-            updateHelper.findAcceptedRootAndDiscardOthers(manga.source, chapters)
+            updateHelper.findAcceptedRootAndDiscardOthers(manga.source, chapters) ?: return
 
         if (new.isNotEmpty() && manga.id == acceptedRoot.manga.id) {
             libraryPreferences.newUpdatesCount().getAndSet { it + new.size }

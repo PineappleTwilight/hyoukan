@@ -401,6 +401,18 @@ The choices are edited only by re-running onboarding (Settings → Advanced → 
 deliberately no separate settings screen. `AdultContentGateMigration` turns the 18+ gate on for
 existing installs so an update never takes adult features away.
 
+## Crash diagnostics
+
+- An ANR verdict is not in logcat or the in-app ring: system_server writes the reason and the
+  main-thread trace into ActivityManager's process exit history
+  (`getHistoricalProcessExitReasons`) and the crash buffer. `CrashLogUtil.dumpSystemLogs` reads
+  them, and the regular dump now appends the exit history too. Do not diagnose a "stopped
+  responding" report from a dump that has no exit-history section - an empty log ring is not
+  evidence of anything.
+- The "has stopped responding" reports (#195, #201) are main-thread stalls, so any DB,
+  chain-merge or extension work launched from a screen's `viewModelScope` must move to
+  `launchIO`/`withIOContext`. The EH duplicate-chain resolution was running on the looper.
+
 ## Conventions
 
 - Logging: `xLogE()` / `xLog()` from `exh.log` for KMK code; `logcat {}` for Mihon code

@@ -141,6 +141,26 @@ for MAIN in "$HARNESS_DIR"/*Harness.kt; do
             "$REPO_ROOT/app/src/main/java/eu/kanade/tachiyomi/data/track/DiscoveryFilterPreset.kt"
         )
     fi
+    # The duplicate-chain acceptance rule: oldest entry wins, and an empty chain list means the
+    # caller's own entry is the only one. That empty case used to throw NoSuchElementException.
+    if [ "$NAME" = "EHentaiChainSelectionHarness" ]; then
+        SOURCES+=("$REPO_ROOT/app/src/main/java/exh/eh/EHentaiChainSelection.kt")
+    fi
+    # Saved filters are matched positionally against the source's current filter list: a stored
+    # tree older than the live one must restore what lines up instead of throwing and dropping
+    # the group. Links the real serializer and filter models.
+    if [ "$NAME" = "FilterSerializerHarness" ]; then
+        SOURCES=(
+            "$REPO_ROOT/source-api/src/commonMain/kotlin/xyz/nulldev/ts/api/http/serializer/FilterSerializer.kt"
+            "$REPO_ROOT/source-api/src/commonMain/kotlin/xyz/nulldev/ts/api/http/serializer/FilterSerializerModels.kt"
+            "$REPO_ROOT/source-api/src/commonMain/kotlin/eu/kanade/tachiyomi/source/model/Filter.kt"
+            "$REPO_ROOT/source-api/src/commonMain/kotlin/eu/kanade/tachiyomi/source/model/FilterList.kt"
+            "$REPO_ROOT/scripts/kotlinc-check/stubs/logcat/LogPriority.kt"
+            "$REPO_ROOT/scripts/kotlinc-check/stubs/logcat/AsLogStub.kt"
+            "$REPO_ROOT/scripts/kotlinc-check/stubs/tachiyomi/core/common/util/system/LogcatStub.kt"
+            "$REPO_ROOT/scripts/kotlinc-check/stubs/androidx/compose/runtime/Stable.kt"
+        )
+    fi
     # The preprocessing queue's ordering, dedupe, retry and constraint rules are pure policy.
     if [ "$NAME" = "PreprocessQueueHarness" ]; then
         SOURCES=(
@@ -729,6 +749,11 @@ for MAIN in "$HARNESS_DIR"/*Harness.kt; do
     fi
     if [ "$NAME" = "PreprocessQueueHarness" ]; then
         FEATURE_CP=":$(find_jar org.jetbrains.kotlinx kotlinx-serialization-core-jvm)"
+    fi
+    # The saved-filter serializer parses and rebuilds the JSON tree and matches filter classes
+    # through kotlin-reflect, so both runtimes ride the compile and the runtime classpath.
+    if [ "$NAME" = "FilterSerializerHarness" ]; then
+        FEATURE_CP=":$REFLECT:$(find_jar org.jetbrains.kotlinx kotlinx-serialization-json-jvm):$(find_jar org.jetbrains.kotlinx kotlinx-serialization-core-jvm)"
     fi
     # Process-exit report: the text half of the system-log dump, pure so it is asserted here.
     if [ "$NAME" = "ExitInfoHarness" ]; then

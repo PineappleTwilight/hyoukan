@@ -58,12 +58,13 @@ class EHentaiUpdateHelper(context: Context) {
     /**
      * @param chapters Cannot be an empty list!
      *
-     * @return Triple<Accepted, Discarded, HasNew>
+     * @return Triple<Accepted, Discarded, HasNew>, or null when there is nothing to accept: no
+     * chain shares these chapter urls and the entry itself no longer exists.
      */
     suspend fun findAcceptedRootAndDiscardOthers(
         sourceId: Long,
         chapters: List<Chapter>,
-    ): Triple<ChapterChain, List<ChapterChain>, List<Chapter>> {
+    ): Triple<ChapterChain, List<ChapterChain>, List<Chapter>>? {
         // Find other chains
         val chains = chapters
             .flatMap { chapter ->
@@ -90,8 +91,14 @@ class EHentaiUpdateHelper(context: Context) {
             }
             .filter { it.manga.source == sourceId }
 
-        // Accept oldest chain
-        val accepted = chains.minBy { it.manga.id }
+        // Accept oldest chain. An empty list means none of these urls is shared with another
+        // entry, so this entry is the accepted root; the entry can only be missing if it was
+        // deleted while the caller held its chapters, and then there is nothing left to update.
+        val acceptedId = acceptedMangaId(chains.map { it.manga.id }, chapters.first().mangaId)
+            ?: return null
+        val accepted = chains.firstOrNull { it.manga.id == acceptedId }
+            ?: getManga.await(acceptedId)?.let { ChapterChain(it, chapters, emptyList()) }
+            ?: return null
 
         val toDiscard = chains.filter { it.manga.favorite && it.manga.id != accepted.manga.id }
         val mangaUpdates = mutableListOf<MangaUpdate>()

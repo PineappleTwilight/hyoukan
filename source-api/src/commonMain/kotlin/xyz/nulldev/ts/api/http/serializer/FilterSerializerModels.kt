@@ -1,6 +1,7 @@
 package xyz.nulldev.ts.api.http.serializer
 
 import eu.kanade.tachiyomi.source.model.Filter
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonObjectBuilder
@@ -146,12 +147,21 @@ class GroupSerializer(override val serializer: FilterSerializer) : Serializer<Fi
     }
 
     override fun deserialize(json: JsonObject, filter: Filter.Group<Any?>) {
-        json[STATE]!!.jsonArray.forEachIndexed { index, jsonElement ->
-            if (jsonElement !is JsonNull) {
-                @Suppress("UNCHECKED_CAST")
-                serializer.deserialize(filter.state[index] as Filter<Any?>, jsonElement.jsonObject)
-            }
+        // KMK --> The stored tree and the live filter list are matched by position, and a source's
+        // filters change between versions: a group that lost a child leaves stored entries past the
+        // end of `filter.state`, and one that changed a child's kind can leave a non-Filter where an
+        // entry used to be. Indexing blindly threw IndexOutOfBoundsException/ClassCastException, and
+        // FilterSerializer.deserialize() then dropped the whole group. Restore what still lines up
+        // and ignore the rest, which is the same "load as much as possible" rule saved searches
+        // already follow at the top level.
+        val stored = json[STATE] as? JsonArray ?: return
+        stored.forEachIndexed { index, jsonElement ->
+            if (jsonElement is JsonNull) return@forEachIndexed
+            @Suppress("UNCHECKED_CAST")
+            val target = filter.state.getOrNull(index) as? Filter<Any?> ?: return@forEachIndexed
+            serializer.deserialize(target, jsonElement.jsonObject)
         }
+        // KMK <--
     }
 
     override fun mappings() = listOf(
