@@ -37,6 +37,24 @@ The format is a modified version of [Keep a Changelog](https://keepachangelog.co
 - Fix app not reading `tachiyomix.extensionLib` extension metadata ([@AntsyLich](https://github.com/AntsyLich)) ([#3545](https://github.com/mihonapp/mihon/pull/3545), [#3559](https://github.com/mihonapp/mihon/pull/3559))
 - Fix reader navigator slider steps not updating after changing chapter ([@AntsyLich](https://github.com/AntsyLich)) ([#3549](https://github.com/mihonapp/mihon/pull/3549))
 
+## [v2.1.1] - 2026-12-22
+### New
+- Advanced settings can share a **system log dump**: the device's process exit history (including ANR traces) and the crash log buffer, which the regular dump cannot see.
+- Chapter thumbnails: chapter lists now show the image a source provides for a chapter, with a toggle in Settings → Library → Behavior (on by default).
+### Improve
+- The Discovery detail sheet's primary action is now labelled **Search Across Sources**: it opens a Global Search across your pinned sources instead of suggesting the entry is added directly.
+- Extension error popups now queue instead of silently dropping a report while another popup is open, and the same failure no longer re-prompts just because its message contains a different URL, request id or timeout.
+- "Don't show again" only marks a failure as seen once you confirm it, and one source recovering no longer hides a different broken source of the same extension.
+- The Sources navigation icon now switches between an outline and a filled mark when selected, matching the other tabs.
+- The achievements page lists cards from lowest to highest tier, with secret achievements always last; the live rotating draw still stays at the top.
+- The regular log dump now also includes the device's process exit history, so a "stopped responding" report carries the ANR reason - and the main-thread trace when the system recorded one - without needing the separate system dump.
+### Fix
+- Recorded extension errors and pending error popups now survive an app restart, and state left over from a version you updated or uninstalled is dropped instead of lingering.
+- The storage overview opens much faster: each source folder is indexed once instead of searched for every entry, and directory sizes are measured in parallel. The difference is largest with a big library or downloads on an SD card.
+- Saved searches now restore the filters that still line up with the current source instead of losing a whole filter group when the source's filter list changed since the search was saved.
+- Updating an entry whose chapter urls no longer match a duplicate no longer aborts the duplicate-chain check for that entry, and the check no longer runs on the main thread.
+
+
 ## [v2.1.0] - 2026-12-20
 ### New
 - A **Discovery as its own tab** switch (Appearance → Navigation bar, off by default) chooses between the two navigation layouts. Off is the classic one: History sits in the navigation bar and Discovery is a page inside the Sources screen. On gives Discovery its own navigation entry and moves History into More. Either way the Sources tabs stay in a single scrollable row.
