@@ -1,6 +1,7 @@
 package eu.kanade.presentation.manga.components
 
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -10,6 +11,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.sizeIn
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.Circle
@@ -37,16 +40,20 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import coil3.compose.AsyncImage
 import eu.kanade.tachiyomi.data.download.model.Download
 import me.saket.swipe.SwipeableActionsBox
 import tachiyomi.domain.chapter.model.BookmarkColor
+import tachiyomi.domain.chapter.model.ChapterThumbnail
 import tachiyomi.domain.library.service.LibraryPreferences
 import tachiyomi.i18n.MR
 import tachiyomi.i18n.kmk.KMR
@@ -86,6 +93,9 @@ fun MangaChapterListItem(
     isTranslationError: Boolean = false,
     // KMK --> Background download-upscale progress (0..100), or null.
     upscaleProgress: Int? = null,
+    // KMK --> The source-provided chapter image, drawn only while the display toggle is on.
+    chapterThumbnail: ChapterThumbnail? = null,
+    showChapterThumbnails: Boolean = true,
     // KMK <--
 ) {
     // KMK -->
@@ -130,6 +140,23 @@ fun MangaChapterListItem(
                 )
                 .padding(start = 16.dp, top = 12.dp, end = 8.dp, bottom = 12.dp),
         ) {
+            // KMK --> The source's chapter image, sized from the aspect ratio it sent.
+            ChapterThumbnailPolicy.visible(showChapterThumbnails, chapterThumbnail)?.let { thumbnail ->
+                val shape = RoundedCornerShape(6.dp)
+                AsyncImage(
+                    model = thumbnail.url,
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier
+                        .align(Alignment.CenterVertically)
+                        .padding(end = 12.dp)
+                        .height(ChapterThumbnailPolicy.HEIGHT_DP.dp)
+                        .width(ChapterThumbnailPolicy.widthDp(thumbnail.aspectRatio).dp)
+                        .clip(shape)
+                        .background(MaterialTheme.colorScheme.surfaceVariant, shape),
+                )
+            }
+            // KMK <--
             Column(
                 modifier = Modifier.weight(1f),
                 verticalArrangement = Arrangement.spacedBy(6.dp),

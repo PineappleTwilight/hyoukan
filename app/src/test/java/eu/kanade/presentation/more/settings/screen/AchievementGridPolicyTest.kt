@@ -4,6 +4,7 @@ import io.kotest.matchers.shouldBe
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.parallel.Execution
 import org.junit.jupiter.api.parallel.ExecutionMode
+import tachiyomi.domain.achievement.model.AchievementTier
 
 @Execution(ExecutionMode.CONCURRENT)
 class AchievementGridPolicyTest {
@@ -36,4 +37,53 @@ class AchievementGridPolicyTest {
         orderActiveAchievementsFirst(all, setOf("a")) { it }.first() shouldBe "a"
         orderActiveAchievementsFirst(all, setOf("d")) { it }.first() shouldBe "d"
     }
+
+    @Test
+    fun `cards are ordered by ascending tier with secrets last`() {
+        val cards = listOf(
+            Card("secret-bronze", AchievementTier.BRONZE, secret = true),
+            Card("gold", AchievementTier.GOLD),
+            Card("bronze", AchievementTier.BRONZE),
+            Card("ultimate", AchievementTier.ULTIMATE),
+            Card("silver", AchievementTier.SILVER),
+        )
+
+        ordered(cards) shouldBe listOf("bronze", "silver", "gold", "ultimate", "secret-bronze")
+    }
+
+    @Test
+    fun `the active draw leads while each group stays tier ordered`() {
+        val cards = listOf(
+            Card("gold", AchievementTier.GOLD),
+            Card("active-ultimate", AchievementTier.ULTIMATE),
+            Card("bronze", AchievementTier.BRONZE),
+            Card("active-silver", AchievementTier.SILVER),
+        )
+
+        ordered(cards, active = setOf("active-ultimate", "active-silver")) shouldBe
+            listOf("active-silver", "active-ultimate", "bronze", "gold")
+    }
+
+    @Test
+    fun `cards of the same tier keep their catalogue order`() {
+        val cards = listOf(
+            Card("bronze-a", AchievementTier.BRONZE),
+            Card("gold-a", AchievementTier.GOLD),
+            Card("bronze-b", AchievementTier.BRONZE),
+        )
+
+        ordered(cards) shouldBe listOf("bronze-a", "bronze-b", "gold-a")
+    }
+
+    private data class Card(
+        val id: String,
+        val tier: AchievementTier,
+        val secret: Boolean = false,
+    )
+
+    private fun ordered(
+        cards: List<Card>,
+        active: Set<String> = emptySet(),
+    ): List<String> = orderAchievementCards(cards, active, Card::id, { it.tier.ordinal }, Card::secret)
+        .map(Card::id)
 }

@@ -102,6 +102,9 @@ internal fun LazyListScope.sharedChapterItems(
     isAnyChapterSelected: Boolean,
     chapterSwipeStartAction: LibraryPreferences.ChapterSwipeAction,
     chapterSwipeEndAction: LibraryPreferences.ChapterSwipeAction,
+    // KMK -->
+    showChapterThumbnails: Boolean,
+    // KMK <--
     // SY -->
     alwaysShowReadingProgress: Boolean,
     // SY <--
@@ -181,6 +184,10 @@ internal fun LazyListScope.sharedChapterItems(
                     downloadProgressProvider = { item.downloadProgress },
                     chapterSwipeStartAction = chapterSwipeStartAction,
                     chapterSwipeEndAction = chapterSwipeEndAction,
+                    // KMK -->
+                    chapterThumbnail = item.chapter.thumbnail,
+                    showChapterThumbnails = showChapterThumbnails,
+                    // KMK <--
                     onLongClick = {
                         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                         onChapterSelected(item, !item.selected, true)

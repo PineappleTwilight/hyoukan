@@ -28,6 +28,7 @@ import mihon.app.di.globalAppGraph
 import tachiyomi.domain.chapter.model.Chapter
 import tachiyomi.domain.library.service.LibraryPreferences
 import tachiyomi.presentation.core.components.FastScrollLazyColumn
+import tachiyomi.presentation.core.util.collectAsState
 import tachiyomi.source.local.isLocal
 import java.time.Instant
 import java.time.LocalDate
@@ -51,6 +52,11 @@ fun ChapterListDialog(
     val state = rememberLazyListState(chapters.indexOfFirst { it.isCurrent }.coerceAtLeast(0))
     val downloadManager: DownloadManager = remember { globalAppGraph.downloadManager }
     val downloadQueueState by downloadManager.queueState.collectAsState()
+    // KMK --> One read for the whole list: the toggle is global, not per chapter.
+    val showChapterThumbnails by remember {
+        globalAppGraph.libraryPreferences.showChapterThumbnails()
+    }.collectAsState()
+    // KMK <--
 
     AdaptiveSheet(
         onDismissRequest = onDismissRequest,
@@ -123,6 +129,10 @@ fun ChapterListDialog(
                     downloadProgressProvider = { progress },
                     chapterSwipeStartAction = LibraryPreferences.ChapterSwipeAction.ToggleBookmark,
                     chapterSwipeEndAction = LibraryPreferences.ChapterSwipeAction.ToggleBookmark,
+                    // KMK -->
+                    chapterThumbnail = chapterItem.chapter.thumbnail,
+                    showChapterThumbnails = showChapterThumbnails,
+                    // KMK <--
                     onLongClick = { onBookmark(chapterItem.chapter) },
                     onClick = { onClickChapter(chapterItem.chapter) },
                     // KMK -->

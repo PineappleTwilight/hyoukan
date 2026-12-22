@@ -318,7 +318,13 @@ data object SettingsAchievementsRoute : NavKey, SearchableRoute {
         }
         val activeIds = remember(rotatingPoolActive) { rotatingPoolActive.mapTo(mutableSetOf()) { it.id } }
         val all = remember(activeIds) {
-            orderActiveAchievementsFirst(Achievements.all, activeIds) { it.id }
+            orderAchievementCards(
+                items = Achievements.all,
+                activeIds = activeIds,
+                id = { it.id },
+                tierRank = { it.tier.ordinal },
+                secret = { it.isSecret },
+            )
         }
         // Each pair is a separate PreferenceScreen LazyColumn item. The old single FlowRow composed
         // and animated the entire catalogue before the first frame, including every off-screen card.

@@ -311,6 +311,11 @@ data object SettingsLibraryRoute : NavKey, SearchableRoute {
                 ),
                 // KMK -->
                 Preference.PreferenceItem.SwitchPreference(
+                    preference = libraryPreferences.showChapterThumbnails(),
+                    title = stringResource(KMR.strings.pref_show_chapter_thumbnails),
+                    subtitle = stringResource(KMR.strings.pref_show_chapter_thumbnails_summary),
+                ),
+                Preference.PreferenceItem.SwitchPreference(
                     preference = libraryPreferences.showEmptyCategoriesSearch(),
                     title = stringResource(KMR.strings.pref_show_empty_categories_search),
                 ),

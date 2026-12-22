@@ -92,6 +92,18 @@ data object SettingsAdvancedRoute : NavKey, SearchableRoute {
                     }
                 },
             ),
+            // KMK --> Second dump option: the platform's own exit history (ANR traces) instead
+            // of the app's in-memory ring, which never sees a hang the app did not log.
+            Preference.PreferenceItem.TextPreference(
+                title = stringResource(KMR.strings.pref_dump_system_logs),
+                subtitle = stringResource(KMR.strings.pref_dump_system_logs_summary),
+                onClick = {
+                    scope.launch {
+                        CrashLogUtil(context).dumpSystemLogs()
+                    }
+                },
+            ),
+            // KMK <--
             /* SY --> Preference.PreferenceItem.SwitchPreference(
                 preference = networkPreferences.verboseLogging(),
                 title = stringResource(MR.strings.pref_verbose_logging),

@@ -279,6 +279,7 @@ private fun MangaDetailContent(
         isTabletUi = isTabletUi(),
         chapterSwipeStartAction = screenModel.chapterSwipeStartAction,
         chapterSwipeEndAction = screenModel.chapterSwipeEndAction,
+        showChapterThumbnails = screenModel.showChapterThumbnails,
         navigateUp = backStack::removeLastOrNull,
         onChapterClicked = { openChapter(context, it) },
         onDownloadChapter = screenModel::runChapterDownloadActions.takeIf { !successState.source.isLocalOrStub() },

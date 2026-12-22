@@ -151,19 +151,8 @@ object LogcatCapture : LogcatLogger {
      * `logcat` that rejects `--pid`) answers an empty list rather than failing the dump.
      */
     fun systemSnapshot(maxLines: Int = 1_500): List<String> {
-        fun read(vararg command: String): String? = try {
-            val process = ProcessBuilder(*command).redirectErrorStream(true).start()
-            try {
-                process.inputStream.bufferedReader().use { it.readText() }
-            } finally {
-                runCatching { process.destroy() }
-            }
-        } catch (_: Exception) {
-            null
-        }
-
         val pid = android.os.Process.myPid().toString()
-        val text = read(
+        val text = readLogcat(
             "logcat",
             "-d",
             "-v",
@@ -173,13 +162,50 @@ object LogcatCapture : LogcatLogger {
             "--pid",
             pid,
         )?.takeIf { it.isNotBlank() && !it.contains("unknown option") }
-            ?: read("logcat", "-d", "-v", "threadtime", "-t", maxLines.toString())
+            ?: readLogcat("logcat", "-d", "-v", "threadtime", "-t", maxLines.toString())
             ?: return emptyList()
 
         return text.lineSequence()
             .filter { it.isNotBlank() }
             .toList()
             .takeLast(maxLines)
+    }
+
+    /**
+     * Last lines of the system crash buffer, oldest first.
+     *
+     * Java/native crash stacks and the lines an OEM writes around a kill land there, and the buffer
+     * is readable for our own process without a permission. Like [systemSnapshot] it is best-effort:
+     * an OEM `logcat` without the crash buffer answers an empty list rather than failing the dump.
+     */
+    fun crashBufferSnapshot(maxLines: Int = 500): List<String> {
+        val text = readLogcat(
+            "logcat",
+            "-d",
+            "-b",
+            "crash",
+            "-v",
+            "threadtime",
+            "-t",
+            maxLines.toString(),
+        )?.takeIf { it.isNotBlank() && !it.contains("unknown option") }
+            ?: return emptyList()
+
+        return text.lineSequence()
+            .filter { it.isNotBlank() }
+            .toList()
+            .takeLast(maxLines)
+    }
+
+    private fun readLogcat(vararg command: String): String? = try {
+        val process = ProcessBuilder(*command).redirectErrorStream(true).start()
+        try {
+            process.inputStream.bufferedReader().use { it.readText() }
+        } finally {
+            runCatching { process.destroy() }
+        }
+    } catch (_: Exception) {
+        null
     }
 
     /** Number of lines currently held. */

@@ -1,5 +1,8 @@
+import eu.kanade.presentation.more.settings.screen.orderAchievementCards
 import tachiyomi.domain.achievement.service.RotatingAchievementTargets
 import tachiyomi.domain.achievement.service.readingStreak
+
+private data class Card(val id: String, val tier: Int, val secret: Boolean = false)
 
 private var failures = 0
 
@@ -36,6 +39,37 @@ fun main() {
         "suffix table covers tracker updates",
         RotatingAchievementTargets.thresholdFor("rotating_daily_tracker_update_3"),
         3,
+    )
+
+    // --- achievement grid order: tier ascending, secrets last, live draw first -------------
+    val cards = listOf(
+        Card("secret-bronze", 0, secret = true),
+        Card("gold", 2),
+        Card("bronze", 0),
+        Card("ultimate", 6),
+        Card("silver", 1),
+    )
+    check(
+        "tier order with secrets last",
+        orderAchievementCards(cards, emptySet(), Card::id, Card::tier, Card::secret).map(Card::id),
+        listOf("bronze", "silver", "gold", "ultimate", "secret-bronze"),
+    )
+    val activeCards = listOf(
+        Card("gold", 2),
+        Card("active-ultimate", 6),
+        Card("bronze", 0),
+        Card("active-silver", 1),
+    )
+    check(
+        "the active draw leads while each group stays tier ordered",
+        orderAchievementCards(
+            activeCards,
+            setOf("active-ultimate", "active-silver"),
+            Card::id,
+            Card::tier,
+            Card::secret,
+        ).map(Card::id),
+        listOf("active-silver", "active-ultimate", "bronze", "gold"),
     )
 
     if (failures == 0) {

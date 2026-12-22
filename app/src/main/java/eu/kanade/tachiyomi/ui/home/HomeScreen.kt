@@ -21,6 +21,9 @@ import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Extension
+import androidx.compose.material.icons.outlined.Extension
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Icon
@@ -43,13 +46,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
@@ -178,7 +182,7 @@ sealed interface TopLevelRoute : NavKey {
         override fun options(isSelected: Boolean): TabOptions {
             return TabOptions(
                 title = stringResource(MR.strings.label_sources),
-                icon = painterResource(R.drawable.ic_extension_24dp),
+                icon = rememberVectorPainter(sourcesTabIcon(isSelected)),
             )
         }
     }
@@ -197,6 +201,10 @@ sealed interface TopLevelRoute : NavKey {
         }
     }
 }
+
+/** Sources follows the other tabs: outlined while unselected, filled once selected. */
+internal fun sourcesTabIcon(selected: Boolean): ImageVector =
+    if (selected) Icons.Filled.Extension else Icons.Outlined.Extension
 
 fun NavTabId.toTopLevelRoute(): TopLevelRoute = when (this) {
     NavTabId.LIBRARY -> TopLevelRoute.Library

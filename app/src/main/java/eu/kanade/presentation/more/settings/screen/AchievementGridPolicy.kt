@@ -15,3 +15,20 @@ internal fun <T> orderActiveAchievementsFirst(
     val (active, inactive) = items.partition { id(it) in activeIds }
     return active + inactive
 }
+
+/**
+ * The achievements page order: ascending tier, secrets always last, and then the live
+ * daily/weekly draw moved to the front. The tier sort runs before the active partition, so each
+ * group keeps its tier order while the rotating draw stays visible.
+ */
+internal fun <T> orderAchievementCards(
+    items: List<T>,
+    activeIds: Set<String>,
+    id: (T) -> String,
+    tierRank: (T) -> Int,
+    secret: (T) -> Boolean,
+): List<T> = orderActiveAchievementsFirst(
+    items = items.sortedWith(compareBy<T> { secret(it) }.thenBy { tierRank(it) }),
+    activeIds = activeIds,
+    id = id,
+)

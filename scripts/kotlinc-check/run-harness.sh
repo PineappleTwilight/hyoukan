@@ -402,6 +402,7 @@ for MAIN in "$HARNESS_DIR"/*Harness.kt; do
         SOURCES=(
             "$REPO_ROOT/domain/src/main/java/tachiyomi/domain/achievement/service/ReadingStreak.kt"
             "$REPO_ROOT/domain/src/main/java/tachiyomi/domain/achievement/service/RotatingAchievementTargets.kt"
+            "$REPO_ROOT/app/src/main/java/eu/kanade/presentation/more/settings/screen/AchievementGridPolicy.kt"
         )
     fi
     # Achievement easter-egg matchers: the Konami sequence and the rapid-tap burst. Pure Kotlin,
@@ -727,6 +728,19 @@ for MAIN in "$HARNESS_DIR"/*Harness.kt; do
         FEATURE_CP=":$COROUTINES:$(find_jar org.jetbrains.kotlinx kotlinx-serialization-core-jvm):$(find_jar org.jetbrains.kotlinx kotlinx-serialization-protobuf-jvm)"
     fi
     if [ "$NAME" = "PreprocessQueueHarness" ]; then
+        FEATURE_CP=":$(find_jar org.jetbrains.kotlinx kotlinx-serialization-core-jvm)"
+    fi
+    # Process-exit report: the text half of the system-log dump, pure so it is asserted here.
+    if [ "$NAME" = "ExitInfoHarness" ]; then
+        SOURCES=("$REPO_ROOT/app/src/main/java/eu/kanade/tachiyomi/crash/ExitInfoReport.kt")
+    fi
+    # Chapter thumbnails: the width clamp and the display toggle are pure presentation rules; the
+    # thumbnail model is linked so the policy speaks the real type (annotation only, no plugin).
+    if [ "$NAME" = "ChapterThumbnailPolicyHarness" ]; then
+        SOURCES=(
+            "$REPO_ROOT/app/src/main/java/eu/kanade/presentation/manga/components/ChapterThumbnailPolicy.kt"
+            "$REPO_ROOT/domain/src/main/java/tachiyomi/domain/chapter/model/ChapterThumbnail.kt"
+        )
         FEATURE_CP=":$(find_jar org.jetbrains.kotlinx kotlinx-serialization-core-jvm)"
     fi
     if [ "$NAME" = "LibraryUpdateHarness" ] || [ "$NAME" = "SyncWorkHarness" ] || [ "$NAME" = "ContinuousChapterProgressHarness" ]; then

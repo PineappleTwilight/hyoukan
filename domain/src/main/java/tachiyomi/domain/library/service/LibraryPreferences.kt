@@ -7,6 +7,7 @@ import tachiyomi.core.common.preference.Preference
 import tachiyomi.core.common.preference.PreferenceStore
 import tachiyomi.core.common.preference.TriState
 import tachiyomi.core.common.preference.getEnum
+import tachiyomi.domain.chapter.model.ChapterThumbnailSettingKeys
 import tachiyomi.domain.library.model.GroupLibraryMode
 import tachiyomi.domain.library.model.LibraryDisplayMode
 import tachiyomi.domain.library.model.LibraryGroup
@@ -308,6 +309,14 @@ class LibraryPreferences(
     // KMK <--
 
     fun hideMissingChapters() = preferenceStore.getBoolean("pref_hide_missing_chapter_indicators", false)
+
+    // KMK -->
+    /** Whether chapter lists draw the thumbnail a source supplied. */
+    fun showChapterThumbnails() = preferenceStore.getBoolean(
+        ChapterThumbnailSettingKeys.SHOW_THUMBNAILS,
+        ChapterThumbnailSettingKeys.SHOW_THUMBNAILS_DEFAULT,
+    )
+    // KMK <--
 
     // KMK -->
     fun showEmptyCategoriesSearch() = preferenceStore.getBoolean("show_empty_categories_search", false)

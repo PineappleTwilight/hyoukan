@@ -13,3 +13,10 @@ data class ChapterThumbnail(val url: String, val aspectRatio: Double = 1.0) {
         }
     }
 }
+
+// KMK --> One key for both the preference accessor and the settings row. Kept beside the model,
+// like SequelPrequelSettingKeys, because the display rule belongs to the thumbnail itself.
+object ChapterThumbnailSettingKeys {
+    const val SHOW_THUMBNAILS = "pref_show_chapter_thumbnails"
+    const val SHOW_THUMBNAILS_DEFAULT = true
+}
