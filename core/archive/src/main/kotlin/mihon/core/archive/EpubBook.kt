@@ -28,6 +28,29 @@ data class EpubBook(
     val flatToc: List<EpubTocNode> get() = toc.flatMap { it.flatten() }
 
     /**
+     * Non-linear content documents the table of contents points at.
+     *
+     * A `linear="no"` item is auxiliary by declaration - notes, appendices, sometimes a cover - so
+     * it is deliberately not part of the reading flow. But a contents entry naming one is a link
+     * the reader will tap, and dropping the document entirely made that entry permanently dead.
+     * Exactly the ones the TOC names are offered here, so a host can append them after the primary
+     * flow: nothing is inserted into the book's own order, and an endnotes document ends up where
+     * endnotes belong.
+     *
+     * Matched through [EpubPaths.lookupCandidates] because the TOC speaks hrefs and the spine
+     * speaks archive paths, and producers are inconsistent about percent-encoding.
+     */
+    val tocAuxiliarySpine: List<EpubSpineItem>
+        get() {
+            val targets = flatToc.map { it.href }.filter { it.isNotEmpty() }.toSet()
+            if (targets.isEmpty()) return emptyList()
+            return spine.filter { item ->
+                !item.linear && item.isContentDocument &&
+                    EpubPaths.lookupCandidates(item.href).any { it in targets }
+            }
+        }
+
+    /**
      * Href of the cover image, resolved from the manifest.
      *
      * Checked in the order the spec prefers: an explicit `cover-image` property, then the legacy
@@ -91,6 +114,8 @@ data class EpubResource(
     val href: String,
     val mediaType: String,
     val properties: List<String> = emptyList(),
+    /** Manifest id this item falls back to when its own media type cannot be displayed. */
+    val fallback: String? = null,
 ) {
     val isNavigation: Boolean get() = PROPERTY_NAV in properties
 
@@ -114,13 +139,41 @@ data class EpubSpineItem(
     /** Per-item language override, for the rare book that switches mid-file. */
     val language: String? = null,
 ) {
-    val isContentDocument: Boolean get() = mediaType in CONTENT_MEDIA_TYPES
+    val isContentDocument: Boolean get() = isContentDocument(mediaType, href)
 
     companion object {
+        /**
+         * Media types a renderer can display as a book page.
+         *
+         * `text/x-oeb1-document` is the EPUB 2 / OEB 1 spelling for an HTML document, and old
+         * books that were never re-packaged still carry it.
+         */
         val CONTENT_MEDIA_TYPES = setOf(
             "application/xhtml+xml",
             "text/html",
+            "text/x-oeb1-document",
         )
+
+        /** Extensions that mean "this is a page" when the manifest forgot to say so. */
+        private val CONTENT_EXTENSIONS = setOf("xhtml", "html", "htm")
+
+        /**
+         * Whether a manifest entry is a content document.
+         *
+         * The declared media type decides when there is one. When it is missing - or the generic
+         * octet stream some producers write for everything - the file's own extension is the only
+         * remaining evidence, and a spine item with no media type at all used to be dropped,
+         * leaving a book with no readable chapters at all.
+         *
+         * Deliberately not "any unknown type": an entry declared `image/jpeg` is an image however
+         * it is named, and rendering it as a page would show garbage.
+         */
+        fun isContentDocument(mediaType: String, href: String): Boolean {
+            val type = mediaType.trim().lowercase()
+            if (type in CONTENT_MEDIA_TYPES) return true
+            if (type.isNotEmpty() && type != "application/octet-stream") return false
+            return href.substringAfterLast('.', "").lowercase() in CONTENT_EXTENSIONS
+        }
     }
 }
 
@@ -156,13 +209,26 @@ data class EpubTocNode(
  * read at all.
  */
 data class EpubEncryption(
-    /** Entries encrypted with font obfuscation — ignorable. */
-    val obfuscatedFonts: List<String> = emptyList(),
+    /** Entries encrypted with font obfuscation, and which algorithm obfuscated each. */
+    val obfuscatedFonts: Map<String, EpubFontObfuscation.Algorithm> = emptyMap(),
     /** Entries encrypted with a real DRM scheme — the book cannot be read. */
     val drmProtected: List<String> = emptyList(),
 ) {
     val hasDrm: Boolean get() = drmProtected.isNotEmpty()
     val isEmpty: Boolean get() = obfuscatedFonts.isEmpty() && drmProtected.isEmpty()
+
+    /**
+     * The font obfuscation covering [path], or null when it is not an obfuscated font.
+     *
+     * Both spellings are compared, because `encryption.xml` stores a URI relative to the archive
+     * root (often percent-encoded) while the renderer asks for an archive path. The same candidate
+     * list the archive lookup uses keeps the two from disagreeing about one file.
+     */
+    fun fontObfuscationFor(path: String): EpubFontObfuscation.Algorithm? {
+        if (obfuscatedFonts.isEmpty()) return null
+        return EpubPaths.lookupCandidates(path)
+            .firstNotNullOfOrNull { obfuscatedFonts[EpubPaths.normalize(it)] }
+    }
 
     companion object {
         val NONE = EpubEncryption()

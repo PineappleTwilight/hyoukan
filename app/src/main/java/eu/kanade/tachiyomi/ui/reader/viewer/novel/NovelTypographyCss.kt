@@ -112,7 +112,7 @@ object NovelTypographyCss {
             // inherits from `html`, so scaling only `body` leaves some books unchanged.
             appendLine("html, body {")
             appendLine("  font-size: var(--kmk-font-size) !important;")
-            t.fontFamily.takeIf { it.isNotBlank() }?.let {
+            t.fontFamily.takeIf { it.isNotBlank() && it != NovelTypography.PUBLISHER_FONT }?.let {
                 appendLine("  font-family: ${quoteFamily(it)}${if (yieldsFlow) "" else " !important"};")
             }
             textColor?.let { appendLine("  color: $it${if (yieldsFlow) "" else " !important"};") }

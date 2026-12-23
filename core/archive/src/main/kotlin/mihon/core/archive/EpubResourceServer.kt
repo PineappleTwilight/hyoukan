@@ -142,7 +142,9 @@ class EpubResourceServer<K : Any>(
      */
     fun openArchivePath(archivePath: String): InputStream? {
         for (held in readers.values) {
-            val raw = held.open { reader.getInputStream(archivePath) } ?: continue
+            // openResource, not getInputStream: this is the stream the renderer reads, and a
+            // font-obfuscated book's fonts are only usable once the obfuscation is undone.
+            val raw = held.open { reader.openResource(archivePath) } ?: continue
             return LimitedInputStream(raw, MAX_RESOURCE_BYTES)
         }
         return null

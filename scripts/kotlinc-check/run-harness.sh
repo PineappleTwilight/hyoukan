@@ -87,6 +87,11 @@ for MAIN in "$HARNESS_DIR"/*Harness.kt; do
     # here directly. EpubTextSource cannot be - it needs EpubReader, and therefore the whole archive
     # chain - which is exactly why these transforms were split out of it.
     SOURCES+=("$REPO_ROOT/core/archive/src/main/kotlin/mihon/core/archive/EpubMarkup.kt")
+    # Font deobfuscation and text encoding are byte-level rules with no archive behind them: key
+    # derivation (IDPF SHA-1 / Adobe UUID) and BOM-versus-prolog detection are exactly the kind of
+    # thing that is cheap to assert and expensive to discover as mojibake on a device.
+    SOURCES+=("$REPO_ROOT/core/archive/src/main/kotlin/mihon/core/archive/EpubFontObfuscation.kt")
+    SOURCES+=("$REPO_ROOT/core/archive/src/main/kotlin/mihon/core/archive/EpubEncoding.kt")
     # LocalBookFolder is pure string handling on a name that is about to become a path segment, which
     # is exactly the kind of rule that is cheap to assert and expensive to discover on a device.
     SOURCES+=("$REPO_ROOT/source-local/src/commonMain/kotlin/tachiyomi/source/local/io/LocalBookFolder.kt")
@@ -290,6 +295,8 @@ for MAIN in "$HARNESS_DIR"/*Harness.kt; do
         OPF_SOURCES+=("$REPO_ROOT/core/archive/src/main/kotlin/mihon/core/archive/EpubXmlReader.kt")
         OPF_SOURCES+=("$REPO_ROOT/core/archive/src/main/kotlin/mihon/core/archive/EpubOpfParser.kt")
         OPF_SOURCES+=("$REPO_ROOT/core/archive/src/main/kotlin/mihon/core/archive/EpubTocParser.kt")
+        OPF_SOURCES+=("$REPO_ROOT/core/archive/src/main/kotlin/mihon/core/archive/EpubContainerParser.kt")
+        OPF_SOURCES+=("$REPO_ROOT/core/archive/src/main/kotlin/mihon/core/archive/EpubEncryptionParser.kt")
         OPF_SOURCES+=("$HARNESS_DIR/OpfPlatformParser.kt")
         KXML_CP=":$(find_jar net.sf.kxml kxml2)"
     fi

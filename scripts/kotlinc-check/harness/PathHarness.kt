@@ -23,6 +23,9 @@ fun main() {
     check("resolve escapes root clamped", EpubPaths.resolve("OEBPS", "../../../etc/passwd"), "etc/passwd")
     check("resolve empty href -> base", EpubPaths.resolve("OEBPS/text", ""), "OEBPS/text")
     check("resolve double slash", EpubPaths.resolve("OEBPS", "text//ch1.xhtml"), "OEBPS/text/ch1.xhtml")
+    // Windows separators in an href: normalised to the only spelling an archive can answer.
+    check("resolve backslash href", EpubPaths.resolve("OEBPS", "text\\ch1.xhtml"), "OEBPS/text/ch1.xhtml")
+    check("resolve backslash parent", EpubPaths.resolve("OEBPS/text", "..\\images\\a.png"), "OEBPS/images/a.png")
 
     // --- parentOf / nameOf ---
     check("parentOf nested", EpubPaths.parentOf("OEBPS/text/ch1.xhtml"), "OEBPS/text")

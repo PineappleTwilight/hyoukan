@@ -1,8 +1,8 @@
 // KMK -->
 package eu.kanade.tachiyomi.ui.reader.setting
 
+import eu.kanade.tachiyomi.ui.reader.viewer.novel.NovelTypography
 import tachiyomi.core.common.preference.SettingKey
-
 /**
  * Every key owned by [NovelTypographyPreferences].
  *
@@ -25,7 +25,7 @@ object NovelTypographySettingKeys {
 
     val FONT_SIZE = SettingKey("pref_novel_font_size", 18)
     val FONT_SCALE = SettingKey("pref_novel_font_scale", 1.0f)
-    val FONT_FAMILY = SettingKey("pref_novel_font_family", "serif")
+    val FONT_FAMILY = SettingKey("pref_novel_font_family", NovelTypography.DEFAULT_FONT_FAMILY)
     val FONT_COLOR = SettingKey("pref_novel_font_color", "")
     val BACKGROUND_COLOR = SettingKey("pref_novel_background_color", "")
 
@@ -168,7 +168,7 @@ object NovelTypographySettingKeys {
      * Off by default - the reader's typography is the app's reading experience - and the
      * opposite direction of [IGNORE_PUBLISHER_CSS], which removes the book's rules entirely.
      */
-    val FOLLOW_PUBLISHER_CSS = SettingKey("pref_novel_follow_publisher_css", false)
+    val FOLLOW_PUBLISHER_CSS = SettingKey("pref_novel_follow_publisher_css", true)
 
     // ------------------------------------------------------------ webnovel plain text
 

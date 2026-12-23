@@ -12,5 +12,13 @@ files moved. See .github/scripts/release_notes.py.
 
 ### Improve
 - Library update notifications list each chapter number once and stay quiet for decimal releases like 10.5: two scanlators uploading the same chapter no longer double the alert, and split or extra uploads no longer notify.
+- EPUB books open more reliably: pages whose manifest entry forgot its file type are no longer dropped, SVG pages follow their declared XHTML fallback, and a container that declares several renditions opens the first one that actually exists.
+- EPUB text documents encoded as UTF-16 (or UTF-32) now decode correctly instead of showing mojibake, and a book whose only "encryption" is an obfuscated font is no longer refused as DRM.
+- Books now start with their own styling and their own embedded fonts: the reader respects the publisher's stylesheet and font by default (the font picker offers "Book's font"), and every reader override is still one setting away.
+- In-book search now matches what the page actually shows for text with HTML entities, and turning images off removes every image reference - including `<picture>` sources and SVG plates - instead of only `<img>` tags.
 
 ### Fix
+- EPUB embedded fonts that publishers obfuscated now render, instead of being silently discarded - the reader undoes both the IDPF and Adobe obfuscation.
+- A malformed EPUB package, navigation document or encryption file no longer stops the book from opening; a book with no usable spine is salvaged from its own XHTML files.
+- HEIC illustrations are now recognised as images instead of being rejected as video, and links written with Windows path separators resolve instead of 404ing.
+- Endnotes and appendices listed in a book's contents are now readable: a non-linear document the contents points at is appended after the main text instead of leaving a dead entry.

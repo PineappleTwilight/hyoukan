@@ -1,8 +1,10 @@
 package mihon.core.archive
 
+import logcat.LogPriority
 import org.jsoup.Jsoup
 import org.jsoup.nodes.Document
 import org.jsoup.parser.Parser
+import tachiyomi.core.common.util.system.logcat
 import java.io.Closeable
 import java.io.InputStream
 
@@ -118,6 +120,9 @@ class EpubReader(private val reader: ArchiveReader) : Closeable by reader {
                         // `src` quietly dropped it from the page list. The sibling tag names it was
                         // born with carry the answer, exactly as the `image` branch reads them.
                         element.attr("xlink:href").ifEmpty { element.attr("href") }
+                    }.ifEmpty {
+                        // A srcset-only <img> has no src; its first candidate is the picture.
+                        srcsetCandidateOf(element.attr("srcset"))
                     }
                     "image" -> element.attr("xlink:href").ifEmpty { element.attr("href") }
                     else -> continue
@@ -171,7 +176,23 @@ class EpubReader(private val reader: ArchiveReader) : Closeable by reader {
      */
     fun readText(path: String): String? {
         val bytes = readBytes(path) ?: return null
-        return String(bytes, charsetOf(bytes)).removePrefix(BOM)
+        return String(bytes, EpubEncoding.charsetOf(bytes)).removePrefix(BOM)
+    }
+
+    /**
+     * Opens an entry the way a renderer should receive it, undoing font obfuscation.
+     *
+     * Fonts a publisher obfuscated arrive as garbage without this, and the renderer silently
+     * discards them - the book's own typography disappears with no error. The transform is applied
+     * here rather than in the archive because it needs the package's unique identifier, which only
+     * the parsed book knows, and only the first kilobyte is read eagerly: the rest streams.
+     *
+     * Entries that are not obfuscated fonts are returned exactly as [getInputStream] opened them.
+     */
+    fun openResource(entryName: String): InputStream? {
+        val stream = getInputStream(entryName) ?: return null
+        val algorithm = book.encryption.fontObfuscationFor(entryName) ?: return stream
+        return EpubFontObfuscation.wrap(stream, algorithm, metadata.identifier)
     }
 
     /**
@@ -273,55 +294,103 @@ class EpubReader(private val reader: ArchiveReader) : Closeable by reader {
         return prose > images * PROSE_TEXT_PER_IMAGE && (prose > PROSE_MIN_CHARS || toc.isNotEmpty())
     }
 
-    /** Best-effort encoding detection from the XML prolog, falling back to UTF-8. */
-    private fun charsetOf(bytes: ByteArray): java.nio.charset.Charset {
-        val prolog = String(bytes, 0, minOf(bytes.size, 1024), Charsets.ISO_8859_1)
-        val match = ENCODING_PATTERN.find(prolog) ?: return Charsets.UTF_8
-        return runCatching { java.nio.charset.Charset.forName(match.groupValues[1]) }
-            .getOrDefault(Charsets.UTF_8)
-    }
-
     /**
      * Locates the OPF through `META-INF/container.xml`, falling back to the conventional paths.
      *
-     * The fallback is not paranoia: files produced by tools that skip `container.xml` still open
-     * fine in every other reader, so refusing them would be a regression for no benefit.
+     * Every declared rootfile is tried, not only the first: a container may declare several
+     * renditions and the first is not guaranteed to be present or readable. The fallback list is
+     * not paranoia either: files produced by tools that skip `container.xml` still open fine in
+     * every other reader, so refusing them would be a regression for no benefit.
      */
     private fun findPackageHref(): String {
-        getInputStream("META-INF/container.xml")?.use { stream ->
-            val href = EpubContainerParser.parseRootfilePath(stream)
-            if (!href.isNullOrBlank()) return EpubPaths.normalize(href)
-        }
-        return FALLBACK_PACKAGE_PATHS.firstOrNull { contains(it) } ?: FALLBACK_PACKAGE_PATHS.first()
+        val declared = runCatching {
+            getInputStream("META-INF/container.xml")?.use { EpubContainerParser.parseRootfilePaths(it) }
+        }.getOrNull().orEmpty().map(EpubPaths::normalize)
+
+        declared.firstOrNull { contains(it) }?.let { return it }
+        FALLBACK_PACKAGE_PATHS.firstOrNull { contains(it) }?.let { return it }
+        return declared.firstOrNull() ?: FALLBACK_PACKAGE_PATHS.first()
     }
 
+    /**
+     * The book, parsed from its package document.
+     *
+     * ### Why every structural parse is guarded
+     *
+     * The package, navigation document and `encryption.xml` are all producer-written XML, and a
+     * malformed one used to take the whole book down with it: a single unclosed tag in the OPF threw
+     * out of [EpubReader.book] and the reader reported a chapter that could not open, even though
+     * every chapter file in it was fine. Each is now parsed independently - a broken TOC costs the
+     * contents list, a broken `encryption.xml` costs the encryption report, and neither costs the
+     * book.
+     *
+     * ### Salvage
+     *
+     * When the package declares no spine at all - it is missing, unparseable, or names nothing that
+     * resolves - the archive's own XHTML files are used in stored order instead. That is the
+     * difference between "this book does not open" and "this book opens without its metadata" for
+     * the malformed files that are otherwise perfectly readable, which is the common shape of a
+     * broken EPUB rather than a hostile one.
+     */
     private fun parseBook(): EpubBook {
-        val opf = getInputStream(opfPath)?.use { EpubOpfParser.parse(it, opfPath) }
-            ?: OpfDocument(EpubMetadata(), emptyMap(), emptyList())
+        val opf = runCatching {
+            getInputStream(opfPath)?.use { EpubOpfParser.parse(it, opfPath) }
+        }.onFailure {
+            logcat(LogPriority.WARN) { "EpubReader: package document $opfPath did not parse: $it" }
+        }.getOrNull() ?: OpfDocument(EpubMetadata(), emptyMap(), emptyList())
 
         val manifest = opf.manifest
 
         val navHref = manifest.values.firstOrNull { it.isNavigation }?.href
         val ncxHref = opf.metadata.ncxId?.let(manifest::get)?.href
-        val toc = EpubTocParser.parse(navHref, ncxHref) { getInputStream(it) }
+        val toc = runCatching {
+            EpubTocParser.parse(navHref, ncxHref) { getInputStream(it) }
+        }.onFailure {
+            logcat(LogPriority.WARN) { "EpubReader: table of contents did not parse: $it" }
+        }.getOrDefault(emptyList())
 
-        val encryption = getInputStream("META-INF/encryption.xml")
-            ?.use { EpubEncryptionParser.parse(it) }
-            ?: EpubEncryption.NONE
+        val encryption = runCatching {
+            getInputStream("META-INF/encryption.xml")
+                ?.use { EpubEncryptionParser.parse(it) }
+        }.onFailure {
+            logcat(LogPriority.WARN) { "EpubReader: encryption.xml did not parse: $it" }
+        }.getOrNull() ?: EpubEncryption.NONE
+
+        val spine = opf.spine.ifEmpty {
+            salvageSpine().also {
+                if (it.isNotEmpty()) logcat { "EpubReader: package has no spine; salvaged ${it.size} document(s)" }
+            }
+        }
 
         return EpubBook(
             metadata = opf.metadata,
             manifest = manifest,
-            spine = opf.spine,
+            spine = spine,
             toc = toc,
             encryption = encryption,
         )
     }
 
+    /**
+     * Content documents found by walking the archive itself, for a package that named none.
+     *
+     * Stored order is the producer's own file order, which is usually the reading order in a zip
+     * written by an EPUB tool; there is nothing else to sort by without a package document. Bounded
+     * like every other list read out of a file.
+     */
+    private fun salvageSpine(): List<EpubSpineItem> = reader.useEntries { entries ->
+        entries
+            .map { it.name }
+            .filterNot { it.startsWith("META-INF/") }
+            .filter { EpubSpineItem.isContentDocument(mediaType = "", href = it) }
+            .take(MAX_SALVAGE_DOCUMENTS)
+            .map { EpubSpineItem(id = it, href = it, mediaType = "application/xhtml+xml") }
+            .toList()
+    }
+
     override fun toString(): String = "EpubReader(package=$opfPath, spine=${book.spine.size})"
 
     private companion object {
-        val ENCODING_PATTERN = Regex("encoding\\s*=\\s*[\"']([A-Za-z0-9_.:-]+)[\"']")
 
         /** Conventional locations, tried in order when `container.xml` is missing or unreadable. */
         val FALLBACK_PACKAGE_PATHS = listOf(
@@ -344,6 +413,14 @@ class EpubReader(private val reader: ArchiveReader) : Closeable by reader {
 
         /** Ceiling on the illustration list [getImagesFromPages] will build. */
         const val MAX_IMAGES = 20_000
+
+        /**
+         * Ceiling on the documents [salvageSpine] recovers from an archive with no package spine.
+         *
+         * The same order as [EpubTextSource.MAX_DOCUMENTS]: far past a real book, low enough that a
+         * hostile archive cannot make the salvage itself the allocation.
+         */
+        const val MAX_SALVAGE_DOCUMENTS = 5_000
 
         /**
          * Documents [readsAsProse] looks at before it has enough to decide.
@@ -378,7 +455,9 @@ class EpubReader(private val reader: ArchiveReader) : Closeable by reader {
          */
         const val PROSE_MIN_CHARS = 500
 
-        val IMG_TAG = Regex("(?i)<img\\b[^>]*>")
+        // SVG plates are <image>, not <img>: an art book drawn through SVG must count its pictures
+        // or it reads as prose and opens in the text reader.
+        val IMG_TAG = Regex("(?i)<(?:img|image)\\b[^>]*>")
         val SCRIPT_OR_STYLE = Regex("(?is)<(script|style)[^>]*>.*?</\\1>")
         val TAG = Regex("(?s)<[^>]*>")
         val WHITESPACE = Regex("[ \\t\\r\\n\\u00A0]+")
@@ -392,19 +471,5 @@ class EpubReader(private val reader: ArchiveReader) : Closeable by reader {
          * is unconditional because a document marker in a Java string is noise however it got there.
          */
         const val BOM = "\uFEFF"
-    }
-}
-
-/** Reads `META-INF/container.xml` and returns the `full-path` of the first `rootfile`. */
-internal object EpubContainerParser {
-
-    fun parseRootfilePath(input: InputStream): String? {
-        val xml = EpubXmlReader(input)
-        while (xml.next() != org.xmlpull.v1.XmlPullParser.END_DOCUMENT) {
-            if (xml.matches(EpubXmlReader.NS_CONTAINER, "rootfile")) {
-                xml.attr("full-path")?.takeIf { it.isNotBlank() }?.let { return it }
-            }
-        }
-        return null
     }
 }

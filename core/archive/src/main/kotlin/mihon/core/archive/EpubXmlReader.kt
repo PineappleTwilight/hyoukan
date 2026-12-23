@@ -136,13 +136,25 @@ internal class EpubXmlReader private constructor(private val parser: XmlPullPars
      * When the ceiling is hit the parser is left mid-subtree rather than on the end tag. That is safe
      * for every caller — each one's loop terminates on `END_DOCUMENT` — and the alternative,
      * rescanning to find the end tag, is exactly the unbounded walk this method exists to prevent.
+     *
+     * ### What is written back
+     *
+     * In markup mode the content is re-serialised faithfully rather than approximately: opening tags
+     * carry their attributes, text is **escaped** so a literal `<` in a description cannot come back
+     * out as a tag the next consumer strips, and every element that was not self-closing gets its
+     * own closing tag. Elements are tracked on a stack for exactly that reason: `<br/>` delivers a
+     * START_TAG and an END_TAG of its own, and emitting `</br>` after `<br>` would render as a
+     * *second* line break in an HTML parser rather than as nothing.
      */
     private fun appendTextContentTo(out: StringBuilder, plainText: Boolean) {
         val startDepth = parser.depth
+        // Names of the elements this walk wrote an opening tag for and must still close, in order.
+        val open = ArrayDeque<String>()
         while (out.length < MAX_TEXT_CHARS) {
             when (parser.next()) {
                 XmlPullParser.TEXT, XmlPullParser.CDSECT -> {
-                    out.append(parser.text.orEmpty())
+                    val text = parser.text.orEmpty()
+                    out.append(if (plainText) text else escapeMarkup(text))
                     // Truncate rather than abandon: a single text node can itself be enormous, and a
                     // 40 MB `dc:description` should cost a truncated description, not the whole parse.
                     if (out.length > MAX_TEXT_CHARS) out.setLength(MAX_TEXT_CHARS)
@@ -169,13 +181,31 @@ internal class EpubXmlReader private constructor(private val parser: XmlPullPars
                                 .append('"')
                         }
                         out.append('>')
+                        if (!parser.isEmptyElementTag) open.addLast(parser.name)
                     }
                 }
                 // The element's own closing tag, or one of its ancestors' — either way, this text
                 // content is over.
-                XmlPullParser.END_TAG -> if (parser.depth <= startDepth) return
+                XmlPullParser.END_TAG -> {
+                    if (parser.depth <= startDepth) return
+                    if (!plainText) {
+                        open.removeLastOrNull()?.let { out.append("</").append(it).append('>') }
+                    }
+                }
                 XmlPullParser.END_DOCUMENT -> return
                 else -> Unit
+            }
+        }
+    }
+
+    /** Escapes the three characters that would otherwise re-enter the markup as structure. */
+    private fun escapeMarkup(text: String): String = buildString(text.length) {
+        for (c in text) {
+            when (c) {
+                '&' -> append("&amp;")
+                '<' -> append("&lt;")
+                '>' -> append("&gt;")
+                else -> append(c)
             }
         }
     }

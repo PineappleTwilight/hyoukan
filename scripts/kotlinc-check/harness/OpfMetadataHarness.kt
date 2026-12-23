@@ -5,6 +5,9 @@
 // Run via scripts/kotlinc-check/run-harness.sh OpfMetadata
 
 import java.io.ByteArrayInputStream
+import mihon.core.archive.EpubContainerParser
+import mihon.core.archive.EpubEncryptionParser
+import mihon.core.archive.EpubFontObfuscation
 import mihon.core.archive.EpubOpfParser
 import mihon.core.archive.EpubTocParser
 
@@ -28,6 +31,19 @@ private fun opf(metadataBody: String) = EpubOpfParser.parse(
     ),
     "content.opf",
 ).metadata
+
+/** A package with a real manifest and spine, for the structural rules rather than the metadata. */
+private fun packageDoc(manifest: String = "", spine: String = "") = EpubOpfParser.parse(
+    ByteArrayInputStream(
+        """<?xml version="1.0" encoding="utf-8"?>
+<package xmlns="http://www.idpf.org/2007/opf" xmlns:dc="http://purl.org/dc/elements/1.1/">
+  <metadata/>
+  <manifest>$manifest</manifest>
+  <spine>$spine</spine>
+</package>""".encodeToByteArray(),
+    ),
+    "OEBPS/content.opf",
+)
 
 fun main() {
     // 1) A book whose metadata carries markup inside the display fields — both shapes real
@@ -139,6 +155,104 @@ fun main() {
     <meta refines="#zzz" property="collection-type">series</meta>""",
     )
     check("refine for another id does not confirm", foreignRefine.series, null)
+
+    // 11b) A description round trips as balanced, escaped markup: text that merely looks like a
+    //      tag comes back escaped (so the next consumer cannot strip it as structure), elements
+    //      get their closing tags, and a self-closing element stays one tag.
+    val roundTrip = opf(
+        """    <dc:description><p>Sirius <b>Black</b> &amp; co.</p><br/><p>Second</p></dc:description>""",
+    )
+    check(
+        "description round trips balanced markup",
+        roundTrip.description,
+        "<p>Sirius <b>Black</b> &amp; co.</p><br><p>Second</p>",
+    )
+
+    // 12) A spine item whose own type the reader cannot render is followed through its manifest
+    //     `fallback` chain - the canonical EPUB 3 case is an SVG page falling back to XHTML.
+    val fallback = packageDoc(
+        manifest = """    <item id="svg" href="plate.svg" media-type="image/svg+xml" fallback="html"/>
+    <item id="html" href="plate.xhtml" media-type="application/xhtml+xml"/>""",
+        spine = """    <itemref idref="svg"/>""",
+    )
+    check("fallback resolves to a content document", fallback.spine.firstOrNull()?.href, "OEBPS/plate.xhtml")
+    check("fallback keeps the declared spine identity", fallback.spine.firstOrNull()?.id, "svg")
+    check("fallback item reads as content", fallback.spine.firstOrNull()?.isContentDocument, true)
+
+    // 13) A fallback cycle is malformed but must cost the book nothing: the declared item stays.
+    val cycle = packageDoc(
+        manifest = """    <item id="a" href="a.bin" media-type="application/x-unknown" fallback="b"/>
+    <item id="b" href="b.bin" media-type="application/x-unknown" fallback="a"/>""",
+        spine = """    <itemref idref="a"/>""",
+    )
+    check("fallback cycle terminates", cycle.spine.firstOrNull()?.href, "OEBPS/a.bin")
+
+    // 14) A manifest that forgot the media type does not lose the page: the extension decides.
+    //     Dropping it used to leave a book with no readable chapters at all.
+    val untyped = packageDoc(
+        manifest = """    <item id="ch1" href="Text/ch1.xhtml"/>""",
+        spine = """    <itemref idref="ch1"/>""",
+    )
+    check("untyped xhtml is a content document", untyped.spine.firstOrNull()?.isContentDocument, true)
+
+    // 15) An entry explicitly declared as an image stays an image even when named .html - the
+    //     extension is only consulted when the manifest said nothing.
+    val image = packageDoc(
+        manifest = """    <item id="img" href="weird.html" media-type="image/jpeg"/>""",
+        spine = """    <itemref idref="img"/>""",
+    )
+    check("declared image is not content", image.spine.firstOrNull()?.isContentDocument, false)
+
+    // 16) encryption.xml classification: both font-obfuscation spellings are reversible and are
+    //     NOT DRM; the Adobe one used to be refused as DRM. A real AES entry still is DRM.
+    val encryptionXml = """<?xml version="1.0"?>
+<encryption xmlns="urn:oasis:names:tc:opendocument:xmlns:container" xmlns:enc="http://www.w3.org/2001/04/xmlenc#">
+  <enc:EncryptedData>
+    <enc:EncryptionMethod Algorithm="http://www.idpf.org/2007/embed"/>
+    <enc:CipherData><enc:CipherReference URI="OEBPS/fonts/serif.ttf"/></enc:CipherData>
+  </enc:EncryptedData>
+  <enc:EncryptedData>
+    <enc:EncryptionMethod Algorithm="http://ns.adobe.com/pdf/enc#RC"/>
+    <enc:CipherData><enc:CipherReference URI="OEBPS/fonts/sans.otf"/></enc:CipherData>
+  </enc:EncryptedData>
+  <enc:EncryptedData>
+    <enc:EncryptionMethod Algorithm="http://www.w3.org/2001/04/xmlenc#aes256-cbc"/>
+    <enc:CipherData><enc:CipherReference URI="OEBPS/Text/ch1.xhtml"/></enc:CipherData>
+  </enc:EncryptedData>
+</encryption>"""
+    val encryption = EpubEncryptionParser.parse(ByteArrayInputStream(encryptionXml.encodeToByteArray()))
+    check("idpf font is obfuscation", encryption.fontObfuscationFor("OEBPS/fonts/serif.ttf"), EpubFontObfuscation.Algorithm.IDPF)
+    check("adobe font is obfuscation", encryption.fontObfuscationFor("OEBPS/fonts/sans.otf"), EpubFontObfuscation.Algorithm.ADOBE)
+    check("content encryption is drm", encryption.hasDrm, true)
+    check("drm path is not a font", encryption.fontObfuscationFor("OEBPS/Text/ch1.xhtml"), null)
+
+    val adobeOnly = EpubEncryptionParser.parse(
+        ByteArrayInputStream(
+            """<?xml version="1.0"?>
+<encryption xmlns="urn:oasis:names:tc:opendocument:xmlns:container" xmlns:enc="http://www.w3.org/2001/04/xmlenc#">
+  <enc:EncryptedData>
+    <enc:EncryptionMethod Algorithm="http://ns.adobe.com/pdf/enc#RC"/>
+    <enc:CipherData><enc:CipherReference URI="OEBPS/fonts/sans.otf"/></enc:CipherData>
+  </enc:EncryptedData>
+</encryption>""".encodeToByteArray(),
+        ),
+    )
+    check("adobe-only book is readable", adobeOnly.hasDrm, false)
+
+    // 17) container.xml may declare several renditions; all are returned so the opener can try
+    //     each instead of trusting the first.
+    val container = """<?xml version="1.0"?>
+<container xmlns="urn:oasis:names:tc:opendocument:xmlns:container" version="1.0">
+  <rootfiles>
+    <rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/>
+    <rootfile full-path="OEBPS/fixed.opf" media-type="application/oebps-package+xml"/>
+  </rootfiles>
+</container>"""
+    check(
+        "every declared rootfile read",
+        EpubContainerParser.parseRootfilePaths(ByteArrayInputStream(container.encodeToByteArray())),
+        listOf("OEBPS/content.opf", "OEBPS/fixed.opf"),
+    )
 
     println(if (failures == 0) "\nALL PASS" else "\n$failures FAILURES")
     if (failures > 0) kotlin.system.exitProcess(1)

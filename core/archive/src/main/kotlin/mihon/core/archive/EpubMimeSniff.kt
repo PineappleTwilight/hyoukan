@@ -94,6 +94,12 @@ object EpubMimeSniff {
      */
     private val NO_WILDCARD = IntRange.EMPTY
 
+    /** The four-byte box size of an ISO base media file is the one field that varies. */
+    private val SIZE_WILDCARD = 0..3
+
+    /** `ftyp` box head of an ISO base media file, with its size field left to [SIZE_WILDCARD]. */
+    private val ISO_BMFF = bytes(0, 0, 0, 0) + ascii("ftyp")
+
     /**
      * Every signature this recognises.
      *
@@ -125,9 +131,22 @@ object EpubMimeSniff {
         // two prefixes with an unknown length between them. WebP is the only RIFF image a renderer
         // decodes and the only one a book carries.
         Signature(ascii("RIFF") + bytes(0, 0, 0, 0) + ascii("WEBP"), "image/webp", 4..7),
-        Signature(bytes(0x66, 0x74, 0x79, 0x70), "image/avif", NO_WILDCARD),
-        Signature(bytes(0x66, 0x74, 0x79, 0x70, 0x6D, 0x69, 0x73, 0x6F, 0x6D), "video/mp4", NO_WILDCARD),
-        Signature(bytes(0x66, 0x74, 0x79, 0x70, 0x68, 0x65, 0x69, 0x63), "video/mp4", NO_WILDCARD),
+        // ISO base media files - MP4, AVIF, HEIC and friends - are a four-byte box size, `ftyp`,
+        // then a brand. The size is the only variable field, so it is the wildcard and the brand at
+        // offset 8 decides the type. The first draft matched the bare `ftyp` at offset 0, which no
+        // real file has (the size comes first); had it matched, every MP4 would have read as AVIF.
+        // HEIC is an image the decoder supports, not a video.
+        Signature(ISO_BMFF + ascii("avif"), "image/avif", SIZE_WILDCARD),
+        Signature(ISO_BMFF + ascii("avis"), "image/avif", SIZE_WILDCARD),
+        Signature(ISO_BMFF + ascii("heic"), "image/heic", SIZE_WILDCARD),
+        Signature(ISO_BMFF + ascii("heix"), "image/heic", SIZE_WILDCARD),
+        Signature(ISO_BMFF + ascii("mif1"), "image/heif", SIZE_WILDCARD),
+        Signature(ISO_BMFF + ascii("msf1"), "image/heif", SIZE_WILDCARD),
+        Signature(ISO_BMFF + ascii("isom"), "video/mp4", SIZE_WILDCARD),
+        Signature(ISO_BMFF + ascii("miso"), "video/mp4", SIZE_WILDCARD),
+        Signature(ISO_BMFF + ascii("mp41"), "video/mp4", SIZE_WILDCARD),
+        Signature(ISO_BMFF + ascii("mp42"), "video/mp4", SIZE_WILDCARD),
+        Signature(ISO_BMFF + ascii("M4V "), "video/mp4", SIZE_WILDCARD),
         Signature(bytes(0x73, 0x6D, 0x6F, 0x6F, 0x74, 0x68), "video/mp4", NO_WILDCARD),
         Signature(bytes(0x1A, 0x45, 0xDF, 0xA3), "video/webm", NO_WILDCARD),
         // An SVG with no extension, or named `.bin`. Not an image *format*, but an illustration the

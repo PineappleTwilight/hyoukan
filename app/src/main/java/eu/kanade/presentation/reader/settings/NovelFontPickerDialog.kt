@@ -37,6 +37,7 @@ import dev.icerock.moko.resources.StringResource
 import eu.kanade.tachiyomi.ui.reader.viewer.novel.NovelBuiltinFonts
 import eu.kanade.tachiyomi.ui.reader.viewer.novel.NovelFonts
 import eu.kanade.tachiyomi.ui.reader.viewer.novel.NovelFonts.ImportResult
+import eu.kanade.tachiyomi.ui.reader.viewer.novel.NovelTypography
 import eu.kanade.tachiyomi.util.system.toast
 import tachiyomi.i18n.MR
 import tachiyomi.i18n.kmk.KMR
@@ -72,7 +73,11 @@ internal fun FontRow(family: String, onClick: () -> Unit) {
                 style = MaterialTheme.typography.bodyMedium,
             )
             Text(
-                text = familyLabel(family),
+                text = if (family == NovelTypography.PUBLISHER_FONT) {
+                    stringResource(KMR.strings.novel_font_book)
+                } else {
+                    familyLabel(family)
+                },
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
@@ -211,6 +216,21 @@ internal fun NovelFontPickerDialog(
                             color = MaterialTheme.colorScheme.onSurface,
                         )
                     }
+                }
+                // The book's own embedded fonts come first: it is the one answer that needs no
+                // font file chosen at all, and it is the default.
+                item { FontDialogHeader(stringResource(KMR.strings.novel_font_group_book)) }
+                item {
+                    FontChoiceRow(
+                        choice = FontChoice(
+                            value = NovelTypography.PUBLISHER_FONT,
+                            label = stringResource(KMR.strings.novel_font_book),
+                            preview = FontFamily.Default,
+                        ),
+                        selected = selected,
+                        onSelect = onSelect,
+                        onRemove = {},
+                    )
                 }
                 rows.forEach { row ->
                     when (row) {

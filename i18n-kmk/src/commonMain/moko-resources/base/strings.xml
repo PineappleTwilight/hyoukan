@@ -844,6 +844,8 @@
          renders every name in its own face, so a name is also its specimen. -->
     <string name="novel_font_built_in">Built-in fonts</string>
   <string name="novel_font_user">Your fonts</string>
+  <string name="novel_font_group_book">Book</string>
+  <string name="novel_font_book">Book\'s font</string>
   <string name="novel_font_group_generic">Device fonts</string>
   <string name="novel_font_group_serif">Serif</string>
   <string name="novel_font_group_sans">Sans-serif</string>

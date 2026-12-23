@@ -202,6 +202,10 @@ data class NovelTypography(
      * keeps the ladder because there the palette itself is the feature. A non-blank custom CSS
      * sheet already implies the same yielding, so this changes nothing while one is active.
      * See [NovelTypographyCss.stylesheet].
+     *
+     * On by default in the reader's settings: an EPUB is a designed document, and a reader that
+     * overrides every rule by default is the one that makes books look wrong. This value's own
+     * default stays off so a programmatic construction asks for the reader's ladder explicitly.
      */
     val followPublisherCss: Boolean = false,
 ) {
@@ -269,7 +273,24 @@ data class NovelTypography(
 
     companion object {
         const val DEFAULT_FONT_SIZE_PT = 18
-        const val DEFAULT_FONT_FAMILY = "serif"
+
+        /**
+         * The font value meaning "whatever the book declares".
+         *
+         * A sentinel rather than a blank string so it reads like the other prefixed family values
+         * (`builtin/…`, `user/…`) and can never collide with a real CSS family name. The stylesheet
+         * omits its `font-family` rule entirely for this value, which is the only way the book's own
+         * embedded fonts get to apply.
+         */
+        const val PUBLISHER_FONT = "book/publisher"
+
+        /**
+         * The book's own font by default.
+         *
+         * An EPUB that ships fonts ships them because its design needs them; starting on a CSS
+         * generic overrode every one of them. A reader who wants a uniform face picks one.
+         */
+        const val DEFAULT_FONT_FAMILY = PUBLISHER_FONT
         const val DEFAULT_LINE_SPACING = 1.6f
 
         /** 5% of the page width. Wider than a phone screen needs, narrow enough to keep a line long. */

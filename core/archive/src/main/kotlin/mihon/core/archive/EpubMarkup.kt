@@ -23,12 +23,15 @@ private val TAG = Regex("(?s)<[^>]*>")
 private val WHITESPACE = Regex("[ \\t\\r\\n\\u00A0]+")
 
 private val IMG = Regex("(?is)<img\\b[^>]*>")
+private val SOURCE = Regex("(?is)<source\\b[^>]*>")
+private val SVG_IMAGE = Regex("(?is)<image\\b[^>]*>")
 private val EMPTY_FIGURE = Regex("(?is)<figure\\b[^>]*>\\s*</figure>")
 private val EMPTY_PICTURE = Regex("(?is)<picture\\b[^>]*>\\s*</picture>")
 private val CSS_IMAGE_URL = Regex("(?i)url\\(\\s*['\"]?[^)'\"]+\\.(?:jpe?g|png|gif|webp|bmp|svg)['\"]?\\s*\\)")
 
-// The block elements a description breaks its paragraphs on, opening or closed: textContent()
-// emits opening tags but not the nested ones' closing tags, so both spellings have to break.
+// The block elements a description breaks its paragraphs on, opening or closed. textContent()
+// writes a complete, balanced subtree now, but both spellings are still matched: older stored
+// descriptions and producer-written metadata carry either form.
 private val BLOCK_TAG = Regex(
     "(?i)</?\\s*(?:p|div|h[1-6]|li|ul|ol|blockquote|section|article|figure|figcaption|table|tr|pre|hr)" +
         "\\b[^>]{0,127}>",
@@ -71,13 +74,16 @@ private val BLANK_LINES = Regex("\\n{3,}")
  * Scripts, styles and heads go first: their contents are not prose, and a `<style>` body is long
  * enough to dominate the count in a book that barely has any text. Whitespace is collapsed so
  * pretty-printed markup does not inflate an offset relative to what the renderer lays out — the two
- * have to agree, or a search result lands in the wrong place.
+ * have to agree, or a search result lands in the wrong place. Entities are decoded last, for the
+ * same reason: the renderer shows `AT&T` for `AT&amp;T`, and a search for what the reader can see
+ * has to match it, in the same units the hit offset is measured in.
  */
 fun plainTextOf(markup: String): String =
     markup
         .replace(SCRIPT_OR_STYLE, " ")
         .replace(TAG, " ")
         .replace(WHITESPACE, " ")
+        .decodeEntities()
 
 /**
  * Turns a `dc:description` into the plain prose the details screen renders.
@@ -133,6 +139,27 @@ private fun Int.asStringOrNull(): String? =
     if (this in 1..0x10FFFF && this !in 0xD800..0xDFFF) String(Character.toChars(this)) else null
 
 /**
+ * The first URL in a `srcset` candidate list, or "" when there is none.
+ *
+ * `srcset` is a comma-separated list of `url [descriptor]` pairs, and the engine picks from it
+ * *before* `src` - so an `<img>` that carries only a `srcset` (a producer optimising for retina
+ * screens does exactly this) has no `src` at all. Reading only `src` dropped those plates from an
+ * art book's page list.
+ *
+ * The comma split is the simple, spec-shaped parse: a URL containing a literal comma (a `data:`
+ * URI, mostly) would be cut early, but a book embedding data URIs in `srcset` is not a shape that
+ * occurs, and a wrong-but-present candidate is still better than the empty string.
+ */
+fun srcsetCandidateOf(srcset: String?): String {
+    if (srcset.isNullOrBlank()) return ""
+    return srcset.split(',')
+        .asSequence()
+        .map { it.trim().substringBefore(' ').trim() }
+        .firstOrNull { it.isNotEmpty() }
+        .orEmpty()
+}
+
+/**
  * Removes a book's inline images, for a reader who wants the prose without the plates.
  *
  * Elements are *removed* rather than broken: an `<img>` that cannot load still occupies a line, so
@@ -148,6 +175,11 @@ private fun Int.asStringOrNull(): String? =
 fun stripImages(markup: String): String =
     markup
         .replace(IMG, "")
+        // A <picture> picks from its <source> candidates before its <img>: removing only the
+        // <img> left the source list behind and the engine loaded the illustration anyway.
+        .replace(SOURCE, "")
+        // SVG's own image element - the plate in art books that draw through SVG.
+        .replace(SVG_IMAGE, "")
         .replace(EMPTY_FIGURE, "")
         .replace(EMPTY_PICTURE, "")
         // A leftover reference inside inline CSS would 404 with nothing left to show for it.

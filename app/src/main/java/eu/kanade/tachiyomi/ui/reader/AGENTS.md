@@ -275,11 +275,19 @@ under the paged view's `overflow: hidden`. Do not replace this with unconditiona
 mode, with the reader's later custom sheet still able to override them deliberately.
 `NovelTypographyCssTest` covers default and custom-CSS emission.
 
-**The reader can hand the flow back to the book.** `novelPrefs.followPublisherCss` (off by default)
+**The reader can hand the flow back to the book.** `novelPrefs.followPublisherCss` (on by default)
 makes the sheet yield exactly as an active custom-CSS sheet does: no ladder, no paragraph margin
 pair, no `!important` on the body's colour, line-height, tracking, alignment or family, while the
 page frame stays. It exists so a book's own heading colours, per-class sizes and margins render as
-designed (issue #176), and force dark still keeps the ladder.
+designed (issue #176), and force dark still keeps the ladder. The `NovelTypography` value keeps its
+own `false` default so a programmatic construction asks for the ladder explicitly; only the stored
+preference is on.
+
+**The book's font is the default, and it is expressed by emitting nothing.**
+`NovelTypography.PUBLISHER_FONT` (`book/publisher`) is the sentinel `DEFAULT_FONT_FAMILY` now holds:
+the stylesheet omits the `font-family` rule entirely for it, which is the only way a book's own
+`@font-face` applies. A named family (generic, `builtin/…` or `user/…`) still emits its rule as
+before, and the picker shows the sentinel as "Book's font".
 
 **The base URL is per document, and it is the highest-consequence detail in the folder.** For an EPUB
 it comes from `TextPage.baseHref` through `TextBaseUrlSource`, which maps the spine item to the
@@ -637,7 +645,9 @@ render also cancels the window job in flight, for everything that has not left y
 
 **A contents entry for another chapter is shown, not dropped.** A whole-book contents points at files
 the open chapter never loaded. Those rows render disabled (`NovelTocEntry.reachable`) so the structure
-of the book stays visible; silently doing nothing on tap reads as a broken button.
+of the book stays visible; silently doing nothing on tap reads as a broken button. The exception is a
+non-linear document the TOC names: `EpubBook.tocAuxiliarySpine` appends it to the chapter's page list
+(after the primary flow), so an endnotes or appendix entry is tappable instead of disabled.
 
 **The chapter selector is the contents list, for a book.** A book is one library chapter, so
 `Dialog.ChapterList` renders the ToC sheet for a text chapter instead of the library's chapter list —

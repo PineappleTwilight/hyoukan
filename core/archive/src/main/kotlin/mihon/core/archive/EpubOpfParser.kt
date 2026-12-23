@@ -197,6 +197,7 @@ internal object EpubOpfParser {
                             href = EpubPaths.resolve(baseDir, href),
                             mediaType = mediaType,
                             properties = xml.attrOrEmpty("properties").propertyTokens(),
+                            fallback = xml.attr("fallback")?.trim()?.takeIf { it.isNotEmpty() },
                         )
                     }
                     event = xml.next()
@@ -223,14 +224,20 @@ internal object EpubOpfParser {
         // A spine entry survives only if the manifest actually describes it. A dangling idref means
         // a broken package, and surfacing it as a placeholder would produce a chapter that can never
         // open — better to report the book as having fewer chapters.
+        //
+        // Its fallback chain is followed only to reach a renderable document: SVG spine items with
+        // an XHTML fallback are an EPUB 3 feature, and dropping them loses real pages. When the
+        // chain reaches nothing renderable the declared item stays, because the image half of the
+        // app reads the spine as illustrations and an image spine item is a page there.
         val spine = spineRefs.mapNotNull { ref ->
-            val resource = manifest[ref.idref] ?: return@mapNotNull null
+            val declared = manifest[ref.idref] ?: return@mapNotNull null
+            val resolved = resolveFallback(manifest, declared) ?: declared
             EpubSpineItem(
-                id = resource.id,
-                href = resource.href,
-                mediaType = resource.mediaType,
+                id = declared.id,
+                href = resolved.href,
+                mediaType = resolved.mediaType,
                 linear = ref.linear,
-                properties = resource.properties,
+                properties = resolved.properties,
             )
         }
 
@@ -263,5 +270,27 @@ internal object EpubOpfParser {
         )
 
         return OpfDocument(metadata, manifest, spine)
+    }
+
+    /**
+     * The first renderable document in [start]'s `fallback` chain, or null when the chain has none.
+     *
+     * EPUB 3 declares fallbacks for spine items whose type a reading system may not support - the
+     * canonical case is an SVG item falling back to XHTML. Following it is bounded against a
+     * manifest that names a cycle (`a` falls back to `b` falls back to `a`), which is malformed but
+     * must cost the book nothing: each item is visited at most once.
+     */
+    private fun resolveFallback(
+        manifest: Map<String, EpubResource>,
+        start: EpubResource,
+    ): EpubResource? {
+        var current = start
+        val seen = mutableSetOf(current.id)
+        while (true) {
+            if (EpubSpineItem.isContentDocument(current.mediaType, current.href)) return current
+            val next = current.fallback?.let(manifest::get) ?: return null
+            if (!seen.add(next.id)) return null
+            current = next
+        }
     }
 }

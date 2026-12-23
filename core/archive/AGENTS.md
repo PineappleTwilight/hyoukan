@@ -52,6 +52,27 @@ Handled that the old parser did not:
   host into the path and "resolves" an archive name that never existed.
 - Spine entries whose idref has no manifest item are dropped (a placeholder would be a chapter that
   can never open).
+- **Manifest fallback chains.** A spine item whose own media type is not renderable is followed
+  through its `fallback` attribute to the first content document (the canonical case is an SVG page
+  falling back to XHTML). Cycles are bounded, and when nothing renderable is found the declared entry
+  stays, because the image half of the app reads the spine as illustrations.
+- **Untyped content documents.** A manifest that forgot `media-type` no longer loses the page: a
+  `.xhtml`/`.html`/`.htm` entry with no type (or the generic octet stream) counts as a content
+  document, and the EPUB 2 `text/x-oeb1-document` spelling is recognised too. An item *declared* as
+  an image stays one however it is named.
+- **Multi-rendition containers.** Every `rootfile` in `container.xml` is read, and the first one that
+  exists in the archive is opened, instead of trusting the first to be present.
+- **Font obfuscation.** Both reversible spellings (IDPF `…/2007/embed`, Adobe `pdf/enc#RC`) are
+  classified as obfuscation, never DRM, and are undone when the font is served: IDPF XORs the first
+  1040 bytes with SHA-1 of the whitespace-free unique identifier, Adobe XORs 1024 bytes with the
+  identifier's UUID. See `EpubFontObfuscation`. The Adobe spelling used to be refused as DRM.
+- **Encoding by BOM.** `EpubEncoding` checks a UTF-8/16/32 byte-order mark before the XML prolog,
+  because UTF-16 text spells `<?xml` with NULs between characters and the prolog regex cannot read
+  it. UTF-32 is tested before UTF-16 - its LE mark begins with UTF-16 LE's.
+- **Malformed structural documents do not cost the book.** The package, navigation document and
+  `encryption.xml` are parsed independently; a broken one loses its own feature (metadata, contents,
+  encryption report), not the chapter. When the package resolves no spine at all, the archive's own
+  XHTML entries are used in stored order as a salvage.
 
 `EpubPaths` is deliberately pure and Android-free so it can be asserted off-device — see
 `scripts/kotlinc-check/harness/PathHarness.kt`.
@@ -67,7 +88,9 @@ matter**. Stopping at `< startDepth` is one tag too far: the element's own end t
 are simple literals by spec (Dublin Core title/creator/publisher/date/…, TOC labels) it drops child
 markup to a separating space, strips tag-shaped sequences that arrived hand-escaped as text, and
 collapses whitespace to one line. `dc:description` is authored HTML and keeps `textContent()`, which
-re-serialises it losslessly. Turning that markup into displayable prose is
+re-serialises it losslessly: text is escaped (`<` in prose cannot come back out as a tag) and every
+non-empty element is closed, while a self-closing element stays one tag. Turning that markup into
+displayable prose is
 `EpubMarkup.descriptionTextOf` — tags and HTML entities decoded, paragraph breaks kept as blank
 lines — applied by the field's only consumer (`fillMetadata` in `source-local`), because the manga
 screen renders the description as markdown rather than HTML. The parser's lossless contract stays
@@ -93,6 +116,12 @@ document converts into wrong output with no error anywhere.
 - `textDocuments()` — the book as prose, one page per spine item. **This is what the reader uses.**
 - `getImagesFromPages()` — every `<img>` in every spine document. The manga local source treats an
   EPUB as an art book and uses this. Do not confuse them.
+
+A `linear="no"` document is auxiliary by declaration and stays out of the reading order, but a
+contents entry naming one is a link the reader will tap: `EpubBook.tocAuxiliarySpine` offers exactly
+those, and `EpubTextSource` appends them after the primary flow. That keeps the book's own order
+intact (nothing is inserted between chapters) while an endnotes document becomes reachable at the
+end, where endnotes belong. An unreferenced non-linear item (an ad, a cover page) is still dropped.
 
 ### The cover page (`EpubTextSource`, KMK)
 

@@ -123,11 +123,26 @@ fun main() {
     // A reader-imported font's value is "user/<file name>" — a slash is not a CSS identifier
     // character, and an unquoted family would drop the whole rule (see quoteFamily).
     contains("reader font quoted", NovelTypographyCss.stylesheet(NovelTypography(fontFamily = "user/My Font")), "\"user/My Font\"")
+    // The book's own font is the default, and it is expressed by *omitting* the family rule: any
+    // emitted family, even the book's own name, would override its embedded @font-face.
+    check("default font is the book's", NovelTypography.DEFAULT.fontFamily, NovelTypography.PUBLISHER_FONT)
+    check(
+        "book font emits no family override",
+        NovelTypographyCss.stylesheet(NovelTypography(fontFamily = NovelTypography.PUBLISHER_FONT))
+            .contains("font-family"),
+        false,
+    )
 
     // ---------------- style tag ----------------
     val tag = NovelTypographyCss.styleTag(t)
     containsTrue("styleTag injects", tag, "kmk-typography")
-    containsTrue("styleTag carries the rules", tag, "font-family")
+    containsTrue("styleTag carries the rules", tag, "font-size")
+    // A chosen family is still emitted; only the book's own default omits the rule.
+    containsTrue(
+        "styleTag carries a chosen font",
+        NovelTypographyCss.styleTag(NovelTypography(fontFamily = "Georgia")),
+        "font-family",
+    )
     // A font family is free text the user typed. A closing tag in it would end the <style> element in
     // the HTML parser and silently drop every rule after it, base font size included.
     val hostile = NovelTypographyCss.styleTag(NovelTypography(fontFamily = "Evil</style><p>"))

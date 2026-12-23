@@ -162,7 +162,10 @@ class EpubTextSource(
             }
         }
         val cover = coverPageFor(chapter, epub, documents)
-        val pages = documents.take(MAX_DOCUMENTS).mapIndexed { index, item ->
+        // Non-linear documents the TOC names are reachable through it, so they follow the
+        // primary flow rather than disappearing with their contents entries.
+        val auxiliary = epub.book.tocAuxiliarySpine
+        val pages = (documents + auxiliary).take(MAX_DOCUMENTS).mapIndexed { index, item ->
             TextPage(
                 index = index + if (cover != null) 1 else 0,
                 url = item.href,

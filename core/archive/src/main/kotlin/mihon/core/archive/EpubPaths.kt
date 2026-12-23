@@ -28,7 +28,10 @@ internal object EpubPaths {
      * without ever letting decoding change which directory a reference points into.
      */
     fun resolve(baseDir: String, href: String): String {
-        val withoutFragment = href.substringBefore('#').substringBefore('?')
+        // A few producers write Windows separators into an href. The forward-slash spelling is the
+        // only one an archive can answer: libarchive normalises a backslash-only entry name to '/'
+        // before it is ever looked up, so leaving the backslash in would guarantee a 404.
+        val withoutFragment = href.substringBefore('#').substringBefore('?').replace('\\', '/')
         if (withoutFragment.isEmpty()) return normalize(baseDir)
 
         val isAbsolute = withoutFragment.startsWith("/")

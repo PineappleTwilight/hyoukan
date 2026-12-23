@@ -461,9 +461,10 @@ internal fun NovelTypographyPage(
     )
 
     // The other direction: keep the book's rules *and* let them win over the reader's ladder, so
-    // its heading colours, per-class sizes and margins render as designed (issue #176). Off by
-    // default; the opposite of the switch above, which removes the book's rules entirely. Live:
-    // it rides the typography change flow like every other appearance value.
+    // its heading colours, per-class sizes and margins render as designed (issue #176). On by
+    // default - the book is the designed document and the ladder is the exception. The opposite
+    // of the switch above, which removes the book's rules entirely. Live: it rides the typography
+    // change flow like every other appearance value.
     CheckboxItem(
         label = stringResource(KMR.strings.pref_novel_follow_publisher_css),
         pref = novelPrefs.followPublisherCss,

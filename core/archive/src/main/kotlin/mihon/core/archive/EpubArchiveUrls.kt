@@ -149,6 +149,8 @@ object EpubArchiveUrls {
             "gif" -> "image/gif"
             "webp" -> "image/webp"
             "avif" -> "image/avif"
+            "heic" -> "image/heic"
+            "heif", "hif" -> "image/heif"
             "svg" -> "image/svg+xml"
             "bmp" -> "image/bmp"
             "tif", "tiff" -> "image/tiff"
