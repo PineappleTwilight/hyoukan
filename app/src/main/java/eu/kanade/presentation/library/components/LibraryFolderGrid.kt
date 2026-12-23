@@ -286,6 +286,9 @@ private fun GridFolderTile(
     category: Category,
     items: List<LibraryItem>,
 ) {
+    // KMK --> one preference read per tile, not one per preview cover
+    val censorPreviewEnabled by globalAppGraph.uiPreferences.censorLewdManga().collectAsState()
+    // KMK <--
     Box(
         modifier = Modifier
             .fillMaxWidth()
@@ -315,8 +318,6 @@ private fun GridFolderTile(
                                 lastModified = manga.coverLastModified,
                             )
                         }
-                        val censorPreviewEnabled by globalAppGraph.uiPreferences.censorLewdManga()
-                            .collectAsState()
                         val previewShouldCensor = censorPreviewEnabled && manga.isLewd()
                         MangaCover.Square(
                             data = coverData,

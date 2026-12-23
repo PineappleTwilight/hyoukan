@@ -178,7 +178,15 @@ private fun HistoryScreenContent(
     ) {
         items(
             items = history,
-            key = { "history-${it.hashCode()}" },
+            key = {
+                // KMK --> identity-based keys: a field change (read progress, badge) rebinds the
+                // row instead of disposing and re-creating it, and no nested hashCode walk
+                when (it) {
+                    is HistoryUiModel.Header -> "history-header-${it.date}"
+                    is HistoryUiModel.Item -> "history-item-${it.item.chapterId}"
+                }
+                // KMK <--
+            },
             contentType = {
                 when (it) {
                     is HistoryUiModel.Header -> "header"

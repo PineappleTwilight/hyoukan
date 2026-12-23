@@ -1206,11 +1206,15 @@ class MangaViewModel(
         // SY -->
         val isExhManga = manga.isEhBasedManga()
         // SY <--
+        // KMK --> one pass over the download queue instead of a linear scan per chapter
+        // (a chapter is queued at most once, so the map is equivalent to find())
+        val queuedById = downloadManager.queueState.value.associateBy { it.chapter.id }
+        // KMK <--
         return map { chapter ->
             val activeDownload = if (isLocal) {
                 null
             } else {
-                downloadManager.getQueuedDownloadOrNull(chapter.id)
+                queuedById[chapter.id]
             }
 
             // SY -->

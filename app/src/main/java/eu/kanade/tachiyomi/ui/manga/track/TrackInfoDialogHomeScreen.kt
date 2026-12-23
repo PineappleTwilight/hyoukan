@@ -40,6 +40,7 @@ import eu.kanade.domain.ui.UiPreferences
 import eu.kanade.presentation.track.TrackInfoDialogHome
 import eu.kanade.tachiyomi.data.track.EnhancedTracker
 import eu.kanade.tachiyomi.data.track.TrackerManager
+import eu.kanade.tachiyomi.source.Source
 import eu.kanade.tachiyomi.source.online.MetadataSource
 import eu.kanade.tachiyomi.source.online.all.MergedSource
 import eu.kanade.tachiyomi.ui.setting.addSettingsRoute
@@ -63,6 +64,7 @@ import mihon.core.navigation.util.LocalBackStack
 import mihon.core.viewmodel.StateViewModel
 import mihon.presentation.core.util.isTabletUi
 import tachiyomi.core.common.i18n.stringResource
+import tachiyomi.core.common.util.lang.launchIO
 import tachiyomi.core.common.util.lang.launchNonCancellable
 import tachiyomi.core.common.util.lang.withUIContext
 import tachiyomi.core.common.util.system.logcat
@@ -260,6 +262,18 @@ class TrackInfoDialogHomeViewModel(
         fun create(mangaId: Long, sourceId: Long): TrackInfoDialogHomeViewModel
     }
 
+    // KMK --> the source set is fixed for the lifetime of the sheet, so resolve it once
+    // instead of once per track emission
+    private val source by lazy { sourceManager.getOrStub(sourceId) }
+    private var mergedSourcesCache: List<Source>? = null
+
+    private suspend fun trackingSources(): List<Source> {
+        if (source !is MergedSource) return listOf(source)
+        mergedSourcesCache?.let { return it }
+        return sourceManager.getMergedSources(mangaId).also { mergedSourcesCache = it }
+    }
+    // KMK <--
+
     init {
         // KMK --> Sequenced, not concurrent. These used to be two independent launches, so
         // the track flow emitted the stale local rows immediately while refreshTrackers()
@@ -267,7 +281,11 @@ class TrackInfoDialogHomeViewModel(
         // and then swapped the whole thing for another a moment later. Refreshing first means
         // the first (and only) emission already carries the fetched values.
         // KMK <--
-        viewModelScope.launch {
+        // KMK --> IO, not the main dispatcher: this body refreshes every tracker (network),
+        // reads chapters and sorts them per track. State writes are thread-safe and the
+        // toast helpers hop back to the UI context themselves.
+        viewModelScope.launchIO {
+            // KMK <--
             mutableState.update { it.copy(isLoading = true) }
             try {
                 // INKUMI --> Adopt legacy single-account AniList rows before mapping UI items.
@@ -487,7 +505,11 @@ class TrackInfoDialogHomeViewModel(
 
     private suspend fun List<Track>.mapToTrackItem(): List<TrackItem> {
         val loggedInTrackers = trackerManager.loggedInTrackers()
-        val source = sourceManager.getOrStub(sourceId)
+        val sources = trackingSources()
+        // INKUMI --> index the tracks once instead of scanning the list per service/account
+        val byAccount = associateBy { it.trackerId to it.accountId }
+        val byTracker = groupBy { it.trackerId }
+        // INKUMI <--
         return loggedInTrackers
             // Map to TrackItem (INKUMI: expand multi-account AniList into one item per account)
             .flatMap { service ->
@@ -496,29 +518,22 @@ class TrackInfoDialogHomeViewModel(
                     if (accounts.isNotEmpty()) {
                         accounts.map { account ->
                             TrackItem(
-                                track = find { it.trackerId == service.id && it.accountId == account.id },
+                                track = byAccount[service.id to account.id],
                                 tracker = service,
                                 accountId = account.id,
                                 accountLabel = account.displayName,
                             )
                         }
                     } else {
-                        listOf(TrackItem(find { it.trackerId == service.id }, service))
+                        listOf(TrackItem(byTracker[service.id]?.firstOrNull(), service))
                     }
                 } else {
-                    listOf(TrackItem(find { it.trackerId == service.id }, service))
+                    listOf(TrackItem(byTracker[service.id]?.firstOrNull(), service))
                 }
             }
             // Show only if the service supports this manga's source
             // KMK -->
-            .let { trackers ->
-                val sources = if (source is MergedSource) {
-                    sourceManager.getMergedSources(mangaId)
-                } else {
-                    listOf(source)
-                }
-                trackers.filter { (it.tracker as? EnhancedTracker)?.accept(sources) ?: true }
-            }
+            .filter { (it.tracker as? EnhancedTracker)?.accept(sources) ?: true }
         // KMK <--
     }
 

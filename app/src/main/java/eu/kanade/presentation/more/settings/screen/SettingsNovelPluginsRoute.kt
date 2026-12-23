@@ -29,6 +29,7 @@ import androidx.compose.ui.platform.LocalUriHandler
 import androidx.navigation3.runtime.NavKey
 import eu.kanade.presentation.more.settings.Preference
 import eu.kanade.tachiyomi.data.novel.NovelPlugin
+import eu.kanade.tachiyomi.util.system.toast
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -102,7 +103,7 @@ data object SettingsNovelPluginsRoute : NavKey, SearchableRoute {
                     }
                 }
                 failure?.let {
-                    Toast.makeText(context, it.message ?: "Import failed", Toast.LENGTH_LONG).show()
+                    context.toast(it.message ?: "Import failed", Toast.LENGTH_LONG)
                 }
             }
         }

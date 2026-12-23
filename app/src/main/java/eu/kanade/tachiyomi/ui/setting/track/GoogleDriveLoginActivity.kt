@@ -4,6 +4,7 @@ import android.net.Uri
 import android.widget.Toast
 import androidx.lifecycle.lifecycleScope
 import eu.kanade.tachiyomi.data.sync.service.GoogleDriveService
+import eu.kanade.tachiyomi.util.system.toast
 import mihon.app.di.appGraph
 import tachiyomi.core.common.i18n.stringResource
 import tachiyomi.core.common.util.lang.launchIO
@@ -20,30 +21,24 @@ class GoogleDriveLoginActivity : BaseOAuthLoginActivity() {
                     code,
                     this@GoogleDriveLoginActivity,
                     onSuccess = {
-                        Toast.makeText(
-                            this@GoogleDriveLoginActivity,
-                            stringResource(SYMR.strings.google_drive_login_success),
-                            Toast.LENGTH_LONG,
-                        ).show()
+                        this@GoogleDriveLoginActivity.toast(SYMR.strings.google_drive_login_success, Toast.LENGTH_LONG)
 
                         returnToSettings()
                     },
                     onFailure = { error ->
-                        Toast.makeText(
-                            this@GoogleDriveLoginActivity,
+                        this@GoogleDriveLoginActivity.toast(
                             stringResource(SYMR.strings.google_drive_login_failed, error),
                             Toast.LENGTH_LONG,
-                        ).show()
+                        )
                         returnToSettings()
                     },
                 )
             }
         } else if (error != null) {
-            Toast.makeText(
-                this@GoogleDriveLoginActivity,
+            this@GoogleDriveLoginActivity.toast(
                 stringResource(SYMR.strings.google_drive_login_failed, error),
                 Toast.LENGTH_LONG,
-            ).show()
+            )
 
             returnToSettings()
         } else {

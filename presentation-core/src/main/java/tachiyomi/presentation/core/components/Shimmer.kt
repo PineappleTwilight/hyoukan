@@ -6,7 +6,6 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -23,10 +22,10 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -38,7 +37,9 @@ fun Modifier.shimmer(
     highlightColor: Color = Color.Unspecified,
 ): Modifier = composed {
     val transition = rememberInfiniteTransition(label = "shimmer")
-    val translate by transition.animateFloat(
+    // KMK --> read in the draw phase below: reading the animated value here recomposed this
+    // block on every animation frame.
+    val translate = transition.animateFloat(
         initialValue = 0f,
         targetValue = 1000f,
         animationSpec = infiniteRepeatable(
@@ -47,6 +48,7 @@ fun Modifier.shimmer(
         ),
         label = "shimmerTranslate",
     )
+    // KMK <--
     val resolvedBase = if (baseColor == Color.Unspecified) {
         MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f)
     } else {
@@ -57,12 +59,20 @@ fun Modifier.shimmer(
     } else {
         highlightColor
     }
-    val brush = Brush.linearGradient(
-        colors = listOf(resolvedBase, resolvedHighlight, resolvedBase),
-        start = Offset(translate - 500f, 0f),
-        end = Offset(translate, 0f),
-    )
-    background(brush)
+    val colors = listOf(resolvedBase, resolvedHighlight, resolvedBase)
+    // KMK --> draw instead of background(): only the draw phase re-runs per frame, no
+    // recomposition and no per-frame Brush while the value is unchanged.
+    drawBehind {
+        val x = translate.value
+        drawRect(
+            brush = Brush.linearGradient(
+                colors = colors,
+                start = Offset(x - 500f, 0f),
+                end = Offset(x, 0f),
+            ),
+        )
+    }
+    // KMK <--
 }
 
 @Composable

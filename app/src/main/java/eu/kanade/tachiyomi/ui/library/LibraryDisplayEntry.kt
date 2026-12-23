@@ -31,6 +31,8 @@ sealed interface LibraryDisplayEntry {
     ) : LibraryDisplayEntry {
         override val key: String = "series_$seriesId"
         val memberCount: Int get() = members.size
-        val memberIds: List<Long> get() = members.map { it.id }
+        // KMK --> derived once per entry; the grids read it twice per composition
+        val memberIds: List<Long> by lazy { members.map { it.id } }
+        // KMK <--
     }
 }

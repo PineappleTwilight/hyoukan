@@ -15,6 +15,7 @@ import mihon.app.di.globalAppGraph
 import tachiyomi.core.common.i18n.stringResource
 import tachiyomi.core.common.util.lang.withUIContext
 import tachiyomi.domain.category.interactor.SyncCategoriesWithTrackStatus
+import tachiyomi.domain.chapter.interactor.GetChaptersByMangaId
 import tachiyomi.domain.track.interactor.GetTracks
 import tachiyomi.domain.track.interactor.InsertTrack
 import tachiyomi.domain.track.model.Track
@@ -27,6 +28,7 @@ class RefreshTracks(
     private val insertTrack: InsertTrack,
     private val syncChapterProgressWithTrack: SyncChapterProgressWithTrack,
     // KMK -->
+    private val getChaptersByMangaId: GetChaptersByMangaId,
     private val syncCategoriesWithTrackStatus: SyncCategoriesWithTrackStatus,
     // KMK <--
 ) {
@@ -113,43 +115,50 @@ class RefreshTracks(
     ): List<RefreshFailure> {
         trackerManager.aniList.adoptLegacyTracksIfNeeded()
         return supervisorScope {
-            return@supervisorScope getTracks.await(mangaId)
+            val pending = getTracks.await(mangaId)
                 .map { it to trackerManager.get(it.trackerId) }
                 .filter { (track, service) -> service?.isAccountLoggedIn(track.accountId) == true }
-                .map { (track, service) ->
-                    async {
-                        return@async try {
-                            val updatedTrack = service!!.refresh(track.toDbTrack()).toDomainTrack()
-                                ?: return@async RefreshFailure(
-                                    service,
-                                    track.accountId,
-                                    IllegalStateException("Failed to convert track data"),
-                                )
-                            insertTrack.await(updatedTrack)
-                            // KMK -->
-                            syncCategories(track, updatedTrack)
+            if (pending.isEmpty()) {
+                return@supervisorScope emptyList()
+            }
+            // KMK --> every track below syncs against the same chapter list, so fetch it once
+            // here instead of once per track inside SyncChapterProgressWithTrack.
+            val chapters = getChaptersByMangaId.await(mangaId)
+            // KMK <--
+            pending.map { (track, service) ->
+                async {
+                    return@async try {
+                        val updatedTrack = service!!.refresh(track.toDbTrack()).toDomainTrack()
+                            ?: return@async RefreshFailure(
+                                service,
+                                track.accountId,
+                                IllegalStateException("Failed to convert track data"),
+                            )
+                        insertTrack.await(updatedTrack)
+                        // KMK -->
+                        syncCategories(track, updatedTrack)
+                        // KMK <--
+                        // KMK -->
+                        if (!enhancedTrackersOnly) {
+                            syncChapterProgressWithTrack.sync(mangaId, updatedTrack, service, chapters)
+                        } else {
                             // KMK <--
-                            // KMK -->
-                            if (!enhancedTrackersOnly) {
-                                syncChapterProgressWithTrack.sync(mangaId, updatedTrack, service)
-                            } else {
-                                // KMK <--
-                                syncChapterProgressWithTrack.await(mangaId, updatedTrack, service)
-                            }
-                                // KMK -->
-                                ?.let {
-                                    val context = globalAppGraph.context
-                                    withUIContext {
-                                        context.toast(context.stringResource(KMR.strings.sync_progress_from_trackers_up_to_chapter, it))
-                                    }
-                                }
-                            // KMK <--
-                            null
-                        } catch (e: Throwable) {
-                            RefreshFailure(service, track.accountId, e)
+                            syncChapterProgressWithTrack.await(mangaId, updatedTrack, service, chapters)
                         }
+                            // KMK -->
+                            ?.let {
+                                val context = globalAppGraph.context
+                                withUIContext {
+                                    context.toast(context.stringResource(KMR.strings.sync_progress_from_trackers_up_to_chapter, it))
+                                }
+                            }
+                        // KMK <--
+                        null
+                    } catch (e: Throwable) {
+                        RefreshFailure(service, track.accountId, e)
                     }
                 }
+            }
                 .awaitAll()
                 .filterNotNull()
         }

@@ -61,6 +61,10 @@ class TrackerManager {
     val trackers: List<Tracker> =
         listOf(myAnimeList, aniList, kitsu, shikimori, bangumi, komga, mangaUpdates, kavita, suwayomi, hikka, mangaBaka, animePlanet, comicK)
 
+    // KMK --> id lookups run per track and per library group, so keep them O(1)
+    private val trackersById = trackers.associateBy { it.id }
+    // KMK <--
+
     init {
         val ids = trackers.map { it.id }
         check(ids.size == ids.toSet().size) { "Duplicate tracker IDs detected: $ids" }
@@ -110,7 +114,7 @@ class TrackerManager {
         }
     }
 
-    fun get(id: Long) = trackers.find { it.id == id }
+    fun get(id: Long) = trackersById[id]
 
     fun getAll(ids: Set<Long>) = trackers.filter { it.id in ids }
 }

@@ -1,6 +1,5 @@
 package eu.kanade.presentation.more.settings.screen
 
-import android.widget.Toast
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.getValue
@@ -11,6 +10,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.navigation3.runtime.NavKey
 import dev.icerock.moko.resources.StringResource
 import eu.kanade.presentation.more.settings.Preference
+import eu.kanade.tachiyomi.util.system.toast
 import exh.yakuyomi.LocalLlmModel
 import exh.yakuyomi.LocalLlmSamplingConfig
 import kotlinx.collections.immutable.toPersistentList
@@ -155,7 +155,7 @@ data class SettingsYakuyomiLlmAdvancedRoute(
                         onClick = {
                             manager.resetSampling(model.id)
                             cfg = defaults
-                            Toast.makeText(context, "Sampling reset to defaults", Toast.LENGTH_SHORT).show()
+                            context.toast("Sampling reset to defaults")
                         },
                     ),
                 ).toPersistentList(),

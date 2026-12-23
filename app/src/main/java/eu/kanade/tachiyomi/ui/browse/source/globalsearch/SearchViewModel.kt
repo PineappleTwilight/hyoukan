@@ -409,10 +409,14 @@ abstract class SearchViewModel(
         // KMK <--
         val dialog: Dialog? = null,
     ) {
-        val progress: Int = items.count { it.value !is SearchItemResult.Loading }
-        val total: Int = items.size
-        val filteredItems = items.filter { (_, result) -> result.isVisible(onlyShowHasResults) }
-            .toImmutableMap()
+        val progress: Int by lazy { items.count { it.value !is SearchItemResult.Loading } }
+        val total: Int get() = items.size
+        val filteredItems by lazy {
+            items.filter { (_, result) -> result.isVisible(onlyShowHasResults) }
+                .toImmutableMap()
+        }
+        // KMK --> computed once per immutable State instance instead of on every
+        // recomposition (this screen recomposes on every source result)
     }
 
     sealed interface Dialog {

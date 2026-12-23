@@ -173,13 +173,21 @@ android {
 
     packaging {
         dex {
-            useLegacyPackaging = false
+            // KMK --> Compressed on purpose: dex and native libs dominate the distributed
+            // APK, and compression roughly halves it (measured on the arm64 preview:
+            // dex 33.8 MB -> 13.0 MB; native libs 51.6 MB -> 20.5 MB nomtl,
+            // 103.1 MB -> 37.5 MB MTL). The installer extracts them again, so this trades
+            // download size for install-time extraction.
+            useLegacyPackaging = true
+            // KMK <--
         }
         jniLibs {
-            // New ApkCreator (incremental) is significantly faster and does not hang.
-            // DuplicateFileException is already handled via excludes/pickFirsts; legacy
-            // packaging is not needed and disables incremental, causing the 42m hang.
-            useLegacyPackaging = false
+            // KMK --> Legacy packaging is what makes the native libs compressible at all.
+            // The old 42m package hang came from the universal APK path; with per-ABI splits
+            // (and the packaging workaround in gradle.properties) both assemblePreview and
+            // the bsan debug sweep package in minutes. Duplicates are still handled below.
+            useLegacyPackaging = true
+            // KMK <--
             keepDebugSymbols += listOf(
                 "libandroidx.graphics.path",
                 "libarchive-jni",
@@ -194,6 +202,12 @@ android {
             excludes += setOf(
                 "kotlin-tooling-metadata.json",
                 "LICENSE.txt",
+                // KMK --> build metadata nothing reads at runtime: maven poms,
+                // GraalVM native-image configs, and Kotlin module metadata
+                "META-INF/maven/**",
+                "META-INF/native-image/**",
+                "**/*.kotlin_module",
+                // KMK <--
                 "META-INF/**/*.properties",
                 "META-INF/**/LICENSE.txt",
                 "META-INF/*.properties",

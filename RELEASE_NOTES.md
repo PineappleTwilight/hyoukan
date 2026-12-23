@@ -16,6 +16,10 @@ files moved. See .github/scripts/release_notes.py.
 - EPUB text documents encoded as UTF-16 (or UTF-32) now decode correctly instead of showing mojibake, and a book whose only "encryption" is an obfuscated font is no longer refused as DRM.
 - Books now start with their own styling and their own embedded fonts: the reader respects the publisher's stylesheet and font by default (the font picker offers "Book's font"), and every reader override is still one setting away.
 - In-book search now matches what the page actually shows for text with HTML entities, and turning images off removes every image reference - including `<picture>` sources and SVG plates - instead of only `<img>` tags.
+- The tracker sheet now shows at a glance what is tracked: an applied tracker has a green ring, and one you can still add carries a "+" badge.
+- Toasts are drawn by the app itself now - rounded cards that slide and scale into place - instead of the platform's square toast.
+- Less repeated work when the library or a chapter list redraws: per-category lists are cached between redraws, and per-row progress updates only redraw the row they belong to.
+- The APK is roughly half its previous size: dex and native libraries ship compressed (arm64 nomtl 98.8 MB → 46.9 MB, arm64 MTL 151.9 MB → 64.7 MB). The installer extracts them once on install.
 
 ### Fix
 - EPUB embedded fonts that publishers obfuscated now render, instead of being silently discarded - the reader undoes both the IDPF and Adobe obfuscation.

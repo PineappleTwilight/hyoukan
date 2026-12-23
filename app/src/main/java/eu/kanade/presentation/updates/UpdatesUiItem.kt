@@ -92,6 +92,7 @@ internal fun LazyListScope.updatesLastUpdatedItem(
 internal fun LazyListScope.updatesUiItems(
     uiModels: List<UpdatesUiModel>,
     // KMK -->
+    liveUpdateItems: Map<Long, UpdatesItem>,
     expandedState: Set<String>,
     collapseToggle: (key: String) -> Unit,
     usePanoramaCover: Boolean,
@@ -137,7 +138,9 @@ internal fun LazyListScope.updatesUiItems(
                 // KMK <--
             }
             is UpdatesUiModel.Item -> {
-                val updatesItem = item.item
+                // KMK --> the regrouped model only supplies the structure; download state and
+                // selection come from the live list so a progress tick never forces a regroup.
+                val updatesItem = liveUpdateItems[item.item.update.chapterId] ?: item.item
                 // KMK -->
                 val isLeader = item is UpdatesUiModel.Leader
                 val isExpanded = expandedState.contains(updatesItem.update.groupByDateAndManga())

@@ -113,7 +113,17 @@ fun UpdateScreen(
                 val scope = rememberCoroutineScope()
                 var isRefreshing by remember { mutableStateOf(false) }
                 // KMK -->
-                val uiModels = remember(state.items) { state.getUiModel() }
+                // Regroup only when the list's structure changes. A download tick replaces one
+                // item's providers; the rows read download state and selection from the live
+                // items map instead of the regrouped model, so that tick no longer pays for a
+                // full groupBy/distinctBy over the updates list.
+                val updatesStructure = remember(state.items) {
+                    state.items.map { Triple(it.update.chapterId, it.update.mangaId, it.update.dateFetch) }
+                }
+                val uiModels = remember(updatesStructure) { state.getUiModel() }
+                val liveUpdateItems = remember(state.items) {
+                    state.items.associateBy { it.update.chapterId }
+                }
                 // KMK <--
 
                 PullRefresh(
@@ -139,6 +149,7 @@ fun UpdateScreen(
                         updatesUiItems(
                             // KMK -->
                             uiModels = uiModels,
+                            liveUpdateItems = liveUpdateItems,
                             expandedState = state.expandedState,
                             collapseToggle = collapseToggle,
                             usePanoramaCover = usePanoramaCover,

@@ -15,6 +15,7 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.flow.sample
 import logcat.LogPriority
 import mihon.app.di.globalAppGraph
 import tachiyomi.core.common.util.lang.launchIO
@@ -130,7 +131,11 @@ internal class MangaDetailsPipeline(
             .combine(libraryPreferences.smartScanlatorMerge().changes()) { state, _ -> state }
             // Re-emit whenever MTL status changes so the chapter list reflects live translation
             // progress (and lets it surface "downloaded chapter" status without reopening the screen).
-            .combine(globalAppGraph.mtlStatus.chapters) { state, _ -> state }
+            // KMK --> sampled: the status map changes on every translated page, and each
+            // emission re-maps the whole chapter list. Four updates a second keep the progress
+            // indicator live at a fraction of the cost.
+            .combine(globalAppGraph.mtlStatus.chapters.sample(250)) { state, _ -> state }
+        // KMK <--
         // KMK <--
     }
 

@@ -93,6 +93,13 @@ class TrackPreferences(
 
     private val preferredMapLock = Any()
     private val preferredMapJson = Json { ignoreUnknownKeys = true }
+    // KMK --> last decoded map per key. Every lookup used to re-parse the whole stored JSON
+    // (up to 5000 entries) under the lock; writes invalidate the matching entry.
+    private var cachedPreferredMangaRaw: String? = null
+    private var cachedPreferredMangaMap: Map<Long, Long> = emptyMap()
+    private var cachedPreferredCategoryRaw: String? = null
+    private var cachedPreferredCategoryMap: Map<Long, Long> = emptyMap()
+    // KMK <--
     private companion object {
         const val PREFERRED_MAP_MAX_ENTRIES = 5000
         const val PREFERRED_MAP_MAX_RAW_LENGTH = 100_000
@@ -139,16 +146,38 @@ class TrackPreferences(
         }
     }
 
+    // KMK --> both helpers run under preferredMapLock
+    private fun preferredMangaMap(): Map<Long, Long> {
+        val raw = preferredTrackerForManga().get()
+        if (raw == cachedPreferredMangaRaw) return cachedPreferredMangaMap
+        val decoded = try {
+            decodePreferredMap(raw)
+        } catch (_: Exception) {
+            mutableMapOf()
+        }
+        cachedPreferredMangaRaw = raw
+        cachedPreferredMangaMap = decoded
+        return decoded
+    }
+
+    private fun preferredCategoryMap(): Map<Long, Long> {
+        val raw = preferredTrackerForCategory().get()
+        if (raw == cachedPreferredCategoryRaw) return cachedPreferredCategoryMap
+        val decoded = try {
+            decodePreferredMap(raw)
+        } catch (_: Exception) {
+            mutableMapOf()
+        }
+        cachedPreferredCategoryRaw = raw
+        cachedPreferredCategoryMap = decoded
+        return decoded
+    }
+    // KMK <--
+
     fun getPreferredTrackerForManga(mangaId: Long): Long? {
         if (mangaId <= 0L) return null
         synchronized(preferredMapLock) {
-            val raw = preferredTrackerForManga().get()
-            if (raw.isBlank()) return null
-            return try {
-                decodePreferredMap(raw)[mangaId]
-            } catch (_: Exception) {
-                null
-            }
+            return preferredMangaMap()[mangaId]
         }
     }
 
@@ -168,19 +197,14 @@ class TrackPreferences(
                 map.entries.take(toRemove).forEach { map.remove(it.key) }
             }
             preferredTrackerForManga().set(encodePreferredMap(map))
+            cachedPreferredMangaRaw = null
         }
     }
 
     fun getPreferredTrackerForCategory(categoryId: Long): Long? {
         if (categoryId <= 0L) return null
         synchronized(preferredMapLock) {
-            val raw = preferredTrackerForCategory().get()
-            if (raw.isBlank()) return null
-            return try {
-                decodePreferredMap(raw)[categoryId]
-            } catch (_: Exception) {
-                null
-            }
+            return preferredCategoryMap()[categoryId]
         }
     }
 
@@ -200,6 +224,7 @@ class TrackPreferences(
                 map.entries.take(toRemove).forEach { map.remove(it.key) }
             }
             preferredTrackerForCategory().set(encodePreferredMap(map))
+            cachedPreferredCategoryRaw = null
         }
     }
     // KMK <--

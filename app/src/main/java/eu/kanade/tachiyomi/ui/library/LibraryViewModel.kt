@@ -57,6 +57,7 @@ import kotlinx.collections.immutable.toImmutableSet
 import kotlinx.coroutines.DelicateCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.conflate
@@ -69,6 +70,7 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.flow.updateAndGet
 import logcat.LogPriority
@@ -220,6 +222,14 @@ class LibraryViewModel(
     private var recommendationSearchJob: Job? = null
     // SY <--
 
+    // KMK --> one upstream for the three consumers (data pipeline, active-filter check,
+    // favorites mapping): each call used to build 16 more preference collectors. Declared
+    // before init so the pipelines below can read the initialized delegate.
+    private val libraryItemPreferencesFlow by lazy {
+        getLibraryItemPreferencesFlow().shareIn(viewModelScope, SharingStarted.Eagerly, replay = 1)
+    }
+    // KMK <--
+
     init {
         mutableState.update { state ->
             state.copy(activeCategoryIndex = libraryPreferences.lastUsedCategory().get())
@@ -273,7 +283,7 @@ class LibraryViewModel(
                     ::Triple,
                 ),
                 // KMK <--
-                getLibraryItemPreferencesFlow(),
+                libraryItemPreferencesFlow,
             ) { (searchPair, categories, favorites), (tracksMap, trackingFilters, trackedOverall), (includedCategories, excludedCategories, categorySortMode), itemPreferences ->
                 // KMK --> The transform only hands the inputs to the collector; the actual
                 // filtering happens inside collectLatest below, where a batching storm can
@@ -536,7 +546,7 @@ class LibraryViewModel(
             .launchIn(viewModelScope)
 
         combine(
-            getLibraryItemPreferencesFlow(),
+            libraryItemPreferencesFlow,
             getTrackingFiltersFlow(),
             libraryPreferences.filterTrackingOverall().changes(),
         ) { prefs, trackFilters, trackedOverall ->
@@ -712,7 +722,7 @@ class LibraryViewModel(
     private fun getFavoritesFlow(): Flow<List<LibraryItem>> {
         return combine(
             getLibraryManga.subscribe(),
-            getLibraryItemPreferencesFlow(),
+            libraryItemPreferencesFlow,
             downloadCache.changes,
             // The library emits straight from the database, well before ExtensionManager has
             // finished scanning the installed APKs. Waiting for that scan held the whole library
@@ -945,13 +955,26 @@ class LibraryViewModel(
         }
     }
 
+    // KMK -->
+    // One state per preference. asState registers a preference collector on the given scope,
+    // and the call sites re-invoke these getters on every recomposition, so building a new one
+    // each time accumulated collectors for the whole screen lifetime. The preference is global,
+    // not per pager page.
+    private val displayModeState by lazy { libraryPreferences.displayMode().asState(viewModelScope) }
+    private val portraitColumnsState by lazy { libraryPreferences.portraitColumns().asState(viewModelScope) }
+    private val landscapeColumnsState by lazy { libraryPreferences.landscapeColumns().asState(viewModelScope) }
+    // KMK <--
+
     fun getDisplayMode(): PreferenceMutableState<LibraryDisplayMode> {
-        return libraryPreferences.displayMode().asState(viewModelScope)
+        // KMK -->
+        return displayModeState
+        // KMK <--
     }
 
     fun getColumnsForOrientation(isLandscape: Boolean): PreferenceMutableState<Int> {
-        return (if (isLandscape) libraryPreferences.landscapeColumns() else libraryPreferences.portraitColumns())
-            .asState(viewModelScope)
+        // KMK -->
+        return if (isLandscape) landscapeColumnsState else portraitColumnsState
+        // KMK <--
     }
 
     fun getRandomLibraryItemForCurrentCategory(): LibraryItem? {
@@ -1576,6 +1599,18 @@ class LibraryViewModel(
         val excludedCategories: ImmutableSet<Long> = persistentSetOf(),
         // KMK <--
     ) {
+        // KMK -->
+        // Per-instance memoization for derivations the UI asks for repeatedly: the pager page,
+        // every tab's count and the toolbar all call these on each recomposition. State is
+        // copied on every change, so a fresh instance starts with empty caches and a stale
+        // result can never survive an input change. Confined to the main thread like the rest
+        // of this state.
+        private val itemsForCategoryCache = HashMap<Long, List<LibraryItem>>()
+        private val displayEntriesCache = HashMap<Long, List<LibraryDisplayEntry>>()
+        private val folderViewCache = HashMap<Long, Pair<List<Pair<Category, List<LibraryItem>>>, List<LibraryDisplayEntry>>>()
+        private val sortedSubcategoriesCache = HashMap<Long, List<Category>>()
+        // KMK <--
+
         /**
          * The grouped tabs which is displayed above the library screen.
          * They can be actual [Category], source, or [Track] tabs.
@@ -1726,25 +1761,28 @@ class LibraryViewModel(
         }
 
         fun getItemsForCategory(category: Category): List<LibraryItem> {
-            // KMK --> Synchronous subcategory filter: selectSubcategory updates
-            // activeSubCategoryId immediately, but groupedFavorites recomputes
-            // async in the combine above. Without this the grid renders the full
-            // category tree for a frame before the recomputed direct list arrives.
-            // Filtering the current (sorted) tree list by subcategory membership
-            // preserves sort order, since every list is sorted with the same
-            // comparator after grouping. Once the recompute lands the stored list
-            // is already the direct list and this filter is an identity.
-            val subId = activeSubCategoryId
-            if (subId == null || category.id != activeCategoryId || groupType != LibraryGroup.BY_DEFAULT) {
-                return groupedFavorites[category].orEmpty().fastMapNotNull { libraryData.favoritesById[it] }
+            // KMK --> memoized per State instance (see the caches above)
+            return itemsForCategoryCache.getOrPut(category.id) {
+                // KMK --> Synchronous subcategory filter: selectSubcategory updates
+                // activeSubCategoryId immediately, but groupedFavorites recomputes
+                // async in the combine above. Without this the grid renders the full
+                // category tree for a frame before the recomputed direct list arrives.
+                // Filtering the current (sorted) tree list by subcategory membership
+                // preserves sort order, since every list is sorted with the same
+                // comparator after grouping. Once the recompute lands the stored list
+                // is already the direct list and this filter is an identity.
+                val subId = activeSubCategoryId
+                if (subId == null || category.id != activeCategoryId || groupType != LibraryGroup.BY_DEFAULT) {
+                    return@getOrPut groupedFavorites[category].orEmpty().fastMapNotNull { libraryData.favoritesById[it] }
+                }
+                val allowed = subcategoryMangaMap[subId]
+                    ?: return@getOrPut groupedFavorites[category].orEmpty().fastMapNotNull { libraryData.favoritesById[it] }
+                val allowedSet = allowed.toHashSet()
+                groupedFavorites[category].orEmpty().fastMapNotNull { id ->
+                    libraryData.favoritesById[id]?.takeIf { id in allowedSet }
+                }
+                // KMK <--
             }
-            val allowed = subcategoryMangaMap[subId]
-                ?: return groupedFavorites[category].orEmpty().fastMapNotNull { libraryData.favoritesById[it] }
-            val allowedSet = allowed.toHashSet()
-            return groupedFavorites[category].orEmpty().fastMapNotNull { id ->
-                libraryData.favoritesById[id]?.takeIf { id in allowedSet }
-            }
-            // KMK <--
         }
 
         // KMK -->
@@ -1763,16 +1801,20 @@ class LibraryViewModel(
          * used to keep the stored order.
          */
         fun sortedSubcategories(category: Category): List<Category> {
-            val subcategories = libraryData.categories
-                .filter { it.parentId == category.id && it.name.isNotBlank() }
-            val sortOrder = libraryData.categorySortOrder
-            if (sortOrder != CategorySortOrder.MOST_ITEMS && sortOrder != CategorySortOrder.LEAST_ITEMS) {
-                return subcategories
+            // KMK --> memoized per State instance (see the caches above)
+            return sortedSubcategoriesCache.getOrPut(category.id) {
+                val subcategories = libraryData.categories
+                    .filter { it.parentId == category.id && it.name.isNotBlank() }
+                val sortOrder = libraryData.categorySortOrder
+                if (sortOrder != CategorySortOrder.MOST_ITEMS && sortOrder != CategorySortOrder.LEAST_ITEMS) {
+                    return@getOrPut subcategories
+                }
+                subcategories.sortedForDisplay(
+                    sortOrder,
+                    subcategories.associate { it.id to (subcategoryMangaMap[it.id]?.size ?: 0) },
+                )
             }
-            return subcategories.sortedForDisplay(
-                sortOrder,
-                subcategories.associate { it.id to (subcategoryMangaMap[it.id]?.size ?: 0) },
-            )
+            // KMK <--
         }
 
         /**
@@ -1780,26 +1822,30 @@ class LibraryViewModel(
          * the loose entries (with series folders folded) living directly in the category.
          */
         fun getFolderViewData(category: Category): Pair<List<Pair<Category, List<LibraryItem>>>, List<LibraryDisplayEntry>> {
-            // KMK --> Sorted by the chosen mode, not by the stored order: the folders are
-            // subcategories of the category on screen, and the chips next to this layout were
-            // already following it while the folders were the one list left on manual order.
-            val folders = sortedSubcategories(category)
-                .filterNot(Category::hidden)
-                .mapNotNull { subcategory ->
-                    getItemsForSubcategory(subcategory.id)
-                        .takeIf { items -> items.isNotEmpty() }
-                        ?.let { items -> subcategory to items }
+            // KMK --> memoized per State instance (see the caches above)
+            return folderViewCache.getOrPut(category.id) {
+                // KMK --> Sorted by the chosen mode, not by the stored order: the folders are
+                // subcategories of the category on screen, and the chips next to this layout were
+                // already following it while the folders were the one list left on manual order.
+                val folders = sortedSubcategories(category)
+                    .filterNot(Category::hidden)
+                    .mapNotNull { subcategory ->
+                        getItemsForSubcategory(subcategory.id)
+                            .takeIf { items -> items.isNotEmpty() }
+                            ?.let { items -> subcategory to items }
+                    }
+                val folderIds = folders.mapTo(HashSet()) { it.first.id }
+                val looseRaw = getItemsForCategory(category).filterNot { item ->
+                    item.libraryManga.categories.fastAny { it in folderIds }
                 }
-            val folderIds = folders.mapTo(HashSet()) { it.first.id }
-            val looseRaw = getItemsForCategory(category).filterNot { item ->
-                item.libraryManga.categories.fastAny { it in folderIds }
+                val looseFolded = foldAndBuildEntries(
+                    orderedMangaIds = looseRaw.map { it.id },
+                    category = category,
+                    isSearching = !searchQuery.isNullOrBlank(),
+                )
+                folders to looseFolded
             }
-            val looseFolded = foldAndBuildEntries(
-                orderedMangaIds = looseRaw.map { it.id },
-                category = category,
-                isSearching = !searchQuery.isNullOrBlank(),
-            )
-            return folders to looseFolded
+            // KMK <--
         }
 
         fun getFoldedEntriesForCategory(category: Category): List<SeriesFolderPolicy.FoldedEntry> {
@@ -1812,12 +1858,17 @@ class LibraryViewModel(
         }
 
         fun getDisplayEntriesForCategory(category: Category): List<LibraryDisplayEntry> {
-            val orderedIds = getItemsForCategory(category).map { it.id }
-            return foldAndBuildEntries(
-                orderedMangaIds = orderedIds,
-                category = category,
-                isSearching = !searchQuery.isNullOrBlank(),
-            )
+            // KMK --> memoized per State instance (see the caches above): the pager page, every
+            // tab count and the toolbar all ask for this on each recomposition
+            return displayEntriesCache.getOrPut(category.id) {
+                val orderedIds = getItemsForCategory(category).map { it.id }
+                foldAndBuildEntries(
+                    orderedMangaIds = orderedIds,
+                    category = category,
+                    isSearching = !searchQuery.isNullOrBlank(),
+                )
+            }
+            // KMK <--
         }
 
         private fun foldAndBuildEntries(

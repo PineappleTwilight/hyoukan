@@ -32,20 +32,28 @@ class DelayedTrackingUpdateJob(private val context: Context, workerParams: Worke
         val delayedTrackingStore = globalAppGraph.delayedTrackingStore
 
         withIOContext {
-            delayedTrackingStore.getItems()
-                .mapNotNull {
-                    val track = getTracks.awaitOne(it.trackId)
-                    if (track == null) {
-                        delayedTrackingStore.remove(it.trackId)
-                    }
-                    track?.copy(lastChapterRead = it.lastChapterRead.toDouble())
+            // KMK --> one TrackChapter run per manga: it already updates every track of that
+            // manga, so one queued item per failed track used to repeat the whole pipeline
+            // (network included) k times for the same manga.
+            val pendingByManga = LinkedHashMap<Long, Double>()
+            delayedTrackingStore.getItems().forEach {
+                val track = getTracks.awaitOne(it.trackId)
+                if (track == null) {
+                    delayedTrackingStore.remove(it.trackId)
+                } else {
+                    pendingByManga.merge(
+                        track.mangaId,
+                        it.lastChapterRead.toDouble(),
+                    ) { old, new -> maxOf(old, new) }
                 }
-                .forEach { track ->
-                    logcat(LogPriority.DEBUG) {
-                        "Updating delayed track item: ${track.mangaId}, last chapter read: ${track.lastChapterRead}"
-                    }
-                    trackChapter.await(context, track.mangaId, track.lastChapterRead, setupJobOnFailure = false)
+            }
+            pendingByManga.forEach { (mangaId, lastChapterRead) ->
+                logcat(LogPriority.DEBUG) {
+                    "Updating delayed track item: $mangaId, last chapter read: $lastChapterRead"
                 }
+                trackChapter.await(context, mangaId, lastChapterRead, setupJobOnFailure = false)
+            }
+            // KMK <--
         }
 
         return if (delayedTrackingStore.getItems().isEmpty()) Result.success() else Result.retry()

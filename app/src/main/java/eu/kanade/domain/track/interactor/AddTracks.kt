@@ -85,7 +85,7 @@ class AddTracks(
                 }
             }
 
-            syncChapterProgressWithTrack.await(mangaId, track, tracker)
+            syncChapterProgressWithTrack.await(mangaId, track, tracker, allChapters)
                 // KMK -->
                 ?.let {
                     val context = globalAppGraph.context
@@ -99,37 +99,42 @@ class AddTracks(
 
     suspend fun bindEnhancedTrackers(manga: Manga, source: Source) = withNonCancellableContext {
         withIOContext {
-            trackerManager.loggedInTrackers()
+            val services = trackerManager.loggedInTrackers()
                 .filterIsInstance<EnhancedTracker>()
                 .filter { it.accept(source) }
-                .forEach { service ->
-                    try {
-                        service.match(manga)?.let { track ->
-                            track.manga_id = manga.id
-                            (service as Tracker).bind(track)
-                            insertTrack.await(track.toDomainTrack(idRequired = false)!!)
+            // KMK --> every enhanced tracker below syncs against the same chapter list
+            val chapters = services.takeIf { it.isNotEmpty() }
+                ?.let { getChaptersByMangaId.await(manga.id) }
+            // KMK <--
+            services.forEach { service ->
+                try {
+                    service.match(manga)?.let { track ->
+                        track.manga_id = manga.id
+                        (service as Tracker).bind(track)
+                        insertTrack.await(track.toDomainTrack(idRequired = false)!!)
 
-                            syncChapterProgressWithTrack.await(
-                                manga.id,
-                                track.toDomainTrack(idRequired = false)!!,
-                                service,
-                            )
-                                // KMK -->
-                                ?.let {
-                                    val context = globalAppGraph.context
-                                    withUIContext {
-                                        context.toast(context.stringResource(KMR.strings.sync_progress_from_trackers_up_to_chapter, it))
-                                    }
+                        syncChapterProgressWithTrack.await(
+                            manga.id,
+                            track.toDomainTrack(idRequired = false)!!,
+                            service,
+                            chapters,
+                        )
+                            // KMK -->
+                            ?.let {
+                                val context = globalAppGraph.context
+                                withUIContext {
+                                    context.toast(context.stringResource(KMR.strings.sync_progress_from_trackers_up_to_chapter, it))
                                 }
-                            // KMK <--
-                        }
-                    } catch (e: Exception) {
-                        logcat(
-                            LogPriority.WARN,
-                            e,
-                        ) { "Could not match manga: ${manga.title} with service $service" }
+                            }
+                        // KMK <--
                     }
+                } catch (e: Exception) {
+                    logcat(
+                        LogPriority.WARN,
+                        e,
+                    ) { "Could not match manga: ${manga.title} with service $service" }
                 }
+            }
         }
     }
 }

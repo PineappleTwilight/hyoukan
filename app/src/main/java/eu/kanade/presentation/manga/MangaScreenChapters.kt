@@ -124,17 +124,19 @@ internal fun LazyListScope.sharedChapterItems(
         contentType = { MangaScreenItem.CHAPTER },
     ) { item ->
         val haptic = LocalHapticFeedback.current
-        // KMK --> Live background-upscale progress, keyed as the upscale calls are.
-        val upscaleStatuses by remember {
-            globalAppGraph.upscaleController.status.chapters
-        }.collectAsState()
-        // KMK <--
 
         when (item) {
             is ChapterList.MissingCount -> {
                 MissingChapterCountListItem(count = item.count)
             }
             is ChapterList.Item -> {
+                // KMK --> Live background-upscale progress, scoped to this row: the hub's
+                // whole-map emission used to recompose every visible row for a change at most
+                // one row displays.
+                val upscaleStatus by remember(item.chapter.mangaId, item.chapter.id) {
+                    globalAppGraph.upscaleController.status.chapterFlow(item.chapter.mangaId, item.chapter.id)
+                }.collectAsState(initial = null)
+                // KMK <--
                 MangaChapterListItem(
                     title = if (manga.displayMode == Manga.CHAPTER_DISPLAY_NUMBER) {
                         stringResource(
@@ -212,9 +214,7 @@ internal fun LazyListScope.sharedChapterItems(
                     translationProgress = item.translationProgress,
                     isTranslating = item.isTranslating,
                     isTranslationError = item.isTranslationError,
-                    upscaleProgress = upscaleStatuses[
-                        item.chapter.mangaId to item.chapter.id,
-                    ]?.progressPercent,
+                    upscaleProgress = upscaleStatus?.progressPercent,
                     // KMK <--
                 )
             }

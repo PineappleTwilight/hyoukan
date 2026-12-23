@@ -37,11 +37,6 @@ class LibraryFilterHandler(
         includedCategories: ImmutableSet<Long>,
         excludedCategories: ImmutableSet<Long>,
     ): List<LibraryItem> {
-        val mergedCache = getMergedMangaById.awaitAll(
-            items.filter { isMergedSourceId(it.libraryManga.manga.source) }
-                .map { it.libraryManga.manga.id },
-        )
-
         val downloadedOnly = preferences.globalFilterDownloaded
         val skipOutside = preferences.skipOutsideReleasePeriod
         val filterDownloaded = if (downloadedOnly) TriState.ENABLED_IS else preferences.filterDownloaded
@@ -50,6 +45,17 @@ class LibraryFilterHandler(
         // predicate, allocating two lists of tracker ids for every entry in the library on
         // every filter recomputation.
         val trackerFilter = TrackingFilterSet.of(trackingFilter)
+        // KMK --> the merged lookup only serves the downloaded filter, so skip the query when
+        // that filter is off (the default) instead of paying for it on every pass.
+        val mergedCache = if (filterDownloaded != TriState.DISABLED) {
+            getMergedMangaById.awaitAll(
+                items.filter { isMergedSourceId(it.libraryManga.manga.source) }
+                    .map { it.libraryManga.manga.id },
+            )
+        } else {
+            emptyMap()
+        }
+        // KMK <--
 
         return items.filter { item ->
             if (!applyDownloadedFilter(item, filterDownloaded, mergedCache)) return@filter false

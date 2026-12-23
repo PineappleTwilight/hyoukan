@@ -56,8 +56,12 @@ fun MtlTranslationOverlay(
     if (!controller.isEnabled() || !controller.isPerMangaEnabled(mangaId)) return
 
     val status = remember { globalAppGraph.mtlStatus }
-    val chapters by status.chapters.collectAsState()
-    val chapterStatus = chapters[mangaId to chapterId]
+    // KMK --> only this chapter's status: whole-map emissions from other chapters used to
+    // recompose the overlay on every translated page in the process
+    val chapterStatus by remember(mangaId, chapterId) {
+        status.chapterFlow(mangaId, chapterId)
+    }.collectAsState(initial = status.chapterStatus(mangaId, chapterId))
+    // KMK <--
 
     // The caller's totalPages is -1 until its chapter finishes loading, which would pin this chip to
     // the indeterminate branch forever. The status store's own count is declared by the reader as

@@ -47,7 +47,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.icerock.moko.resources.StringResource
 import eu.kanade.presentation.components.DropdownMenu
+import eu.kanade.presentation.track.components.TrackAddBadge
 import eu.kanade.presentation.track.components.TrackLogoIcon
+import eu.kanade.presentation.track.components.trackedTrackerOutlineColor
 import eu.kanade.tachiyomi.data.track.EnhancedTracker
 import eu.kanade.tachiyomi.data.track.Tracker
 import eu.kanade.tachiyomi.data.track.core.TrackerId
@@ -128,6 +130,9 @@ internal fun TrackInfoItem(
                 TrackLogoIcon(
                     tracker = tracker,
                     onClick = onOpenInBrowser,
+                    // KMK --> this row only exists for an applied tracker
+                    outlineColor = trackedTrackerOutlineColor(),
+                    // KMK <--
                 )
             }
             Column(
@@ -388,8 +393,12 @@ internal fun UnifiedTrackerCard(
     }
     val statusText = displayTrack?.let { displayTracker.getStatus(it.status)?.let { res -> stringResource(res) } }
         ?: stringResource(MR.strings.reading)
-    val supportsScore = displayTrack?.let { displayTracker.getScoreList(it).isNotEmpty() }
-        ?: displayTracker.getScoreList().isNotEmpty()
+    // KMK --> score lists are rebuilt per call; only recompute when the inputs change
+    val supportsScore = remember(displayTrack, displayTracker) {
+        displayTrack?.let { displayTracker.getScoreList(it).isNotEmpty() }
+            ?: displayTracker.getScoreList().isNotEmpty()
+    }
+    // KMK <--
     val supportsReadingDates = displayTracker.supportsReadingDates
     val supportsPrivate = displayTracker.supportsPrivateTracking
     val scoreText = displayTrack
@@ -516,6 +525,10 @@ internal fun UnifiedTrackerCard(
                                         modifier = Modifier.size(12.dp),
                                     )
                                 }
+                            } else if (itemTrack == null) {
+                                // KMK --> not applied to this manga yet: tapping starts the search
+                                TrackAddBadge()
+                                // KMK <--
                             }
                         },
                     ) {
@@ -523,21 +536,31 @@ internal fun UnifiedTrackerCard(
                             horizontalAlignment = Alignment.CenterHorizontally,
                             modifier = Modifier.widthIn(max = 56.dp),
                         ) {
+                            // KMK --> green ring = applied, tinted background = focused;
+                            // unapplied trackers carry a plus badge instead
+                            val appliedOutline = trackedTrackerOutlineColor().takeIf { itemTrack != null }
+                            val tileShape = RoundedCornerShape(12.dp)
                             Box(
                                 modifier = Modifier
-                                    .clip(RoundedCornerShape(12.dp))
+                                    .clip(tileShape)
                                     .then(
-                                        if (isFocused) {
+                                        if (appliedOutline != null) {
                                             Modifier.border(
-                                                width = 2.dp,
-                                                color = MaterialTheme.colorScheme.primary,
-                                                shape = RoundedCornerShape(12.dp),
+                                                width = if (isFocused) 3.dp else 2.dp,
+                                                color = appliedOutline,
+                                                shape = tileShape,
                                             )
                                         } else {
                                             Modifier
                                         },
                                     )
-                                    .background(MaterialTheme.colorScheme.surface)
+                                    .background(
+                                        if (isFocused) {
+                                            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f)
+                                        } else {
+                                            MaterialTheme.colorScheme.surface
+                                        },
+                                    )
                                     .padding(4.dp),
                                 contentAlignment = Alignment.Center,
                             ) {

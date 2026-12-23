@@ -62,6 +62,16 @@ class Anilist(id: Long) : BaseTracker(id, "AniList"), DeletableTracker, TrackerD
     private val sessions = ConcurrentHashMap<String, AccountSession>()
     private val accountsPref = trackPreferences.anilistAccounts()
     private var legacyMigrated = false
+    // KMK --> login-state checks read the accounts constantly; decode once per stored value
+    private var cachedAccountsRaw: String? = null
+    private var cachedAccounts: List<AniListAccount>? = null
+
+    // The adoption UPDATE below runs on every chapter read and matches nothing after the
+    // first pass; remember that it was done. Reset when the stored accounts change. A legacy
+    // row imported later in this process (a backup restore) is adopted on the next start,
+    // and a blank account id still works meanwhile (isAccountLoggedIn falls back to isLoggedIn).
+    @Volatile private var legacyAdoptionDone = false
+    // KMK <--
 
     override val supportsReadingDates: Boolean = true
 
@@ -85,17 +95,36 @@ class Anilist(id: Long) : BaseTracker(id, "AniList"), DeletableTracker, TrackerD
 
     private fun readStoredAccounts(): List<AniListAccount> {
         val raw = accountsPref.get()
-        if (raw.isBlank()) return emptyList()
+        // KMK --> every caller below funnels through here; a repeated read of the same
+        // stored string must not re-parse the JSON
+        cachedAccounts?.let { cached ->
+            if (raw == cachedAccountsRaw) return cached
+        }
+        // KMK <--
+        if (raw.isBlank()) {
+            cachedAccountsRaw = raw
+            cachedAccounts = emptyList()
+            return emptyList()
+        }
         return try {
-            json.decodeFromString<List<AniListAccount>>(raw)
+            json.decodeFromString<List<AniListAccount>>(raw).also { decoded ->
+                cachedAccountsRaw = raw
+                cachedAccounts = decoded
+            }
         } catch (e: Exception) {
             xLogW("Failed to decode AniList accounts", e)
+            cachedAccountsRaw = raw
+            cachedAccounts = emptyList()
             emptyList()
         }
     }
 
     private fun writeStoredAccounts(accounts: List<AniListAccount>) {
-        accountsPref.set(json.encodeToString(accounts))
+        val encoded = json.encodeToString(accounts)
+        accountsPref.set(encoded)
+        cachedAccountsRaw = encoded
+        cachedAccounts = accounts
+        legacyAdoptionDone = false
         val activePrimary = accounts.firstOrNull { it.isDefault && !it.isExpired }
             ?: accounts.firstOrNull { !it.isExpired }
         if (activePrimary != null) {
@@ -250,11 +279,19 @@ class Anilist(id: Long) : BaseTracker(id, "AniList"), DeletableTracker, TrackerD
     }
 
     suspend fun adoptLegacyTracksIfNeeded() {
+        // KMK --> after the first successful pass this UPDATE matches nothing; skip it.
+        if (legacyAdoptionDone) return
+        // KMK <--
         val primaryId = defaultAccountId()
         if (primaryId.isBlank()) return
         runCatching {
             globalAppGraph.trackRepository.assignDefaultAccountForTracker(id, primaryId)
         }
+            // KMK --> mark done only while the account it adopted onto is still the primary
+            .onSuccess {
+                if (primaryId == defaultAccountId()) legacyAdoptionDone = true
+            }
+        // KMK <--
     }
     // INKUMI <--
 
@@ -523,6 +560,8 @@ class Anilist(id: Long) : BaseTracker(id, "AniList"), DeletableTracker, TrackerD
             sessions.values.forEach { it.interceptor.setAuth(null, persist = false) }
             sessions.clear()
             accountsPref.delete()
+            cachedAccountsRaw = null
+            cachedAccounts = emptyList()
             super.logout()
             trackPreferences.trackToken(this).delete()
         }

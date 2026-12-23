@@ -27,6 +27,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
@@ -123,13 +124,19 @@ private fun <T> WheelPicker(
         onSelectionChanged(it)
     }
 
-    LaunchedEffect(lazyListState, onSelectionChanged) {
+    // KMK --> callers recreate their callback on every recomposition (the selection they
+    // report is hoisted state). Keying the effect below on it restarted the scroll observer
+    // each time; the latest callback is read through the state instead.
+    val currentOnSelectionChanged by rememberUpdatedState(onSelectionChanged)
+    // KMK <--
+    LaunchedEffect(lazyListState) {
         snapshotFlow { lazyListState.firstVisibleItemScrollOffset }
             .map { calculateSnappedItemIndex(lazyListState) }
             .distinctUntilChanged()
             .collectLatest {
                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                internalOnSelectionChanged(it)
+                internalIndex = it
+                currentOnSelectionChanged(it)
             }
     }
 

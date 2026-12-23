@@ -7,7 +7,6 @@ import android.text.Editable
 import android.text.InputType
 import android.text.TextWatcher
 import android.widget.Button
-import android.widget.Toast
 import androidx.preference.EditTextPreference
 import androidx.preference.MultiSelectListPreference
 import androidx.preference.Preference
@@ -39,6 +38,7 @@ import eu.kanade.tachiyomi.source.text.TextSearchHit
 import eu.kanade.tachiyomi.source.text.TextSearchSource
 import eu.kanade.tachiyomi.source.text.TextTocSource
 import eu.kanade.tachiyomi.source.text.TocEntry
+import eu.kanade.tachiyomi.util.system.toast
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -491,7 +491,7 @@ class Komga(
             setOnPreferenceChangeListener { _, value ->
                 val text = value as? String ?: return@setOnPreferenceChangeListener false
                 val valid = text.isBlank() || KomgaChapterNameTemplate.isRenderable(text)
-                if (!valid) Toast.makeText(context, "Unknown placeholder in the format", Toast.LENGTH_SHORT).show()
+                if (!valid) context.toast("Unknown placeholder in the format")
                 valid
             }
             screen.addPreference(this)
@@ -512,7 +512,7 @@ class Komga(
             setOnPreferenceChangeListener { _, value ->
                 val text = value as? String ?: return@setOnPreferenceChangeListener false
                 val valid = text.isBlank() || text.length == 1
-                if (!valid) Toast.makeText(context, "Only one character", Toast.LENGTH_SHORT).show()
+                if (!valid) context.toast("Only one character")
                 valid
             }
             screen.addPreference(this)
@@ -550,7 +550,7 @@ class Komga(
 
         fun load() {
             if (baseUrlValue.isBlank()) {
-                Toast.makeText(screen.context, "Set the server address first", Toast.LENGTH_SHORT).show()
+                screen.context.toast("Set the server address first")
                 return
             }
             val hadCache = selection.entryValues.isNotEmpty()
@@ -562,7 +562,7 @@ class Komga(
                 if (result == null) {
                     selection.isEnabled = hadCache
                     selection.summary = if (hadCache) librarySummary(libraries, prefs().defaultLibraries()) else "Could not load libraries"
-                    Toast.makeText(screen.context, "Could not load libraries", Toast.LENGTH_SHORT).show()
+                    screen.context.toast("Could not load libraries")
                 } else {
                     selection.entries = result.map { it.name }.toTypedArray()
                     selection.entryValues = result.map { it.id }.toTypedArray()

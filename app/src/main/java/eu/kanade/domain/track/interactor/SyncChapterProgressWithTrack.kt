@@ -8,6 +8,7 @@ import logcat.LogPriority
 import tachiyomi.core.common.util.system.logcat
 import tachiyomi.domain.chapter.interactor.GetChaptersByMangaId
 import tachiyomi.domain.chapter.interactor.UpdateChapter
+import tachiyomi.domain.chapter.model.Chapter
 import tachiyomi.domain.chapter.model.toChapterUpdate
 import tachiyomi.domain.track.interactor.InsertTrack
 import tachiyomi.domain.track.model.Track
@@ -26,12 +27,15 @@ class SyncChapterProgressWithTrack(
         mangaId: Long,
         remoteTrack: Track,
         tracker: Tracker,
+        // KMK --> callers syncing several tracks of one manga fetch the chapter list once
+        chapters: List<Chapter>? = null,
+        // KMK <--
     ): Int? {
         if (tracker !is EnhancedTracker) {
             return null
         }
         // KMK -->
-        return sync(mangaId, remoteTrack, tracker)
+        return sync(mangaId, remoteTrack, tracker, chapters)
     }
 
     /**
@@ -41,16 +45,19 @@ class SyncChapterProgressWithTrack(
         mangaId: Long,
         remoteTrack: Track,
         tracker: Tracker,
+        // Pre-fetched chapter list when the caller syncs several tracks of one manga.
+        chapters: List<Chapter>? = null,
     ): Int? {
         // KMK <--
         // Current chapters in database, sort by source's order because database's order is a mess
-        val dbChapters = getChaptersByMangaId.await(mangaId)
-            // KMK -->
-            .sortedByDescending { it.sourceOrder }
-            // KMK <--
+        // KMK --> filter first: both sorts below only ever look at recognized chapters
+        val recognizedChapters = (chapters ?: getChaptersByMangaId.await(mangaId))
             .filter { it.isRecognizedNumber }
+        val dbChapters = recognizedChapters
+            .sortedByDescending { it.sourceOrder }
+        // KMK <--
 
-        val sortedChapters = dbChapters
+        val sortedChapters = recognizedChapters
             .sortedBy { it.chapterNumber }
 
         // KMK -->

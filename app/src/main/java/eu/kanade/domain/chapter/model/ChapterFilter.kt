@@ -73,5 +73,10 @@ fun List<ChapterList.Item>.applyFilters(
         }
         // KMK <--
         .filter { applyFilter(downloadedFilter) { it.isDownloaded || isLocalManga } }
-        .sortedWith { (chapter1), (chapter2) -> getChapterSort(manga).invoke(chapter1, chapter2) }
+        // KMK --> resolve the comparator once, not once per comparison
+        .let { chapters ->
+            val chapterSort = getChapterSort(manga)
+            chapters.sortedWith { (chapter1), (chapter2) -> chapterSort(chapter1, chapter2) }
+        }
+    // KMK <--
 }

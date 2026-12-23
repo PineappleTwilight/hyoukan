@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -27,6 +28,7 @@ import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.compose.ui.unit.dp
 import eu.kanade.presentation.theme.TachiyomiPreviewTheme
+import eu.kanade.presentation.track.components.TrackAddBadge
 import eu.kanade.presentation.track.components.TrackLogoIcon
 import eu.kanade.tachiyomi.data.track.EnhancedTracker
 import eu.kanade.tachiyomi.ui.manga.track.TrackItem
@@ -79,9 +81,11 @@ fun TrackInfoDialogHome(
             // KMK <--
         ) {
             // KMK -->
-            val scoredTracks = trackItems
-                .mapNotNull { item -> item.track?.let { item.tracker to it } }
-                .filter { it.second.score != 0.0 }
+            val scoredTracks = remember(trackItems) {
+                trackItems
+                    .mapNotNull { item -> item.track?.let { item.tracker to it } }
+                    .filter { it.second.score != 0.0 }
+            }
             val trackedItems = remember(trackItems) { trackItems.filter { it.track != null } }
             val domainTracks = remember(trackItems) { trackItems.mapNotNull { it.track } }
             val mismatchKeys = remember(domainTracks) {
@@ -146,7 +150,11 @@ fun TrackInfoDialogHome(
                     if (item.track != null) {
                         val itemKey = item.tracker.id to item.accountId
                         val isMismatched = itemKey in mismatchKeys
-                        val supportsScoring = item.tracker.getScoreList(item.track).isNotEmpty()
+                        // KMK --> score lists are rebuilt per call; only recompute when the inputs change
+                        val supportsScoring = remember(item.track, item.tracker) {
+                            item.tracker.getScoreList(item.track).isNotEmpty()
+                        }
+                        // KMK <--
                         val supportsReadingDates = item.tracker.supportsReadingDates
                         val supportsPrivate = item.tracker.supportsPrivateTracking
                         TrackInfoItem(
@@ -213,10 +221,14 @@ fun TrackInfoDialogHome(
                                         horizontalAlignment = Alignment.CenterHorizontally,
                                         modifier = Modifier.widthIn(max = 64.dp),
                                     ) {
-                                        TrackLogoIcon(
-                                            tracker = item.tracker,
-                                            onClick = { onNewSearch(item) },
-                                        )
+                                        // KMK --> plus badge: this tracker is not applied yet
+                                        BadgedBox(badge = { TrackAddBadge() }) {
+                                            TrackLogoIcon(
+                                                tracker = item.tracker,
+                                                onClick = { onNewSearch(item) },
+                                            )
+                                        }
+                                        // KMK <--
                                         Text(
                                             text = item.accountLabel,
                                             style = MaterialTheme.typography.labelSmall,
@@ -226,10 +238,14 @@ fun TrackInfoDialogHome(
                                         )
                                     }
                                 } else {
-                                    TrackLogoIcon(
-                                        tracker = item.tracker,
-                                        onClick = { onNewSearch(item) },
-                                    )
+                                    // KMK --> plus badge: this tracker is not applied yet
+                                    BadgedBox(badge = { TrackAddBadge() }) {
+                                        TrackLogoIcon(
+                                            tracker = item.tracker,
+                                            onClick = { onNewSearch(item) },
+                                        )
+                                    }
+                                    // KMK <--
                                 }
                             }
                         }

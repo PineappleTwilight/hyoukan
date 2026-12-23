@@ -23,7 +23,6 @@ import android.view.View
 import android.view.View.LAYER_TYPE_HARDWARE
 import android.view.View.LAYER_TYPE_NONE
 import android.view.WindowManager
-import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
@@ -134,10 +133,12 @@ import eu.kanade.tachiyomi.ui.reader.viewer.pager.PagerViewer
 import eu.kanade.tachiyomi.ui.reader.viewer.webgpu.WebGpuViewer
 import eu.kanade.tachiyomi.ui.reader.viewer.webgpu.refreshSpreads
 import eu.kanade.tachiyomi.ui.webview.WebViewActivity
+import eu.kanade.tachiyomi.util.system.InAppToastHandle
 import eu.kanade.tachiyomi.util.system.isNightMode
 import eu.kanade.tachiyomi.util.system.openInBrowser
 import eu.kanade.tachiyomi.util.system.toShareIntent
 import eu.kanade.tachiyomi.util.system.toast
+import eu.kanade.tachiyomi.util.system.toastReplacing
 import eu.kanade.tachiyomi.util.view.setComposeContent
 import exh.log.xLogE
 import exh.util.defaultReaderType
@@ -178,6 +179,7 @@ import tachiyomi.domain.source.service.SourceManager
 import tachiyomi.i18n.MR
 import tachiyomi.i18n.kmk.KMR
 import tachiyomi.i18n.sy.SYMR
+import tachiyomi.presentation.core.components.InAppToastHost
 import tachiyomi.presentation.core.util.collectAsState
 import upscale.app.ReaderUpscaleGate
 import java.io.ByteArrayOutputStream
@@ -187,6 +189,11 @@ import androidx.compose.ui.graphics.Color as ComposeColor
 class ReaderActivity : BaseActivity() {
 
     companion object {
+
+        // KMK --> the reader's quick On/Off toasts replace each other instead of stacking
+        private const val MENU_TOGGLE_TOAST_KEY = "reader:menu-toggle"
+        private const val READING_MODE_TOAST_KEY = "reader:reading-mode"
+        // KMK <--
 
         fun newIntent(context: Context, mangaId: Long?, chapterId: Long?/* SY --> */, page: Int? = null/* SY <-- */): Intent {
             return Intent(context, ReaderActivity::class.java).apply {
@@ -271,8 +278,8 @@ class ReaderActivity : BaseActivity() {
      */
     private var config: ReaderConfig? = null
 
-    private var menuToggleToast: Toast? = null
-    private var readingModeToast: Toast? = null
+    private var menuToggleToast: InAppToastHandle? = null
+    private var readingModeToast: InAppToastHandle? = null
     private val displayRefreshHost = DisplayRefreshHost()
 
     private val windowInsetsController by lazy { WindowInsetsControllerCompat(window, window.decorView) }
@@ -391,7 +398,7 @@ class ReaderActivity : BaseActivity() {
                 updateViewer(force = true)
                 viewModel.state.value.viewerChapters?.let(::setChapters)
                 readingModeToast?.cancel()
-                readingModeToast = toast(SYMR.strings.eh_auto_webtoon_snack)
+                readingModeToast = toastReplacing(READING_MODE_TOAST_KEY, SYMR.strings.eh_auto_webtoon_snack)
             }
             .launchIn(lifecycleScope)
         // KMK <--
@@ -514,6 +521,15 @@ class ReaderActivity : BaseActivity() {
                 ContentOverlay(state = state)
 
                 AppBars(state = state)
+
+                // KMK --> custom toast overlay, above the reader chrome
+                InAppToastHost(
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .navigationBarsPadding()
+                        .padding(bottom = 72.dp),
+                )
+                // KMK <--
             }
 
             // KMK -->
@@ -570,7 +586,7 @@ class ReaderActivity : BaseActivity() {
                         onChange = { stringRes ->
                             menuToggleToast?.cancel()
                             if (!readerPreferences.showReadingMode().get()) {
-                                menuToggleToast = toast(stringRes)
+                                menuToggleToast = toastReplacing(MENU_TOGGLE_TOAST_KEY, stringRes)
                             }
                         },
                     )
@@ -582,7 +598,7 @@ class ReaderActivity : BaseActivity() {
                         screenModel = settingsScreenModel,
                         onChange = { stringRes ->
                             menuToggleToast?.cancel()
-                            menuToggleToast = toast(stringRes)
+                            menuToggleToast = toastReplacing(MENU_TOGGLE_TOAST_KEY, stringRes)
                         },
                     )
                 }
@@ -1279,7 +1295,10 @@ class ReaderActivity : BaseActivity() {
             onClickCropBorder = {
                 val enabled = viewModel.toggleCropBorders()
                 menuToggleToast?.cancel()
-                menuToggleToast = toast(if (enabled) MR.strings.on else MR.strings.off)
+                menuToggleToast = toastReplacing(
+                    MENU_TOGGLE_TOAST_KEY,
+                    if (enabled) MR.strings.on else MR.strings.off,
+                )
             },
             onClickSettings = viewModel::openSettingsDialog,
             // SY -->
@@ -1735,7 +1754,7 @@ class ReaderActivity : BaseActivity() {
             defaultReaderType == ReadingMode.WEBTOON.flagValue
         ) {
             readingModeToast?.cancel()
-            readingModeToast = toast(SYMR.strings.eh_auto_webtoon_snack)
+            readingModeToast = toastReplacing(READING_MODE_TOAST_KEY, SYMR.strings.eh_auto_webtoon_snack)
         } else if (readerPreferences.showReadingMode().get()) {
             // SY <--
             showReadingModeToast(viewModel.getMangaReadingMode())
@@ -1789,7 +1808,7 @@ class ReaderActivity : BaseActivity() {
     private fun showReadingModeToast(mode: Int) {
         try {
             readingModeToast?.cancel()
-            readingModeToast = toast(ReadingMode.fromPreference(mode).stringRes)
+            readingModeToast = toastReplacing(READING_MODE_TOAST_KEY, ReadingMode.fromPreference(mode).stringRes)
         } catch (_: ArrayIndexOutOfBoundsException) {
             logcat(LogPriority.ERROR) { "Unknown reading mode: $mode" }
         }
