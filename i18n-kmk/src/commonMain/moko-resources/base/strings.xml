@@ -955,6 +955,15 @@
   <string name="novel_search_hint">Search this chapter</string>
   <string name="novel_search_idle">Type to search this chapter</string>
   <string name="novel_search_no_results">Nothing in this chapter matches that</string>
+  <!-- KMK: chapter → PDF export. One PDF page per image page of the chapter; the reader picks
+         the destination file through the system document picker. -->
+    <string name="action_export_pdf">Export chapter to PDF</string>
+  <string name="pdf_export_title">Exporting PDF</string>
+  <string name="pdf_export_progress">%1$d / %2$d</string>
+  <string name="pdf_export_success">PDF saved</string>
+  <string name="pdf_export_error">PDF export failed: %1$s</string>
+  <string name="pdf_export_no_pages">This chapter has no pages to export</string>
+  <string name="pdf_export_page_failed">Page %1$d could not be exported: %2$s</string>
   <!-- KMK: the book's own navigator layout. Scoped so setting it while a book is open never
          moves the manga reader's (long-strip) seekbar, which keeps the shared settings. -->
     <string name="pref_book_force_horz_seekbar">Force horizontal seekbar for books</string>

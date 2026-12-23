@@ -62,6 +62,7 @@ import eu.kanade.tachiyomi.ui.reader.viewer.Viewer
 import eu.kanade.tachiyomi.ui.reader.viewer.novel.NovelHighlights
 import eu.kanade.tachiyomi.util.chapter.filterDownloaded
 import eu.kanade.tachiyomi.util.chapter.removeDuplicates
+import eu.kanade.tachiyomi.util.storage.DiskUtil
 import exh.log.xLogW
 import exh.metadata.metadata.RaisedSearchMetadata
 import exh.source.getMainSource
@@ -1966,6 +1967,63 @@ class ReaderViewModel(
     suspend fun getBookImageBytes(imageUrl: String): ByteArray? = imageActions.getBookImageBytes(imageUrl)
     // KMK <--
 
+    // KMK -->
+    private val pdfExport = ReaderPdfExport(
+        context = context,
+        provideChapter = { state.value.currentChapter },
+    )
+
+    private var pdfExportJob: Job? = null
+    private var pdfExportId = 0
+
+    /** Suggested SAF file name for the open chapter's PDF export. */
+    fun pdfExportFileName(): String {
+        val chapterName = state.value.currentChapter?.chapter?.name
+        val stem = listOfNotNull(manga?.title, chapterName)
+            .filter { it.isNotBlank() }
+            .joinToString(" - ")
+            .ifBlank { "chapter" }
+        return "${DiskUtil.buildValidFilename(stem)}.pdf"
+    }
+
+    /**
+     * Exports the open chapter's image pages to the PDF document at [uri], driving
+     * [Dialog.PdfExport] with the progress and reporting [Event.PdfExportResult] at the end.
+     *
+     * One job at a time: a second request cancels the first, whose cleanup runs under its own
+     * [pdfExportId] so it can never clear the newer dialog.
+     */
+    fun exportChapterPdf(uri: Uri) {
+        val chapter = state.value.currentChapter ?: return
+        val total = chapter.pages.orEmpty().count { PdfExportPolicy.isExportablePage(it.textPage != null) }
+        pdfExportJob?.cancel()
+        val exportId = ++pdfExportId
+        pdfExportJob = viewModelScope.launch {
+            mutableState.update { it.copy(dialog = Dialog.PdfExport(0, total)) }
+            try {
+                val result = pdfExport.export(chapter, uri) { done, pageCount ->
+                    mutableState.update { it.copy(dialog = Dialog.PdfExport(done, pageCount)) }
+                }
+                eventChannel.send(Event.PdfExportResult(result))
+            } catch (_: CancellationException) {
+                // Cancelled by the reader, or the chapter changed under the export: the exporter
+                // has already deleted the partial document.
+            } finally {
+                if (pdfExportId == exportId) {
+                    pdfExportJob = null
+                    mutableState.update { if (it.dialog is Dialog.PdfExport) it.copy(dialog = null) else it }
+                }
+            }
+        }
+    }
+
+    fun cancelPdfExport() {
+        pdfExportJob?.cancel()
+        pdfExportJob = null
+        mutableState.update { if (it.dialog is Dialog.PdfExport) it.copy(dialog = null) else it }
+    }
+    // KMK <--
+
     /**
      * Starts the service that updates the last chapter read in sync services. This operation
      * will run in a background thread and errors are ignored.
@@ -2127,6 +2185,9 @@ class ReaderViewModel(
         data class PageBookmarks(
             val bookmarks: List<PageBookmarkListItem>,
         ) : Dialog
+
+        /** Progress of a chapter → PDF export: [done] pages written out of [total]. */
+        data class PdfExport(val done: Int, val total: Int) : Dialog
         // KMK <--
 
         // SY -->
@@ -2151,6 +2212,9 @@ class ReaderViewModel(
             // SY <--
         ) : Event
         data class CopyImage(val uri: Uri) : Event
+        // KMK -->
+        data class PdfExportResult(val result: ReaderPdfExportResult) : Event
+        // KMK <--
     }
 
     private companion object {

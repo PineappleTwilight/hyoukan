@@ -1,18 +1,25 @@
 package eu.kanade.tachiyomi.ui.reader.viewer.novel
 
 import android.content.Context
+import android.media.AudioAttributes
+import android.media.AudioFocusRequest
+import android.media.AudioManager
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
 import exh.log.xLogE
-import java.util.Locale
 
 /**
  * The read-aloud controller on the system TTS engine.
  *
- * The queue is the document's own text, chunked by [NovelPlainText.chunkForSpeech]; when the last
- * chunk of a document finishes, [onDocumentEnd] fires and the *viewer* decides what "next" means
- * (the next section of the continuous window, the next document of a paged book) and hands the
- * following document's text back in. The controller holds no reader state — the reader does.
+ * The queue is the document's own text, chunked by [NovelPlainText.chunkForSpeech] and ordered by
+ * [TtsQueue]; when the last chunk of a document finishes, [onDocumentEnd] fires and the *viewer*
+ * decides what "next" means (the next section of the continuous window, the next document of a
+ * paged book) and hands the following document's text back in. The controller holds no reader
+ * state — the reader does.
+ *
+ * It is the one owner of the audio focus: speaking requests it, pausing or stopping abandons it,
+ * and a transient loss pauses the queue while keeping the request so the gain can resume it. That
+ * is what keeps the voice on top of the app's own chimes and of any other app's audio.
  *
  * Threading: `UtteranceProgressListener` arrives on a binder thread; everything it touches hops
  * to [main] first. `stop()` is the only method safe from any thread, because the engine demands
@@ -28,29 +35,67 @@ class NovelTts(
     /** Set once the engine reports ready; every public method is inert until then. */
     private var ready = false
 
-    /** The queue: chunks, and the cursor into them. Both main-thread only. */
-    private var chunks: List<String> = emptyList()
-    private var cursor = 0
-
-    /** True between [start] and [stop] — the "the reader asked for speech" flag, not engine state. */
-    var active: Boolean = false
-        private set
+    private val queue = TtsQueue()
 
     private var rate: Float = 1.0f
+
+    private val audioManager = context.applicationContext.getSystemService(AudioManager::class.java)
+    private var focusRequest: AudioFocusRequest? = null
+
+    /** True while the pause came from a transient focus loss, so a gain may resume it. */
+    private var focusPaused = false
+
+    /** Id of the utterance the engine should currently be speaking; late callbacks are dropped. */
+    private var currentUtterance: String? = null
+    private var utteranceGeneration = 0
+
+    /** True between [start] and [stop] (a pause keeps it true). */
+    val active: Boolean get() = queue.active
+    val paused: Boolean get() = queue.paused
+
+    private val focusListener = AudioManager.OnAudioFocusChangeListener { change ->
+        main {
+            when (change) {
+                AudioManager.AUDIOFOCUS_LOSS -> {
+                    focusPaused = false
+                    stop()
+                }
+                AudioManager.AUDIOFOCUS_LOSS_TRANSIENT,
+                AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK,
+                -> {
+                    // Keep the request: the gain callback is how the queue comes back.
+                    if (queue.pause()) {
+                        focusPaused = true
+                        currentUtterance = null
+                        runCatching { engine?.stop() }
+                    }
+                }
+                AudioManager.AUDIOFOCUS_GAIN -> {
+                    if (focusPaused) {
+                        focusPaused = false
+                        queue.resume()?.let { speak(it.text) }
+                    }
+                }
+            }
+        }
+    }
 
     private val listener = object : UtteranceProgressListener() {
         override fun onStart(utteranceId: String?) = Unit
 
         override fun onDone(utteranceId: String?) {
-            if (!active) return
             main {
-                if (!active) return@main
-                cursor += 1
-                if (cursor < chunks.size) {
-                    speakCurrent()
-                } else {
-                    // The document is spoken out; the reader turns and hands the next text in.
-                    onDocumentEnd()
+                // A stopped utterance still reports its completion; only the live one advances
+                // the queue, or a pause-then-resume would skip the chunk it just restarted.
+                if (utteranceId == null || utteranceId != currentUtterance) return@main
+                currentUtterance = null
+                when (val step = queue.onDone()) {
+                    is TtsStep.Speak -> speak(step.text)
+                    TtsStep.DocumentEnd -> {
+                        abandonFocus()
+                        onDocumentEnd()
+                    }
+                    TtsStep.None -> Unit
                 }
             }
         }
@@ -70,7 +115,7 @@ class NovelTts(
                     ready = status == TextToSpeech.SUCCESS
                     if (!ready) {
                         xLogE("TTS engine init failed (status $status)")
-                        active = false
+                        queue.stop()
                     }
                 }
             }.also { it.setOnUtteranceProgressListener(listener) }
@@ -82,22 +127,49 @@ class NovelTts(
         this.rate = rate
         if (!ready) return
         engine?.stop()
-        chunks = NovelPlainText.chunkForSpeech(text)
-        cursor = 0
-        if (chunks.isEmpty()) {
-            // Nothing speakable on this document: hand the turn to the reader immediately.
-            onDocumentEnd()
+        if (!requestFocus()) {
+            xLogE("TTS audio focus denied; not speaking")
+            queue.stop()
             return
         }
-        active = true
-        speakCurrent()
+        when (val step = queue.start(NovelPlainText.chunkForSpeech(text))) {
+            is TtsStep.Speak -> speak(step.text)
+            TtsStep.DocumentEnd -> {
+                abandonFocus()
+                onDocumentEnd()
+            }
+            TtsStep.None -> Unit
+        }
+    }
+
+    /** Pauses the queue and releases the focus, so another app may play. */
+    fun pause() {
+        focusPaused = false
+        if (queue.pause()) {
+            currentUtterance = null
+            runCatching { engine?.stop() }
+            abandonFocus()
+        }
+    }
+
+    /** Resumes a paused queue at the interrupted chunk. */
+    fun resume() {
+        if (!queue.paused) return
+        if (!requestFocus()) return
+        queue.resume()?.let { speak(it.text) }
+    }
+
+    /** Applies a new speech rate; takes effect with the next utterance. */
+    fun setRate(rate: Float) {
+        this.rate = rate
     }
 
     /** Stops and clears the queue. Safe from any thread, and idempotent. */
     fun stop() {
-        active = false
-        chunks = emptyList()
-        cursor = 0
+        queue.stop()
+        focusPaused = false
+        currentUtterance = null
+        abandonFocus()
         runCatching { engine?.stop() }
     }
 
@@ -109,12 +181,32 @@ class NovelTts(
         ready = false
     }
 
-    private fun speakCurrent() {
+    private fun speak(text: String) {
         val engine = engine ?: return
-        val text = chunks.getOrNull(cursor) ?: return
+        val utteranceId = "kmk-tts-${++utteranceGeneration}"
+        currentUtterance = utteranceId
         runCatching {
             engine.setSpeechRate(rate)
-            engine.speak(text, TextToSpeech.QUEUE_ADD, null, "kmk-tts-$cursor")
+            engine.speak(text, TextToSpeech.QUEUE_ADD, null, utteranceId)
         }.onFailure { xLogE("TTS speak failed", it) }
+    }
+
+    private fun requestFocus(): Boolean {
+        val manager = audioManager ?: return true
+        val request = focusRequest ?: AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN)
+            .setAudioAttributes(
+                AudioAttributes.Builder()
+                    .setUsage(AudioAttributes.USAGE_MEDIA)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+                    .build(),
+            )
+            .setOnAudioFocusChangeListener(focusListener)
+            .build()
+            .also { focusRequest = it }
+        return manager.requestAudioFocus(request) == AudioManager.AUDIOFOCUS_REQUEST_GRANTED
+    }
+
+    private fun abandonFocus() {
+        focusRequest?.let { audioManager?.abandonAudioFocusRequest(it) }
     }
 }

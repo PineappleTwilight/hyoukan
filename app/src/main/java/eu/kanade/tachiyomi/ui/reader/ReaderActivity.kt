@@ -29,12 +29,15 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -455,6 +458,15 @@ class ReaderActivity : BaseActivity() {
                     is ReaderViewModel.Event.SetCoverResult -> {
                         onSetAsCoverResult(event.result)
                     }
+                    // KMK -->
+                    is ReaderViewModel.Event.PdfExportResult -> {
+                        when (val result = event.result) {
+                            is ReaderPdfExportResult.Success -> toast(KMR.strings.pdf_export_success)
+                            is ReaderPdfExportResult.Error ->
+                                toast(stringResource(KMR.strings.pdf_export_error, result.message))
+                        }
+                    }
+                    // KMK <--
                 }
             }
             .launchIn(lifecycleScope)
@@ -613,6 +625,31 @@ class ReaderActivity : BaseActivity() {
                     )
                     // KMK <--
                 }
+
+                // KMK --> Chapter → PDF export in flight. Not dismissible: the only way out is the
+                // explicit cancel, so a progress sheet cannot vanish while its job keeps running.
+                is ReaderViewModel.Dialog.PdfExport -> {
+                    val dialog = state.dialog as ReaderViewModel.Dialog.PdfExport
+                    AlertDialog(
+                        onDismissRequest = {},
+                        title = { Text(stringResource(KMR.strings.pdf_export_title)) },
+                        text = {
+                            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                                Text(stringResource(KMR.strings.pdf_export_progress, dialog.done, dialog.total))
+                                LinearProgressIndicator(
+                                    progress = { PdfExportPolicy.progress(dialog.done, dialog.total) },
+                                    modifier = Modifier.fillMaxWidth(),
+                                )
+                            }
+                        },
+                        confirmButton = {
+                            TextButton(onClick = viewModel::cancelPdfExport) {
+                                Text(stringResource(MR.strings.action_cancel))
+                            }
+                        },
+                    )
+                }
+                // KMK <--
 
                 is ReaderViewModel.Dialog.PageActions -> {
                     ReaderPageActionsDialog(
@@ -1179,6 +1216,14 @@ class ReaderActivity : BaseActivity() {
         val bookLandscapeVerticalSeekbar by readerPreferences.bookLandscapeVerticalSeekbar().collectAsState()
         val bookLeftVerticalSeekbar by readerPreferences.bookLeftVerticalSeekbar().collectAsState()
         val isTextChapter = state.currentChapter?.pageLoader is TextPageLoader
+        // KMK --> The export destination is the reader's choice through SAF; the export itself runs
+        // in the viewmodel, so it survives a closed menu and its progress lives in reader state.
+        val pdfExportLauncher = rememberLauncherForActivityResult(
+            contract = ActivityResultContracts.CreateDocument("application/pdf"),
+        ) { uri ->
+            if (uri != null) viewModel.exportChapterPdf(uri)
+        }
+        // KMK <--
         val forceHorizontalSeekbar = if (isTextChapter) bookForceHorizontalSeekbar else mangaForceHorizontalSeekbar
         val landscapeVerticalSeekbar = if (isTextChapter) bookLandscapeVerticalSeekbar else mangaLandscapeVerticalSeekbar
         val leftHandedVerticalSeekbar = if (isTextChapter) bookLeftVerticalSeekbar else mangaLeftVerticalSeekbar
@@ -1222,6 +1267,7 @@ class ReaderActivity : BaseActivity() {
         val bookViewer = state.viewer as? NovelWebViewer
         val novelPrefs = remember { globalAppGraph.novelTypographyPreferences }
         val showBookProgress by novelPrefs.showBookProgress.collectAsState()
+        val ttsEnabled by novelPrefs.ttsEnabled.collectAsState()
         val bookProgressPercent = bookViewer?.bookProgressPercent.takeIf { isTextChapter && showBookProgress }
         val navigateNext: () -> Unit = if (isTextChapter) {
             { bookViewer?.nextSection() }
@@ -1345,6 +1391,19 @@ class ReaderActivity : BaseActivity() {
                 val chapter = state.currentChapter
                 (chapter?.pageLoader as? TextPageLoader)?.searchSource != null && chapter.pages != null
             },
+            // KMK --> Image chapters only, and only once their page list is in: a book's pages are
+            // documents, not images, and an empty chapter has nothing to export.
+            onExportPdf = { pdfExportLauncher.launch(viewModel.pdfExportFileName()) }.takeIf {
+                !isTextChapter && state.currentChapter?.pages?.isNotEmpty() == true
+            },
+            // KMK --> Read-aloud transport, text chapters only, and only while the feature is on:
+            // starting speech is an explicit action, never a side effect of the setting.
+            onSpeakAloud = if (isTextChapter && ttsEnabled) {
+                { bookViewer?.toggleSpeaking() }
+            } else {
+                null
+            },
+            // KMK <--
             onClickPageLayout = {
                 if (readerPreferences.pageLayout().get() == PagerConfig.PageLayout.AUTOMATIC) {
                     (viewModel.state.value.viewer as? PagerViewer)?.config?.let { config ->

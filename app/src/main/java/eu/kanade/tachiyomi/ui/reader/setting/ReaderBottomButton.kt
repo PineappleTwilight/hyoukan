@@ -21,6 +21,8 @@ enum class ReaderBottomButton(val value: String, val stringRes: StringResource) 
     // than an absent one.
     NovelContents("nco", KMR.strings.novel_contents),
     NovelSearch("nse", KMR.strings.novel_search),
+    ExportPdf("pdf", KMR.strings.action_export_pdf),
+    SpeakAloud("tts", KMR.strings.pref_novel_tts),
     // KMK <--
     ;
 

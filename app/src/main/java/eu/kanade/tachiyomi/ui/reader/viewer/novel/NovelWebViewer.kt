@@ -612,6 +612,7 @@ internal class NovelWebViewer(
     private var tts: NovelTts? = null
     private var speakAfterLoad = false
     private var ttsRateJob: Job? = null
+    private var ttsEnabledJob: Job? = null
     // KMK <--
 
     /** Cancelled in [destroy]: the auto-scroll enable/speed subscription. */
@@ -678,6 +679,21 @@ internal class NovelWebViewer(
     fun stopSpeaking() {
         speakAfterLoad = false
         tts?.stop()
+    }
+
+    /**
+     * The read-aloud transport button: starts the open window, pauses it, or resumes it.
+     *
+     * It reads the engine's state at tap time rather than a mirrored preference, so the button
+     * always acts on what is actually being spoken.
+     */
+    fun toggleSpeaking() {
+        val engine = tts ?: return
+        when {
+            engine.paused -> engine.resume()
+            engine.active -> engine.pause()
+            else -> speakCurrentDocument()
+        }
     }
 
     /** The engine's end-of-document hop: advance and re-arm. Runs on main. */
@@ -1294,6 +1310,8 @@ internal class NovelWebViewer(
         pageCountJob = null
         ttsRateJob?.cancel()
         ttsRateJob = null
+        ttsEnabledJob?.cancel()
+        ttsEnabledJob = null
         // Read-aloud holds the audio focus through the engine; release it with the viewer.
         tts?.shutdown()
         tts = null
@@ -2754,8 +2772,16 @@ internal class NovelWebViewer(
             advanceDocument()
         })
         ttsRateJob = activity.lifecycleScope.launch {
-            novelPrefs.ttsRate.changes().drop(1).collect {
-                if (tts?.active == true) speakCurrentDocument()
+            novelPrefs.ttsRate.changes().drop(1).collect { rate ->
+                tts?.setRate(rate)
+                if (tts?.active == true && tts?.paused == false) speakCurrentDocument()
+            }
+        }
+        // Turning read-aloud off silences a document already in progress; turning it on never
+        // starts speech by itself - starting is the explicit transport action, as the setting says.
+        ttsEnabledJob = activity.lifecycleScope.launch {
+            novelPrefs.ttsEnabled.changes().drop(1).collect { enabled ->
+                if (!enabled) stopSpeaking()
             }
         }
         // KMK <--

@@ -110,6 +110,8 @@ fun ReaderAppBars(
     // callback it was given, so an extension without a contents or without search simply shows none.
     onClickContents: (() -> Unit)? = null,
     onClickSearch: (() -> Unit)? = null,
+    onExportPdf: (() -> Unit)? = null,
+    onSpeakAloud: (() -> Unit)? = null,
     // KMK <--
     // SY -->
     isExhToolsVisible: Boolean,
@@ -371,6 +373,8 @@ fun ReaderAppBars(
                     // KMK -->
                     onClickContents = onClickContents,
                     onClickSearch = onClickSearch,
+                    onClickExportPdf = onExportPdf,
+                    onClickSpeakAloud = onSpeakAloud,
                     // KMK <--
                     onClickPageLayout = onClickPageLayout,
                     onClickShiftPage = onClickShiftPage,

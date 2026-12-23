@@ -1,12 +1,18 @@
 package eu.kanade.presentation.reader.appbars
 
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Explore
 import androidx.compose.material.icons.outlined.FormatListNumbered
 import androidx.compose.material.icons.outlined.List
+import androidx.compose.material.icons.outlined.PictureAsPdf
 import androidx.compose.material.icons.outlined.Public
+import androidx.compose.material.icons.outlined.RecordVoiceOver
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Share
@@ -51,6 +57,8 @@ fun ReaderBottomBar(
     // KMK -->
     onClickContents: (() -> Unit)?,
     onClickSearch: (() -> Unit)?,
+    onClickExportPdf: (() -> Unit)?,
+    onClickSpeakAloud: (() -> Unit)?,
     // KMK <--
     onClickPageLayout: () -> Unit,
     onClickShiftPage: () -> Unit,
@@ -59,164 +67,199 @@ fun ReaderBottomBar(
 ) {
     // KMK -->
     val iconColor = MaterialTheme.colorScheme.primary
-    // KMK <--
-    Row(
-        modifier = modifier
-            .pointerInput(Unit) {},
-        horizontalArrangement = Arrangement.SpaceEvenly,
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        // SY -->
-        if (ReaderBottomButton.ViewChapters.isIn(enabledButtons)) {
-            IconButton(onClick = onClickChapterList) {
-                Icon(
-                    imageVector = Icons.Outlined.FormatListNumbered,
-                    contentDescription = stringResource(MR.strings.chapters),
-                    // KMK -->
-                    tint = iconColor,
-                    // KMK <--
-                )
-            }
-        }
-
-        if (ReaderBottomButton.WebView.isIn(enabledButtons) && onClickWebView != null) {
-            IconButton(onClick = onClickWebView) {
-                Icon(
-                    imageVector = Icons.Outlined.Public,
-                    contentDescription = stringResource(MR.strings.action_open_in_web_view),
-                    // KMK -->
-                    tint = iconColor,
-                    // KMK <--
-                )
-            }
-        }
-
-        if (ReaderBottomButton.Browser.isIn(enabledButtons) && onClickBrowser != null) {
-            IconButton(onClick = onClickBrowser) {
-                Icon(
-                    imageVector = Icons.Outlined.Explore,
-                    contentDescription = stringResource(MR.strings.action_open_in_browser),
-                    // KMK -->
-                    tint = iconColor,
-                    // KMK <--
-                )
-            }
-        }
-
-        if (ReaderBottomButton.Share.isIn(enabledButtons) && onClickShare != null) {
-            IconButton(onClick = onClickShare) {
-                Icon(
-                    imageVector = Icons.Outlined.Share,
-                    contentDescription = stringResource(MR.strings.action_share),
-                    // KMK -->
-                    tint = iconColor,
-                    // KMK <--
-                )
-            }
-        }
-
-        if (ReaderBottomButton.ReadingMode.isIn(enabledButtons)) {
-            IconButton(onClick = onClickReadingMode) {
-                Icon(
-                    painter = painterResource(readingMode.iconRes),
-                    contentDescription = stringResource(MR.strings.viewer),
-                    // KMK -->
-                    tint = iconColor,
-                    // KMK <--
-                )
-            }
-        }
-
-        if (ReaderBottomButton.Rotation.isIn(enabledButtons)) {
-            IconButton(onClick = onClickOrientation) {
-                Icon(
-                    imageVector = orientation.icon,
-                    contentDescription = stringResource(MR.strings.pref_rotation_type),
-                    // KMK -->
-                    tint = iconColor,
-                    // KMK <--
-                )
-            }
-        }
-
-        val cropBorders = when (currentReadingMode) {
-            ReadingMode.WEBTOON -> ReaderBottomButton.CropBordersWebtoon
-            ReadingMode.CONTINUOUS_VERTICAL -> ReaderBottomButton.CropBordersContinuesVertical
-            else -> ReaderBottomButton.CropBordersPager
-        }
-        if (cropBorders.isIn(enabledButtons)) {
-            IconButton(onClick = onClickCropBorder) {
-                Icon(
-                    painter = painterResource(
-                        if (cropEnabled) R.drawable.ic_crop_24dp else R.drawable.ic_crop_off_24dp,
-                    ),
-                    contentDescription = stringResource(MR.strings.pref_crop_borders),
-                    // KMK -->
-                    tint = iconColor,
-                    // KMK <--
-                )
-            }
-        }
-
-        if (
-            !dualPageSplitEnabled &&
-            ReaderBottomButton.PageLayout.isIn(enabledButtons) &&
-            ReadingMode.isPagerType(currentReadingMode.flagValue)
-        ) {
-            IconButton(onClick = onClickPageLayout) {
-                Icon(
-                    painter = painterResource(R.drawable.ic_book_open_variant_24dp),
-                    contentDescription = stringResource(SYMR.strings.page_layout),
-                    // KMK -->
-                    tint = iconColor,
-                    // KMK <--
-                )
-            }
-        }
-
-        if (doublePages) {
-            IconButton(onClick = onClickShiftPage) {
-                Icon(
-                    painter = painterResource(R.drawable.ic_page_next_outline_24dp),
-                    contentDescription = stringResource(SYMR.strings.shift_double_pages),
-                    // KMK -->
-                    tint = iconColor,
-                    // KMK <--
-                )
-            }
-        }
-
-        IconButton(onClick = onClickSettings) {
-            Icon(
-                imageVector = Icons.Outlined.Settings,
-                contentDescription = stringResource(MR.strings.action_settings),
-                // KMK -->
-                tint = iconColor,
-                // KMK <--
-            )
-        }
-        // KMK --> Text chapters only. Supplied by the activity only when the open chapter's source can
-        // answer, so an extension without a contents or without search simply has no such button.
-        if (ReaderBottomButton.NovelContents.isIn(enabledButtons) && onClickContents != null) {
-            IconButton(onClick = onClickContents) {
-                Icon(
-                    imageVector = Icons.Outlined.List,
-                    contentDescription = stringResource(KMR.strings.novel_contents),
-                    tint = iconColor,
-                )
-            }
-        }
-
-        if (ReaderBottomButton.NovelSearch.isIn(enabledButtons) && onClickSearch != null) {
-            IconButton(onClick = onClickSearch) {
-                Icon(
-                    imageVector = Icons.Outlined.Search,
-                    contentDescription = stringResource(KMR.strings.novel_search),
-                    tint = iconColor,
-                )
-            }
-        }
+    // The bar is a row of opt-in buttons, and a phone-width bar fills up long before the user
+    // has enabled everything: with the defaults plus two more the row is wider than the screen
+    // and the trailing buttons were clipped away entirely. Scroll instead, keeping the even
+    // spacing while everything fits.
+    BoxWithConstraints(modifier = modifier) {
         // KMK <--
-        // SY <--
+        Row(
+            modifier = Modifier
+                // KMK -->
+                .horizontalScroll(rememberScrollState())
+                .widthIn(min = maxWidth)
+                // KMK <--
+                .pointerInput(Unit) {},
+            horizontalArrangement = Arrangement.SpaceEvenly,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            // SY -->
+            if (ReaderBottomButton.ViewChapters.isIn(enabledButtons)) {
+                IconButton(onClick = onClickChapterList) {
+                    Icon(
+                        imageVector = Icons.Outlined.FormatListNumbered,
+                        contentDescription = stringResource(MR.strings.chapters),
+                        // KMK -->
+                        tint = iconColor,
+                        // KMK <--
+                    )
+                }
+            }
+
+            if (ReaderBottomButton.WebView.isIn(enabledButtons) && onClickWebView != null) {
+                IconButton(onClick = onClickWebView) {
+                    Icon(
+                        imageVector = Icons.Outlined.Public,
+                        contentDescription = stringResource(MR.strings.action_open_in_web_view),
+                        // KMK -->
+                        tint = iconColor,
+                        // KMK <--
+                    )
+                }
+            }
+
+            if (ReaderBottomButton.Browser.isIn(enabledButtons) && onClickBrowser != null) {
+                IconButton(onClick = onClickBrowser) {
+                    Icon(
+                        imageVector = Icons.Outlined.Explore,
+                        contentDescription = stringResource(MR.strings.action_open_in_browser),
+                        // KMK -->
+                        tint = iconColor,
+                        // KMK <--
+                    )
+                }
+            }
+
+            if (ReaderBottomButton.Share.isIn(enabledButtons) && onClickShare != null) {
+                IconButton(onClick = onClickShare) {
+                    Icon(
+                        imageVector = Icons.Outlined.Share,
+                        contentDescription = stringResource(MR.strings.action_share),
+                        // KMK -->
+                        tint = iconColor,
+                        // KMK <--
+                    )
+                }
+            }
+
+            // KMK --> Export the open chapter's image pages as a PDF the reader picks a destination for.
+            if (ReaderBottomButton.ExportPdf.isIn(enabledButtons) && onClickExportPdf != null) {
+                IconButton(onClick = onClickExportPdf) {
+                    Icon(
+                        imageVector = Icons.Outlined.PictureAsPdf,
+                        contentDescription = stringResource(KMR.strings.action_export_pdf),
+                        tint = iconColor,
+                    )
+                }
+            }
+            // KMK <--
+
+            if (ReaderBottomButton.ReadingMode.isIn(enabledButtons)) {
+                IconButton(onClick = onClickReadingMode) {
+                    Icon(
+                        painter = painterResource(readingMode.iconRes),
+                        contentDescription = stringResource(MR.strings.viewer),
+                        // KMK -->
+                        tint = iconColor,
+                        // KMK <--
+                    )
+                }
+            }
+
+            if (ReaderBottomButton.Rotation.isIn(enabledButtons)) {
+                IconButton(onClick = onClickOrientation) {
+                    Icon(
+                        imageVector = orientation.icon,
+                        contentDescription = stringResource(MR.strings.pref_rotation_type),
+                        // KMK -->
+                        tint = iconColor,
+                        // KMK <--
+                    )
+                }
+            }
+
+            val cropBorders = when (currentReadingMode) {
+                ReadingMode.WEBTOON -> ReaderBottomButton.CropBordersWebtoon
+                ReadingMode.CONTINUOUS_VERTICAL -> ReaderBottomButton.CropBordersContinuesVertical
+                else -> ReaderBottomButton.CropBordersPager
+            }
+            if (cropBorders.isIn(enabledButtons)) {
+                IconButton(onClick = onClickCropBorder) {
+                    Icon(
+                        painter = painterResource(
+                            if (cropEnabled) R.drawable.ic_crop_24dp else R.drawable.ic_crop_off_24dp,
+                        ),
+                        contentDescription = stringResource(MR.strings.pref_crop_borders),
+                        // KMK -->
+                        tint = iconColor,
+                        // KMK <--
+                    )
+                }
+            }
+
+            if (
+                !dualPageSplitEnabled &&
+                ReaderBottomButton.PageLayout.isIn(enabledButtons) &&
+                ReadingMode.isPagerType(currentReadingMode.flagValue)
+            ) {
+                IconButton(onClick = onClickPageLayout) {
+                    Icon(
+                        painter = painterResource(R.drawable.ic_book_open_variant_24dp),
+                        contentDescription = stringResource(SYMR.strings.page_layout),
+                        // KMK -->
+                        tint = iconColor,
+                        // KMK <--
+                    )
+                }
+            }
+
+            if (doublePages) {
+                IconButton(onClick = onClickShiftPage) {
+                    Icon(
+                        painter = painterResource(R.drawable.ic_page_next_outline_24dp),
+                        contentDescription = stringResource(SYMR.strings.shift_double_pages),
+                        // KMK -->
+                        tint = iconColor,
+                        // KMK <--
+                    )
+                }
+            }
+
+            IconButton(onClick = onClickSettings) {
+                Icon(
+                    imageVector = Icons.Outlined.Settings,
+                    contentDescription = stringResource(MR.strings.action_settings),
+                    // KMK -->
+                    tint = iconColor,
+                    // KMK <--
+                )
+            }
+            // KMK --> Text chapters only. Supplied by the activity only when the open chapter's source can
+            // answer, so an extension without a contents or without search simply has no such button.
+            if (ReaderBottomButton.NovelContents.isIn(enabledButtons) && onClickContents != null) {
+                IconButton(onClick = onClickContents) {
+                    Icon(
+                        imageVector = Icons.Outlined.List,
+                        contentDescription = stringResource(KMR.strings.novel_contents),
+                        tint = iconColor,
+                    )
+                }
+            }
+
+            if (ReaderBottomButton.NovelSearch.isIn(enabledButtons) && onClickSearch != null) {
+                IconButton(onClick = onClickSearch) {
+                    Icon(
+                        imageVector = Icons.Outlined.Search,
+                        contentDescription = stringResource(KMR.strings.novel_search),
+                        tint = iconColor,
+                    )
+                }
+            }
+
+            // KMK --> The read-aloud transport: starts, pauses or resumes the open document.
+            if (ReaderBottomButton.SpeakAloud.isIn(enabledButtons) && onClickSpeakAloud != null) {
+                IconButton(onClick = onClickSpeakAloud) {
+                    Icon(
+                        imageVector = Icons.Outlined.RecordVoiceOver,
+                        contentDescription = stringResource(KMR.strings.pref_novel_tts),
+                        tint = iconColor,
+                    )
+                }
+            }
+            // KMK <--
+            // SY <--
+        }
+        // KMK -->
     }
+    // KMK <--
 }

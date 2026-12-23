@@ -174,7 +174,8 @@ The reader's preferences are layered on as an injected stylesheet; the document 
 | `NovelStatusLine.kt` | The status line's formatting: fields, order, chapter/page combination, missing values drop out. Pure |
 | `NovelChapterPage.kt` | One-based, display-only page progress for the section on screen; pure fraction math and continuous-probe parsing |
 | `NovelHighlights.kt` | Highlights & selection actions: the quotation-anchored model, hand-rolled JSON (harness-safe), the re-marking/unwrapping engine script, the `selectionchange` watcher, and the `KmkHighlight` receiver. Store via `NovelTypographyPreferences.highlights` |
-| `NovelTts.kt` | The read-aloud controller over `TextToSpeech`: queues `chunkForSpeech` output, chains across documents through the viewer's advance path; Android-only |
+| `NovelTts.kt` | The read-aloud controller over `TextToSpeech`: owns the audio focus, speaks `TtsQueue`'s chunks and pauses/resumes them; chains across documents through the viewer's advance path; Android-only |
+| `TtsQueue.kt` | The read-aloud queue as a pure state machine: next chunk, pause/resume, and rejection of a late completion from an interrupted utterance. Unit-tested |
 | `NovelFonts.kt` | Fonts the reader imported, stored and offered beside the built-in families |
 | `NovelBuiltinFonts.kt` | The curated variable fonts bundled in `app/src/main/assets/novel-fonts/`, grouped by kind. No Android imports, so it is unit-testable |
 | `NovelScrollBridge.kt` | `window.KmkReader` — how the host measures and scrolls the document — the `FLOW` direction probe, and `quoteForJs` |

@@ -114,7 +114,7 @@ sealed class Preference {
             override val title: String,
             override val subtitle: String? = "%s",
             val subtitleProvider: @Composable (value: T, entries: ImmutableMap<T, String>) -> String? =
-                { v, e -> subtitle?.format(e[v]) },
+                { v, e -> formatPreferenceSubtitle(subtitle, e[v]) },
             override val icon: ImageVector? = null,
             override val enabled: Boolean = true,
             override val onValueChanged: suspend (value: T) -> Boolean = { true },
@@ -142,7 +142,7 @@ sealed class Preference {
             override val title: String,
             override val subtitle: String? = "%s",
             val subtitleProvider: @Composable (value: String, entries: ImmutableMap<String, String>) -> String? =
-                { v, e -> subtitle?.format(e[v]) },
+                { v, e -> formatPreferenceSubtitle(subtitle, e[v]) },
             override val icon: ImageVector? = null,
             override val enabled: Boolean = true,
             override val onValueChanged: suspend (value: String) -> Unit = {},
@@ -171,7 +171,7 @@ sealed class Preference {
                             .takeUnless { it.isBlank() }
                     }
                         ?: stringResource(MR.strings.none)
-                    subtitle?.format(combined)
+                    formatPreferenceSubtitle(subtitle, combined)
                 },
             override val icon: ImageVector? = null,
             override val enabled: Boolean = true,

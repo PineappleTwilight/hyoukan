@@ -249,6 +249,10 @@ Modular preferences with automatic UI wiring — full guide:
 
 - Store base: `SettingKey`/`SettingsRegistry` (`core:common`); UI: `SettingDefinition`,
   `SettingRow`/`toItems`, `GenericSettingsScreen`; screen registry: `SettingsCatalog`.
+- A preference subtitle is a `String.format` template. Build it through
+  `formatPreferenceSubtitle` (`presentation/more/settings/PreferenceSubtitle.kt`), never with a
+  direct `format`: a literal `%` in a translation or a plugin name is read as a conversion and
+  crashed the settings screen (issue #206).
 - New setting = key in `*SettingKeys` + definition in `*SettingsHost` + host list entry.
 - New screen = register in `SettingsCatalog.searchableScreens` AND `SettingsMainScreen.items`.
 - Pilot: webhooks (`WebhookSettingKeys`, `WebhookSettingsHost`).
