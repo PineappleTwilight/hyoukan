@@ -145,6 +145,54 @@ class FeedEnhancementsTest {
     }
 
     @Test
+    fun `franchise basis keeps the library title's original casing and punctuation`() {
+        val library = listOf(manga(id = 10, title = "One Piece! Deluxe", favorite = true))
+        val candidate = manga(id = 11, title = "one piece deluxe part 2")
+
+        val sections = FeedEnhancements.Suggestions.build(listOf(candidate), library, emptyList())
+        val franchise = sections.single { it.reason == FeedEnhancements.Suggestions.Reason.FRANCHISE }
+
+        franchise.suggestions.single().basis shouldBe "One Piece! Deluxe"
+    }
+
+    @Test
+    fun `similarity scores against normalized seed tokens without suggesting a title to itself`() {
+        val library = listOf(manga(id = 10, title = "Blue Lock", favorite = true))
+        val alreadyRead = manga(id = 11, title = "Crimson Sword")
+        val candidate = manga(id = 12, title = "Crimson Sword Part 2")
+
+        val sections = FeedEnhancements.Suggestions.build(
+            candidates = listOf(alreadyRead, candidate),
+            library = library,
+            historyTitles = listOf("Crimson Sword", "Silent Harbor"),
+        )
+        val similarity = sections.single { it.reason == FeedEnhancements.Suggestions.Reason.SIMILARITY }
+
+        similarity.suggestions.single().manga.id shouldBe 12L
+        similarity.suggestions.single().basis shouldBe "Crimson Sword"
+    }
+
+    @Test
+    fun `suggestions stay fast with a large library and feed`() {
+        val library = (0 until 1200).map { i ->
+            manga(id = i.toLong(), title = "Library Series $i Vol $i", genre = listOf("Action", "Fantasy"))
+        }
+        val history = (0 until 600).map { i -> "Read Title $i Chapter $i" }
+        val candidates = (0 until 600).map { i ->
+            manga(id = 10000L + i, title = "Feed Candidate $i: The Story of $i!", genre = listOf("Action"))
+        }
+
+        // A fresh regex compile per title comparison (the 2026-12-23 ANR) takes seconds here
+        // even on a desktop JVM; the single cached pattern finishes in a fraction of a second.
+        val start = System.nanoTime()
+        val sections = FeedEnhancements.Suggestions.build(candidates, library, history)
+        val elapsedMs = (System.nanoTime() - start) / 1_000_000L
+
+        sections.flatMap { it.suggestions }.size shouldBe 8
+        (elapsedMs < 1_200L) shouldBe true
+    }
+
+    @Test
     fun `inactive state is reported for the chips`() {
         FeedEnhancements.State().isActive shouldBe false
         FeedEnhancements.State(genre = "Action").isActive shouldBe true

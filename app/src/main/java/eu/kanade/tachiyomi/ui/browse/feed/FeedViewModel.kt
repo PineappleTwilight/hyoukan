@@ -32,7 +32,8 @@ import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import logcat.LogPriority
@@ -242,7 +243,7 @@ open class FeedViewModel(
 
     // KMK -->
     fun changeOrder(feed: FeedSavedSearch, newIndex: Int) {
-        viewModelScope.launch {
+        viewModelScope.launchIO {
             reorderFeed.changeOrder(feed, newIndex)
         }
     }
@@ -298,7 +299,10 @@ open class FeedViewModel(
      * Initiates get manga per feed.
      */
     private fun getFeed(feedSavedSearch: List<FeedItemUI>) {
-        viewModelScope.launch {
+        // The enhancement snapshot reads the library/history DB and scores every feed row against
+        // every seed title. That is quadratic work and must never run on the main looper - the
+        // 2026-12-23 ANR caught it compiling regexes while dispatching input.
+        viewModelScope.launchIO {
             feedSavedSearch.map { itemUI ->
                 async {
                     updateFeedItem(fetchFeedItem(itemUI))
@@ -368,9 +372,14 @@ open class FeedViewModel(
         }
     }
 
-    private var librarySeed: List<DomainManga> = emptyList()
-    private var historyTitles: List<String> = emptyList()
-    private var readIds: Set<Long> = emptySet()
+    private data class EnhancementContext(
+        val library: List<DomainManga> = emptyList(),
+        val historyTitles: List<String> = emptyList(),
+        val readIds: Set<Long> = emptySet(),
+    )
+
+    private var enhancementContext = EnhancementContext()
+    private val enhancementMutex = Mutex()
 
     private fun currentCategories(items: List<FeedItemUI>): List<String> =
         items.mapNotNull { item ->
@@ -386,23 +395,39 @@ open class FeedViewModel(
      */
     private suspend fun loadEnhancementContext() {
         if (!state.value.enhancementsEnabled) return
-        librarySeed = runCatching { getFavorites.await() }.getOrDefault(emptyList())
+        val library = runCatching { getFavorites.await() }.getOrDefault(emptyList())
         val history = runCatching {
             getHistory.subscribe("", null, null, null).first()
         }.getOrDefault(emptyList())
-        readIds = history.map { it.mangaId }.toSet()
-        historyTitles = history.map { it.title }.distinct()
+        enhancementContext = EnhancementContext(
+            library = library,
+            historyTitles = history.map { it.title }.distinct(),
+            readIds = history.map { it.mangaId }.toSet(),
+        )
     }
 
-    private fun recomputeEnhancementLists() {
+    private suspend fun recomputeEnhancementLists() {
         if (!state.value.enhancementsEnabled) return
-        val candidates = FeedEnhancements.dedupe(
-            state.value.items.orEmpty().flatMap { it.results.orEmpty() },
-        )
-        val genres = FeedEnhancements.genresOf(candidates).toImmutableList()
-        val suggestions = FeedEnhancements.Suggestions.build(candidates, librarySeed, historyTitles)
-            .toImmutableList()
-        mutableState.update { it.copy(genres = genres, suggestions = suggestions, readIds = readIds) }
+        // Serialize recomputations so a stale refresh cannot overwrite a newer one, and keep all
+        // of the scoring off whatever dispatcher called us.
+        enhancementMutex.withLock {
+            if (!state.value.enhancementsEnabled) return
+            val context = enhancementContext
+            val (genres, suggestions) = withIOContext {
+                val candidates = FeedEnhancements.dedupe(
+                    state.value.items.orEmpty().flatMap { it.results.orEmpty() },
+                )
+                FeedEnhancements.genresOf(candidates).toImmutableList() to
+                    FeedEnhancements.Suggestions.build(
+                        candidates,
+                        context.library,
+                        context.historyTitles,
+                    ).toImmutableList()
+            }
+            mutableState.update {
+                it.copy(genres = genres, suggestions = suggestions, readIds = context.readIds)
+            }
+        }
     }
     // KMK <--
 

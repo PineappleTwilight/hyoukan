@@ -888,6 +888,35 @@ for MAIN in "$HARNESS_DIR"/*Harness.kt; do
         )
         FEATURE_CP=":$COROUTINES:$(find_jar dev.zacsweers.metro runtime-jvm)"
     fi
+    # The feed enhancements' pure logic is Android-free apart from the Manga model it scores.
+    # Linking the real file asserts the normalization/suggestion path that stalled the main
+    # looper in the 2026-12-23 ANR (a fresh ICU regex compile per title comparison).
+    if [ "$NAME" = "FeedEnhancementsHarness" ]; then
+        SOURCES=(
+            "$REPO_ROOT/app/src/main/java/eu/kanade/tachiyomi/ui/browse/feed/FeedEnhancements.kt"
+            "$REPO_ROOT/domain/src/main/java/tachiyomi/domain/manga/model/Manga.kt"
+            "$REPO_ROOT/domain/src/main/java/tachiyomi/domain/manga/model/ContentRating.kt"
+            "$REPO_ROOT/domain/src/main/java/tachiyomi/domain/manga/model/ExternalLink.kt"
+            "$REPO_ROOT/domain/src/main/java/tachiyomi/domain/manga/model/ExtraInfo.kt"
+            "$REPO_ROOT/domain/src/main/java/tachiyomi/domain/manga/model/MangaRating.kt"
+            "$REPO_ROOT/domain/src/main/java/tachiyomi/domain/manga/model/MangaStats.kt"
+            "$REPO_ROOT/domain/src/main/java/tachiyomi/domain/manga/model/MangaTracker.kt"
+            "$REPO_ROOT/domain/src/main/java/tachiyomi/domain/manga/model/PreferredReadingMode.kt"
+            "$REPO_ROOT/domain/src/main/java/tachiyomi/domain/manga/model/CustomMangaInfo.kt"
+            "$REPO_ROOT/domain/src/main/java/tachiyomi/domain/manga/model/CustomMangaInfoLookup.kt"
+            "$REPO_ROOT/core/common/src/main/kotlin/mihon/core/common/extensions/JsonObject.kt"
+            "$REPO_ROOT/core/common/src/main/kotlin/tachiyomi/core/common/preference/TriState.kt"
+            "$REPO_ROOT/source-api/src/commonMain/kotlin/eu/kanade/tachiyomi/source/model/UpdateStrategy.kt"
+            "$REPO_ROOT/source-api/src/commonMain/kotlin/eu/kanade/tachiyomi/source/model/EntryType.kt"
+            "$REPO_ROOT/source-api/src/commonMain/kotlin/eu/kanade/tachiyomi/source/model/SManga.kt"
+            "$REPO_ROOT/source-api/src/commonMain/kotlin/eu/kanade/tachiyomi/source/model/SMangaImpl.kt"
+            "$REPO_ROOT/source-api/src/commonMain/kotlin/eu/kanade/tachiyomi/source/model/SChapter.kt"
+            "$REPO_ROOT/source-api/src/commonMain/kotlin/eu/kanade/tachiyomi/source/model/SChapterImpl.kt"
+            "$REPO_ROOT/scripts/kotlinc-check/stubs/android/annotation/SuppressLint.kt"
+            "$REPO_ROOT/scripts/kotlinc-check/stubs/androidx/compose/runtime/Immutable.kt"
+        )
+        FEATURE_CP=":$COROUTINES:$(find_jar org.jetbrains.kotlinx kotlinx-serialization-json-jvm):$(find_jar org.jetbrains.kotlinx kotlinx-serialization-core-jvm)"
+    fi
 
     # The blacklist harness drives the real JSON primitives, so the serialization runtime
     # rides both the compile and the runtime classpath for that one harness.

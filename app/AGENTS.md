@@ -424,6 +424,11 @@ existing installs so an update never takes adult features away.
 - The "has stopped responding" reports (#195, #201) are main-thread stalls, so any DB,
   chain-merge or extension work launched from a screen's `viewModelScope` must move to
   `launchIO`/`withIOContext`. The EH duplicate-chain resolution was running on the looper.
+- The 2026-12-23 ANR trace caught `FeedViewModel.recomputeEnhancementLists` on the looper inside
+  `FeedEnhancements.normalize` → `Regex.compile` (a fresh ICU pattern per title comparison in
+  `Suggestions.build`, quadratic in feed results × library/history seeds). Feed enhancements keep
+  one compiled pattern, precompute the seeds, and run the snapshot DB read plus scoring on IO;
+  `FeedEnhancementsHarness` asserts the cost so the regex-per-call regression cannot return.
 
 ## Conventions
 

@@ -12,6 +12,12 @@ import tachiyomi.domain.manga.model.Manga
  */
 object FeedEnhancements {
 
+    /**
+     * Compiled once per process. Building a fresh ICU regex for every title in
+     * [Suggestions.build] stalled the main thread long enough to trigger an ANR (2026-12-23).
+     */
+    private val NON_ALNUM = Regex("[^\\p{L}\\p{N}]+")
+
     enum class LibraryFilter { ALL, NOT_IN_LIBRARY, IN_LIBRARY }
 
     enum class ReadFilter { ALL, UNREAD, READ }
@@ -88,7 +94,7 @@ object FeedEnhancements {
 
     private fun normalize(value: String): String =
         value.lowercase()
-            .replace(Regex("[^\\p{L}\\p{N}]+"), " ")
+            .replace(NON_ALNUM, " ")
             .trim()
 
     /**
@@ -118,6 +124,12 @@ object FeedEnhancements {
             "vol", "volume", "chapter", "ch", "part", "season",
         )
 
+        private data class Seed(
+            val title: String,
+            val normalized: String,
+            val tokens: Set<String>,
+        )
+
         fun build(
             candidates: List<Manga>,
             library: List<Manga>,
@@ -125,7 +137,21 @@ object FeedEnhancements {
             limitPerSection: Int = 8,
         ): List<Section> {
             val libraryTitles = library.map { it.title }
-            val seedTitles = (historyTitles + libraryTitles).distinctBy { FeedEnhancements.normalize(it) }
+            // Normalize every library/history title once instead of once per candidate.
+            val libraryBases = libraryTitles.mapNotNull { title ->
+                val base = FeedEnhancements.normalize(title)
+                if (base.length >= 4) title to base else null
+            }.distinctBy { it.second }
+            val seedByNormalized = LinkedHashMap<String, Seed>()
+            for (title in historyTitles + libraryTitles) {
+                val normalized = FeedEnhancements.normalize(title)
+                if (normalized in seedByNormalized) continue
+                val seedTokens = tokensOf(normalized)
+                if (seedTokens.isNotEmpty()) {
+                    seedByNormalized[normalized] = Seed(title, normalized, seedTokens)
+                }
+            }
+            val seeds = seedByNormalized.values.toList()
             val tagAffinity = library
                 .flatMap { it.genre.orEmpty() }
                 .filter { it.isNotBlank() }
@@ -136,14 +162,14 @@ object FeedEnhancements {
             val scored = FeedEnhancements.dedupe(candidates)
                 .filterNot { it.favorite }
                 .mapNotNull { manga ->
-                    val tokens = tokens(manga.title)
                     val normalizedTitle = FeedEnhancements.normalize(manga.title)
-                    if (tokens.isEmpty()) return@mapNotNull null
+                    val candidateTokens = tokensOf(normalizedTitle)
+                    if (candidateTokens.isEmpty()) return@mapNotNull null
 
-                    franchiseBasis(libraryTitles, manga.title)?.let {
+                    franchiseBasis(libraryBases, normalizedTitle)?.let {
                         return@mapNotNull Suggestion(manga, Reason.FRANCHISE, it) to 100.0
                     }
-                    similarityBasis(seedTitles, normalizedTitle, tokens)?.let { (title, score) ->
+                    similarityBasis(seeds, normalizedTitle, candidateTokens)?.let { (title, score) ->
                         return@mapNotNull Suggestion(manga, Reason.SIMILARITY, title) to score * 10
                     }
                     val sharedTags = manga.genre.orEmpty()
@@ -174,42 +200,38 @@ object FeedEnhancements {
          * season marker is treated as the same franchise: "One Piece" and "One Piece Part 2"
          * belong together, "One Piece" and "One Punch Man" do not.
          */
-        private fun franchiseBasis(libraryTitles: List<String>, title: String): String? {
-            val candidate = FeedEnhancements.normalize(title)
+        private fun franchiseBasis(
+            libraryBases: List<Pair<String, String>>,
+            candidate: String,
+        ): String? {
             if (candidate.length < 4) return null
-            return libraryTitles.firstOrNull { libraryTitle ->
-                val base = FeedEnhancements.normalize(libraryTitle)
-                base.length >= 4 &&
-                    candidate != base &&
-                    candidate.startsWith("$base ")
-            }
+            return libraryBases.firstOrNull { (_, base) ->
+                candidate != base && candidate.startsWith("$base ")
+            }?.first
         }
 
         private fun similarityBasis(
-            seedTitles: List<String>,
+            seeds: List<Seed>,
             candidateTitle: String,
             candidateTokens: Set<String>,
         ): Pair<String, Double>? {
             var best: Pair<String, Double>? = null
-            for (seed in seedTitles) {
+            for (seed in seeds) {
                 // The same series is not a recommendation for itself.
-                if (FeedEnhancements.normalize(seed) == candidateTitle) continue
-                val seedTokens = tokens(seed)
-                if (seedTokens.isEmpty()) continue
-                val shared = candidateTokens.intersect(seedTokens).size
+                if (seed.normalized == candidateTitle) continue
+                val shared = candidateTokens.intersect(seed.tokens).size
                 if (shared == 0) continue
-                val union = candidateTokens.union(seedTokens).size
+                val union = candidateTokens.union(seed.tokens).size
                 val score = shared.toDouble() / union
                 if (score >= 0.5 && (best == null || score > best.second)) {
-                    best = seed to score
+                    best = seed.title to score
                 }
             }
             return best
         }
 
-        private fun tokens(title: String): Set<String> =
-            FeedEnhancements.normalize(title)
-                .split(' ')
+        private fun tokensOf(normalized: String): Set<String> =
+            normalized.split(' ')
                 .filter { it.length >= 3 && it !in STOP_WORDS && it.toIntOrNull() == null }
                 .toSet()
     }
