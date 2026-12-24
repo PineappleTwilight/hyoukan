@@ -37,6 +37,11 @@ The format is a modified version of [Keep a Changelog](https://keepachangelog.co
 - Fix app not reading `tachiyomix.extensionLib` extension metadata ([@AntsyLich](https://github.com/AntsyLich)) ([#3545](https://github.com/mihonapp/mihon/pull/3545), [#3559](https://github.com/mihonapp/mihon/pull/3559))
 - Fix reader navigator slider steps not updating after changing chapter ([@AntsyLich](https://github.com/AntsyLich)) ([#3549](https://github.com/mihonapp/mihon/pull/3549))
 
+## [v2.1.3] - 2026-12-24
+### Fix
+- Feed suggestions and filters no longer freeze the app on large libraries: title normalization now compiles its pattern once and reuses precomputed seeds, and the whole feed refresh runs off the main thread.
+
+
 ## [v2.1.2] - 2026-12-23
 ### New
 - Chapters can be exported to PDF: a new reader bottom-bar button (off by default) writes every image page of the open chapter into one PDF you save wherever you like, with a progress dialog and a cancel button.

@@ -13,4 +13,3 @@ files moved. See .github/scripts/release_notes.py.
 ### Improve
 
 ### Fix
-- Feed suggestions and filters no longer freeze the app on large libraries: title normalization now compiles its pattern once and reuses precomputed seeds, and the whole feed refresh runs off the main thread.
