@@ -825,6 +825,11 @@ for MAIN in "$HARNESS_DIR"/*Harness.kt; do
         )
         FEATURE_CP=":$COROUTINES:$(find_jar org.jetbrains.kotlinx kotlinx-serialization-core-jvm)"
     fi
+    if [ "$NAME" = "DualOcrMergeHarness" ]; then
+        SOURCES=(
+            "$REPO_ROOT/yakuyomi-engine/src/main/kotlin/exh/yakuyomi/DualOcrMerge.kt"
+        )
+    fi
     if [ "$NAME" = "SpreadLifecycleHarness" ]; then
         SOURCES+=("$REPO_ROOT/app/src/main/java/eu/kanade/tachiyomi/ui/reader/viewer/webgpu/WebGpuSpreadLifecycle.kt")
     fi

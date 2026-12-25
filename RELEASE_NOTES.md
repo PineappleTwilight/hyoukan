@@ -9,8 +9,10 @@ files moved. See .github/scripts/release_notes.py.
 -->
 
 ### New
+- The old blue Paper launcher icon is available again as a separate choice alongside the current Paper icon.
 
 ### Improve
+- When both OCR models are installed, the second model now double-checks low-confidence or blank OCR reads and keeps the more confident result, improving recognition of difficult text.
 - Smooth scrolling in the WebGPU reader: frames are paced to the display, page uploads and tile generation yield to the render thread, moving pages use the GPU's texture filter, animations prepare frames ahead, and continuous pages snap to whole pixels.
 - Long strip pages are laid out further ahead, and downloading ahead now happens once per chapter instead of on every page.
 

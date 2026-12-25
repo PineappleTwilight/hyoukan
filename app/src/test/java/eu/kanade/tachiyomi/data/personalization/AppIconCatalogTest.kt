@@ -12,7 +12,7 @@ class AppIconCatalogTest {
 
     @Test
     fun `catalog has unique ids components resources and one default`() {
-        appIconDefinitions.size shouldBe 10
+        appIconDefinitions.size shouldBe 11
         appIconDefinitions.map(AppIconDefinition::id).distinct().size shouldBe appIconDefinitions.size
         appIconDefinitions.map(AppIconDefinition::componentSuffix).distinct().size shouldBe appIconDefinitions.size
         appIconDefinitions.map(AppIconDefinition::mipmapName).distinct().size shouldBe appIconDefinitions.size

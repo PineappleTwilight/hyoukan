@@ -15,10 +15,13 @@ class NativeComponents(
     val detector: Detector,
     val ocr: Ocr,
     val inpainter: Inpainter,
+    /** Optional second OCR model used to verify low-confidence reads. */
+    val secondaryOcr: Ocr? = null,
 ) {
     fun closeAll() {
         runCatching { detector.close() }
         runCatching { ocr.close() }
+        runCatching { secondaryOcr?.close() }
         runCatching { inpainter.close() }
     }
 }

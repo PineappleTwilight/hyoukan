@@ -150,24 +150,55 @@ class YakuyomiEngine(
             val cfg = configFactory.defaultConfig()
             val detector = Detector(set.detectorNcnn ?: error("missing detector .param"), cfg.detector)
             val ocr = Ocr(set.ocr, alphabet, cfg.ocr)
+            val secondaryOcr = if (modelManager.customOcrActive()) {
+                null
+            } else {
+                secondaryOcrModel(set.ocr)?.let { path ->
+                    val secondaryAlphabet = loadAlphabet(path)
+                    if (secondaryAlphabet.size < 10) {
+                        logcat { "Yakuyomi secondary alphabet load failed, size=${secondaryAlphabet.size}" }
+                        null
+                    } else {
+                        Ocr(path, secondaryAlphabet, cfg.ocr)
+                    }
+                }
+            }
             val inpainter = Inpainter(set.aotInpainterNcnn ?: error("missing inpainter .param"), cfg.inpainter)
             try {
                 detector.warmUp()
                 ocr.warmUp()
+                secondaryOcr?.warmUp()
                 inpainter.warmUp()
             } catch (e: Throwable) {
-                // Never leak two of three sessions because the third failed to warm up.
+                // Never leak sessions because another one failed to warm up.
                 runCatching { detector.close() }
                 runCatching { ocr.close() }
+                runCatching { secondaryOcr?.close() }
                 runCatching { inpainter.close() }
                 throw e
             }
-            NativeComponents(detector, ocr, inpainter)
+            NativeComponents(detector, ocr, inpainter, secondaryOcr)
         } catch (e: Throwable) {
             lastBuildFailureMs = System.currentTimeMillis()
             logcat { "Yakuyomi engine init failed: ${e.message}" }
             null
         }
+    }
+
+    /**
+     * The other installed OCR model, when the app has both the bundled and the optional
+     * multilingual model on disk. The primary choice is [ModelSet.resolve]'s; this finds the
+     * remaining `.onnx` OCR file the same way [libModelSet] scans the directory.
+     */
+    private fun secondaryOcrModel(primary: String): String? {
+        val dir = modelsDir()
+        val primaryFile = runCatching { File(primary).canonicalFile }.getOrNull() ?: return null
+        return dir.listFiles()
+            ?.asSequence()
+            ?.filter { it.isFile && it.length() >= 1_000_000L }
+            ?.filter { it.name.endsWith(".onnx", ignoreCase = true) && it.name.contains("ocr", ignoreCase = true) }
+            ?.firstOrNull { runCatching { it.canonicalFile != primaryFile }.getOrDefault(false) }
+            ?.absolutePath
     }
 
     /**

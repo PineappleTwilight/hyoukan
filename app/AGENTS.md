@@ -36,7 +36,8 @@ Nebula, Matcha, Sunset) are full artwork variations: each keeps the open book bu
 crystal with a glyph that matches its name (crescent, blossom, droplet, flame, paper plane, ringed
 planet, tea leaf, sun) and gives the background matching scenery and a matching palette. They must
 stay distinct artwork, never palette-only variants that reuse the Frozen Book foreground with a
-different background colour. `legacy_houri` deliberately
+different background colour. `paper_blue` restores the pre-redesign blue Paper artwork as its own
+choice beside `paper`. `legacy_houri` deliberately
 retains the old pineapple through dedicated `*_legacy` foreground/background/monochrome resources —
 do not replace those when updating the default branding. The debug/beta build variants use darker
 foregrounds for their light backgrounds. The complete Frozen Book mark uses a shared **0.82 scale**

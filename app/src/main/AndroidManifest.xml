@@ -250,6 +250,25 @@
         </activity-alias>
 
         <activity-alias
+            android:name=".ui.main.MainActivityPaperBlue"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_paper_blue"
+            android:label="@string/app_name"
+            android:roundIcon="@mipmap/ic_launcher_paper_blue"
+            android:targetActivity=".ui.main.MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <!-- KMK: static launcher shortcuts ride the enabled alias, not MainActivity. -->
+            <meta-data
+                android:name="android.app.shortcuts"
+                android:resource="@xml/shortcuts" />
+        </activity-alias>
+
+        <activity-alias
             android:name=".ui.main.MainActivityNebula"
             android:enabled="false"
             android:exported="true"

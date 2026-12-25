@@ -68,6 +68,14 @@ internal val appIconDefinitions = listOf(
         labelRes = KMR.strings.pref_app_icon_paper,
     ),
     AppIconDefinition(
+        id = "paper_blue",
+        componentSuffix = "MainActivityPaperBlue",
+        mipmapName = "ic_launcher_paper_blue",
+        preview = R.mipmap.ic_launcher_paper_blue,
+        themeSeed = 0xFF16748E.toInt(),
+        labelRes = KMR.strings.pref_app_icon_paper_blue,
+    ),
+    AppIconDefinition(
         id = "nebula",
         componentSuffix = "MainActivityNebula",
         mipmapName = "ic_launcher_nebula",

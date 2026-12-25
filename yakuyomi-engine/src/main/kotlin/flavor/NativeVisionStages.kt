@@ -6,6 +6,7 @@ import android.graphics.Paint
 import android.graphics.PorterDuff
 import android.graphics.PorterDuffXfermode
 import android.graphics.Rect
+import exh.yakuyomi.DualOcrMerge
 import exh.yakuyomi.LongPageSlicer
 import exh.yakuyomi.YakuyomiEngine
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -207,6 +208,45 @@ class NativeOcrStage(
             } catch (e: Exception) {
                 throw MtlException.PipelineCrash("native OCR failed", e)
             }
+            // The optional second model checks only uncertain primary reads: a blank or
+            // low-confidence line gets a second opinion, and the more confident read wins.
+            // Running it on every line would double OCR cost for no gain on confident text.
+            vision.components.secondaryOcr?.let { secondaryOcr ->
+                val uncertain = nativeLines.indices.filter { index ->
+                    DualOcrMerge.needsVerification(
+                        DualOcrMerge.Read(nativeLines[index].text, nativeLines[index].confidence),
+                    )
+                }
+                if (uncertain.isNotEmpty()) {
+                    val secondLines = uncertain.map { index ->
+                        regions[index].toNativeLine().also { it.text = ""; it.confidence = 0f }
+                    }
+                    try {
+                        secondaryOcr.recognize(page, secondLines)
+                    } catch (e: kotlinx.coroutines.CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        logcat { "secondary OCR failed; keeping primary reads: ${e.message}" }
+                    }
+                    var improved = 0
+                    uncertain.forEachIndexed { checks, index ->
+                        val line = nativeLines[index]
+                        val other = secondLines[checks]
+                        val primaryRead = DualOcrMerge.Read(line.text, line.confidence)
+                        val secondaryRead = DualOcrMerge.Read(other.text, other.confidence)
+                        val chosen = DualOcrMerge.pick(primaryRead, secondaryRead)
+                        if (chosen === secondaryRead) {
+                            line.text = other.text
+                            line.confidence = other.confidence
+                            line.direction = other.direction
+                            improved++
+                        }
+                    }
+                    if (improved > 0) {
+                        logcat { "secondary OCR improved $improved/${uncertain.size} uncertain lines" }
+                    }
+                }
+            }
             // Group exactly as the old pipeline did, then stamp the region assignment back
             // onto the spine's lines: regionIndex, direction and angle travel with the line.
             val grouped = try {
@@ -227,6 +267,7 @@ class NativeOcrStage(
                 val region = lineToRegion[native]
                 ocrLine.copy(
                     text = native.text,
+                    confidence = native.confidence,
                     direction = region?.direction ?: native.direction,
                     angle = region?.angle ?: ocrLine.angle,
                     regionIndex = region?.let { grouped.indexOf(it) } ?: -1,
@@ -368,6 +409,7 @@ private fun OcrLine.toNativeLine(): TextLine {
     return TextLine(pts, confidence).apply {
         direction = this@toNativeLine.direction
         text = this@toNativeLine.text
+        this.confidence = this@toNativeLine.confidence
         tightQuad = this@toNativeLine.tightQuad?.map { Pt(it.x, it.y) }
     }
 }

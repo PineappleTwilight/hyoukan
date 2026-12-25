@@ -1094,6 +1094,7 @@
   <string name="pref_app_icon_ocean">Ocean</string>
   <string name="pref_app_icon_ember">Ember</string>
   <string name="pref_app_icon_paper">Paper</string>
+  <string name="pref_app_icon_paper_blue">Paper (blue)</string>
   <string name="pref_app_icon_nebula">Nebula</string>
   <string name="pref_app_icon_matcha">Matcha</string>
   <string name="pref_app_icon_sunset">Sunset</string>

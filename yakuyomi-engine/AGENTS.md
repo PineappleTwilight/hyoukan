@@ -141,7 +141,7 @@ are each already single-concern; do not split them for line count alone.
 | `YakuyomiEngine` | Native session lifetime and dispatch; nothing else |
 | `EngineConfigFactory` | prefs → config, typeface, text colour, orientation, rebuild triggers |
 | `LongPageStitcher` | Tall-page slicing, stitching, stats summing, region offsetting |
-| `NativeComponents` | The detector/OCR/inpainter sessions as one unit |
+| `NativeComponents` | The detector/OCR/inpainter sessions as one unit, plus the optional second OCR model when both are installed |
 | `LocalLlmManager` / `LlamaCppLlmBackend` | Local GGUF via llama.cpp; per-model sampling overrides |
 | `MangaTranslatorService` / `MangaTranslatorAuth` / `MangaTranslatorFingerprint` | Ichigo image translation; facade over session + device identity |
 | `LocalLlmAccelerator` | Probes whether `gpuLayers` can actually offload (GPU backend built in? Vulkan compute?) |
@@ -198,9 +198,9 @@ are each already single-concern; do not split them for line count alone.
 - OCR gets retries per failed line (`OcrRetryPolicy`): an empty or below-`minProb` read is
   re-run with a wider pad (capped at 12 px), with the strip inverted when it is dark (the
   recognizer is trained on dark-on-light), and with the other warp interpolation; the most
-  confident answer wins (`OcrRetryHarness`). A line that read fine is never re-run. This is
-  arbitration over one model's passes - the engine ships a single OCR model, so there is no
-  second engine to arbitrate across.
+  confident answer wins (`OcrRetryHarness`). A line that read fine is never re-run. When both
+  OCR models are installed, the second model also checks blank or low-confidence primary reads
+  (`DualOcrMerge`, `DualOcrMergeHarness`); a confident primary read is never overwritten.
 - Horizontal typesetting runs through `StaticLayout` (bidi, shaping, kerning, CJK breaking), with
   the largest font size that fits the region box, bounded by the original glyph size. The
   vertical CJK path is still the cell-based one, and the rotated portrait path lays out
