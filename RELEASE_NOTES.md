@@ -11,5 +11,9 @@ files moved. See .github/scripts/release_notes.py.
 ### New
 
 ### Improve
+- Smooth scrolling in the WebGPU reader: frames are paced to the display, page uploads and tile generation yield to the render thread, moving pages use the GPU's texture filter, animations prepare frames ahead, and continuous pages snap to whole pixels.
+- Long strip pages are laid out further ahead, and downloading ahead now happens once per chapter instead of on every page.
 
 ### Fix
+- The page loading spinner stops animating once the page has finished loading.
+- Predictive back animation now works on devices with ColorOS 17.

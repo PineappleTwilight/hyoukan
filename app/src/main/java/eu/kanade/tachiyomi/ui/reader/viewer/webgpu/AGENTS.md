@@ -399,8 +399,8 @@ publishes immutable snapshots. `DeviceTier`/`MemoryPressure` are shared with `co
   and evicting pages faster than they could decode - the same pages were decoded 40+ times and one
   session recorded 146 922 evictions - and the same walk inflates `pagesBelow`, which is the decode
   window and the page-cache size. The anchor itself may stay unsized: its neighbours can already be
-  visible below it. `ContinuousFrameCostHarness` asserts both (2 fetched pages with the rule, 25
-  and `below=24` without it).
+  visible below it. `ContinuousFrameCostHarness` asserts both (4 fetched pages with the unsized
+  stop and the one-page reach prefetch, 25 and `below=24` without the stop).
 - **A placement search stays inside the viewport.** `docTopOf` resolves a live Compose page's slot
   top for `ComposePageHost`; when the page is not yet in the last completed walk it used to scan the
   full 24-page window forward and then backward, creating and evicting a page per step for every
@@ -442,11 +442,11 @@ and a stale viewport can undo a jump. `ContinuousChapterProgressHarness` and
 
 ## Device creation and recovery
 
-Initial and recovered devices both use canonical v60 creation: a Compatibility adapter/device,
-optional `TimestampQuery`, adapter texture/immediate limits, and no `CoreFeaturesAndLimits` upgrade.
-Non-PowerVR adapters therefore lose the old fork's optional core upgrade; PowerVR behavior is
-unchanged because it already stayed in Compatibility mode. This does not remove Hyoukan recovery,
-device generations/caches, PowerVR probe policy, upload pacing, or diagnostics.
+Initial and recovered devices both use Compatibility creation: a Compatibility adapter/device,
+optional `TimestampQuery`, adapter texture/immediate limits, and `CoreFeaturesAndLimits` off
+PowerVR so 8-bit textures can be read through an sRGB view for the texture-filter draw path.
+PowerVR stays without the core upgrade. This does not remove Hyoukan recovery, device
+generations/caches, PowerVR probe policy, upload pacing, or diagnostics.
 
 ## Decoder orientation ownership
 

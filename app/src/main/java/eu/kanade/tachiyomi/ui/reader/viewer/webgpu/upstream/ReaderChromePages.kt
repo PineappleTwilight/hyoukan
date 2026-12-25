@@ -27,8 +27,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.roundToIntRect
 import androidx.compose.ui.util.fastCoerceIn
 // KMK --> First-viewport loading geometry.
 import androidx.compose.foundation.layout.height
@@ -243,6 +247,10 @@ class TransitionPage(
     val prevChapter: ReaderChapter?,
     val nextChapter: ReaderChapter?,
 ) : ReaderComposePage(viewer, ComposePageSize.Wrap) {
+    init {
+        // Only the text is captured, not the padding around it, once it's laid out
+        if (viewer is WebGpuViewerContinuous) contentBounds = IntRect.Zero
+    }
 
     /** As the pager and webtoon adapters framed it: leaving [prevChapter] for [nextChapter]. */
     private val transition: ChapterTransition? = when {
@@ -271,7 +279,14 @@ class TransitionPage(
             } else {
                 Modifier.padding(horizontal = TRANSITION_SIDE_PADDING.dp)
             }
-            Box(modifier = padding.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
+            Box(
+                modifier = padding
+                    .fillMaxWidth()
+                    .onGloballyPositioned {
+                        if (viewer is WebGpuViewerContinuous) contentBounds = it.boundsInRoot().roundToIntRect()
+                    },
+                contentAlignment = Alignment.TopCenter,
+            ) {
                 ChapterTransition(
                     transition = transition,
                     currChapterDownloaded = transition.from.pageLoader?.isLocal == true,

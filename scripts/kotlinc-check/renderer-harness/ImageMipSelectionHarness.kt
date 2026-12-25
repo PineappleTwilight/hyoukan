@@ -34,6 +34,7 @@ private fun level(width: Int, height: Int, scale: Float): FakeLevel {
     every { mipmap.tilesInRect(any(), any(), any(), any()) } returns listOf(
         Mipmap.TileRect(texture, view, 0, 0, width, height),
     )
+    every { mipmap.srgbView(any(), any()) } returns null
     return FakeLevel(mipmap, view)
 }
 

@@ -467,6 +467,10 @@ class ReaderViewModel(
 
     private val downloadAheadAmount = downloadPreferences.autoDownloadWhileReading().get()
 
+    /** The chapters [downloadNextChapters] last ran for: it's called on every page, once per opened chapter is enough. */
+    @Volatile
+    private var downloadedAheadFor: ViewerChapters? = null
+
     // KMK -->
     private val chapterCompleteSoundPlayer: ChapterCompleteSoundPlayer by lazy {
         ChapterCompleteSoundPlayer(
@@ -1005,7 +1009,9 @@ class ReaderViewModel(
 
         // Only download ahead if current + next chapter is already downloaded too to avoid jank
         if (getCurrentChapter()?.pageLoader !is DownloadPageLoader) return
-        val nextChapter = state.value.viewerChapters?.nextChapter?.chapter ?: return
+        val chapters = state.value.viewerChapters ?: return
+        val nextChapter = chapters.nextChapter?.chapter ?: return
+        if (chapters === downloadedAheadFor) return
 
         // KMK -->
         val mangas = state.value.mergedManga ?: mapOf(manga.id to manga)
@@ -1023,6 +1029,7 @@ class ReaderViewModel(
                 // KMK <--
             )
             if (!isNextChapterDownloaded) return@launchIO
+            downloadedAheadFor = chapters
 
             val chaptersToDownload = getNextChapters.await(
                 manga.id,

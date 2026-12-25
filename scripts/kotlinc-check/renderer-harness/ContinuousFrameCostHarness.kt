@@ -13,8 +13,10 @@ import io.mockk.unmockkAll
 private const val VIEWPORT_WIDTH = 1080
 private const val VIEWPORT_HEIGHT = 2400
 private const val SHORT_PAGE_HEIGHT = 100
-private const val UNCHANGED_BUDGET = 26
-private const val MOVING_BUDGET = 53
+// The reach prefetch (nextPages) looks one page either side of the walk, adding one provider
+// lookup to each frame's accounting; the budget stays far below the old 24-page-cap behaviour.
+private const val UNCHANGED_BUDGET = 27
+private const val MOVING_BUDGET = 54
 
 private fun mockAndroidLogging() {
     mockkStatic(Log::class)
@@ -139,7 +141,9 @@ private fun checkUnsizedRunDoesNotExtendTheWalk() {
         "measured: unsized run after the anchor fetched=${fixture.fetchCalls} " +
             "below=${fixture.state.pagesBelow}",
     )
-    check(fixture.fetchCalls <= 3) {
+    // The walk stays bounded at the unsized page; the reach prefetch (nextPages) may look one
+    // page either side, which is still constant rather than the 24-page cap.
+    check(fixture.fetchCalls <= 4) {
         "An unsized page after the anchor must end the forward walk, " +
             "but it fetched ${fixture.fetchCalls} pages"
     }
