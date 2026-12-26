@@ -219,7 +219,10 @@ class NativeOcrStage(
                 }
                 if (uncertain.isNotEmpty()) {
                     val secondLines = uncertain.map { index ->
-                        regions[index].toNativeLine().also { it.text = ""; it.confidence = 0f }
+                        regions[index].toNativeLine().also {
+                            it.text = ""
+                            it.confidence = 0f
+                        }
                     }
                     try {
                         secondaryOcr.recognize(page, secondLines)

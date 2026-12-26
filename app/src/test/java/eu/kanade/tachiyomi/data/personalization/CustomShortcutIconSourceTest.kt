@@ -12,7 +12,7 @@ class CustomShortcutIconSourceTest {
     fun `every built-in launcher icon is available as a shortcut preset`() {
         val presetIds = appIconDefinitions.map(AppIconDefinition::id)
 
-        presetIds.size shouldBe 10
+        presetIds.size shouldBe 11
         presetIds.forEach { presetId ->
             resolveCustomShortcutIconSource(
                 storedPresetId = presetId,
