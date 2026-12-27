@@ -16,7 +16,12 @@ import java.io.File
 /**
  * Loader used to load a chapter from an archive file.
  */
-internal class ArchivePageLoader(private val reader: ArchiveReader) : PageLoader() {
+internal class ArchivePageLoader(
+    private val reader: ArchiveReader,
+    // KMK -->
+    private val music: SavedMusic? = null,
+    // KMK <--
+) : PageLoader() {
     // SY -->
     private val mutex = Mutex()
     private val context: Application by lazy { globalAppGraph.context as Application }
@@ -35,7 +40,10 @@ internal class ArchivePageLoader(private val reader: ArchiveReader) : PageLoader
             tmpDir.mkdirs()
             reader.useEntries { entries ->
                 entries
-                    .filter { it.isFile && ImageUtil.isImage(it.name) { reader.getInputStream(it.name)!! } }
+                    .filter {
+                        it.isFile /* KMK --> */ && music?.isTrack(it.name) != true /* KMK <-- */
+                    }
+                    .filter { ImageUtil.isImage(it.name) { reader.getInputStream(it.name)!! } }
                     .sortedWith { f1, f2 -> f1.name.compareToCaseInsensitiveNaturalOrder(f2.name) }
                     .forEach { entry ->
                         File(tmpDir, entry.name.substringAfterLast("/"))
@@ -57,11 +65,14 @@ internal class ArchivePageLoader(private val reader: ArchiveReader) : PageLoader
     override suspend fun getPages(): List<ReaderPage> = reader.useEntries { entries ->
         // SY -->
         if (readerPreferences.archiveReaderMode().get() == ReaderPreferences.ArchiveReaderMode.CACHE_TO_DISK) {
-            return DirectoryPageLoader(UniFile.fromFile(tmpDir)!!).getPages()
+            return DirectoryPageLoader(UniFile.fromFile(tmpDir)!!).getPages() /* KMK --> */.also { music?.addTo(it) } /* KMK <-- */
         }
         // SY <--
         val sorted = entries
-            .filter { it.isFile && ImageUtil.isImage(it.name) { reader.getInputStream(it.name)!! } }
+            .filter {
+                it.isFile /* KMK --> */ && music?.isTrack(it.name) != true /* KMK <-- */
+            }
+            .filter { ImageUtil.isImage(it.name) { reader.getInputStream(it.name)!! } }
             .sortedWith { f1, f2 -> f1.name.compareToCaseInsensitiveNaturalOrder(f2.name) }
             .toList()
         val pages = ArrayList<ReaderPage>(sorted.size)
@@ -87,6 +98,9 @@ internal class ArchivePageLoader(private val reader: ArchiveReader) : PageLoader
                 status = Page.State.Ready
             }
         }
+        // KMK -->
+        music?.addTo(pages)
+        // KMK <--
         return pages
     }
 

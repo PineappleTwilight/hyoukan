@@ -109,6 +109,10 @@ class Downloader(
      */
     private val fileOps = DownloadFileOps(context, downloadPreferences)
 
+    // KMK -->
+    private val musicDownloader by lazy { MusicDownloader(context, globalAppGraph.musicCache) }
+    // KMK <--
+
     /**
      * Queue where active downloads are kept.
      */
@@ -511,11 +515,18 @@ class Downloader(
                 return
             }
 
+            // KMK -->
+            val music = musicDownloader.download(pageList, download.source, tmpDir)
+            // KMK <--
+
             createComicInfoFile(
                 tmpDir,
                 download.manga,
                 download.chapter,
                 download.source,
+                // KMK -->
+                music,
+                // KMK <--
             )
 
             // Only rename the directory if it's downloaded
@@ -745,6 +756,9 @@ class Downloader(
         manga: Manga,
         chapter: Chapter,
         source: HttpSource,
+        // KMK -->
+        music: ComicInfo.Music?,
+        // KMK <--
     ) {
         val categories = getCategories.await(manga.id).map { it.name.trim() }.takeUnless { it.isEmpty() }
         val urls = getTracks.await(manga.id)
@@ -760,7 +774,7 @@ class Downloader(
             urls,
             categories,
             source.name,
-        )
+        )/* KMK --> */.copy(music = music)/* KMK <-- */
 
         // Remove the old file
         dir.findFile(COMIC_INFO_FILE)?.delete()

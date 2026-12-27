@@ -132,6 +132,7 @@ fun ChapterListDialog(
                     // KMK -->
                     chapterThumbnail = chapterItem.chapter.thumbnail,
                     showChapterThumbnails = showChapterThumbnails,
+                    hasMusic = chapterItem.chapter.hasMusic,
                     // KMK <--
                     onLongClick = { onBookmark(chapterItem.chapter) },
                     onClick = { onClickChapter(chapterItem.chapter) },

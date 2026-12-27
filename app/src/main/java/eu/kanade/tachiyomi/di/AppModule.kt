@@ -74,7 +74,9 @@ class AppModule(val app: Application) : InjektModule {
 
         addSingletonFactory { UniFileTempFileManager(app) }
 
-        addSingletonFactory { ChapterCache(app, get(), get()) }
+        // KMK --> The music cache can only be opened once, so it's Metro's
+        addSingletonFactory { ChapterCache(app, get(), get(), mihon.app.di.globalAppGraph.musicCache) }
+        // KMK <--
         addSingletonFactory { CoverCache(app) }
 
         addSingletonFactory { NetworkHelper(app, get(), get()) }

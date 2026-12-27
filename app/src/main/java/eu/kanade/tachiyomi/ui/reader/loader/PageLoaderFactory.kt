@@ -16,6 +16,7 @@ import eu.kanade.tachiyomi.source.text.TextSource
 import eu.kanade.tachiyomi.ui.reader.model.ReaderChapter
 import eu.kanade.tachiyomi.ui.reader.setting.ReaderPreferences
 import logcat.LogPriority
+import mihon.app.di.globalAppGraph
 import mihon.core.archive.archiveReader
 import mihon.core.archive.epubReader
 import tachiyomi.core.common.i18n.stringResource
@@ -252,8 +253,21 @@ private object DefaultPageLoaderProvider : PageLoaderProvider {
         fun localLoader(source: LocalSource): PageLoader {
             return source.getFormat(dbChapter).let { format ->
                 when (format) {
-                    is Format.Directory -> DirectoryPageLoader(format.file)
-                    is Format.Archive -> ArchivePageLoader(format.file.archiveReader(context))
+                    is Format.Directory -> DirectoryPageLoader(
+                        format.file,
+                        // KMK -->
+                        SavedMusic.fromDirectory(globalAppGraph.xml, format.file),
+                        // KMK <--
+                    )
+                    is Format.Archive -> {
+                        // KMK -->
+                        val reader = format.file.archiveReader(context)
+                        ArchivePageLoader(
+                            reader,
+                            SavedMusic.fromArchive(context, globalAppGraph.xml, format.file, reader),
+                        )
+                        // KMK <--
+                    }
                     is Format.Epub -> EpubPageLoader(format.file.epubReader(context))
                     // KMK --> Prose books are claimed by TextEntryPageLoaderProvider before the
                     // image chain is consulted; reaching this is a routing bug, not a format.

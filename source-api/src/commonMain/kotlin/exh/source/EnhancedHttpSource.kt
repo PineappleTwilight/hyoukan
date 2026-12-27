@@ -174,6 +174,10 @@ class EnhancedHttpSource(
      */
     override suspend fun getImage(page: Page) = source().getImage(page)
 
+    // KMK -->
+    override suspend fun musicRequest(page: Page) = source().getMusicRequest(page)
+    // KMK <--
+
     /**
      * Returns the url of the provided manga
      *

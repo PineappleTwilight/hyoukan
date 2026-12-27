@@ -136,6 +136,10 @@
   <string name="pref_library_filter_categories_details">Entries in excluded categories will not be shown even if they are also in included categories.</string>
   <string name="updating">Updating</string>
   <string name="pref_show_empty_categories_search">Show empty categories during search/filtering</string>
+  <string name="pref_play_music">Play chapter music</string>
+  <string name="action_play_music">Play music</string>
+  <string name="action_stop_music">Stop music</string>
+  <string name="chapter_has_music">Has music</string>
   <string name="pref_show_chapter_thumbnails">Show chapter thumbnails</string>
   <string name="pref_show_chapter_thumbnails_summary">Display the image a source provides for a chapter in chapter lists</string>
   <string name="pref_dump_system_logs">Share system logs</string>

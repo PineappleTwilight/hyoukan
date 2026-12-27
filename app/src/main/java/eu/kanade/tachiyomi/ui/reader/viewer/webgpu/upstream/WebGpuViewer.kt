@@ -69,6 +69,7 @@ import eu.kanade.tachiyomi.ui.reader.setting.ReaderPreferences.TransitionAnimati
 // KMK --> Reviewed Hyoukan compatibility hook; see FEATURE_LEDGER.md.
 import eu.kanade.tachiyomi.ui.reader.setting.ReadingMode
 // KMK <--
+import eu.kanade.tachiyomi.ui.reader.spreadMusicPage
 import eu.kanade.tachiyomi.ui.reader.viewer.LongStripSettings
 import eu.kanade.tachiyomi.ui.reader.viewer.PagedSettings
 import eu.kanade.tachiyomi.ui.reader.viewer.ReaderPageImageView.ZoomStartPosition
@@ -1021,6 +1022,13 @@ open class WebGpuViewer(
         val readerPage = page as? ViewerReaderPage ?: return null
         return spreadPartner(readerPage) ?: readerPage
     }
+
+    // KMK -->
+    private fun musicPage(page: ViewerPage): ReaderPage? {
+        val readerPage = page as? ViewerReaderPage ?: return null
+        return spreadMusicPage(readerPage.page, spreadPartner(readerPage)?.page)
+    }
+    // KMK <--
 
     private fun buildSpreadPage(page: ViewerPage): ImagePage {
         if (page !is ViewerReaderPage) {
@@ -2686,7 +2694,10 @@ open class WebGpuViewer(
         val page = currentPage ?: getPage(pages[min(chapters.currChapter.requestedPage, pages.lastIndex)])
         val anchor = getSpreadAnchor(page)
         currentPage = anchor
-        progressPage(anchor)?.let { activity.onPageSelected(it.page) }
+        // KMK --> The long strip picks its music itself; the page at its top can be of the chapter before.
+        val musicPage = musicPage(anchor).takeIf { freshOpen || !isContinuous }
+        progressPage(anchor)?.let { activity.onPageSelected(it.page, musicPage = musicPage) }
+        // KMK <--
         preloadPages(anchor)
 
         viewerState.apply {
@@ -2719,7 +2730,10 @@ open class WebGpuViewer(
                         if (!activity.isScrollingThroughPages) {
                             activity.hideMenu()
                         }
-                        progressPage(settled)?.let { activity.onPageSelected(it.page) }
+                        // KMK --> Chapter music stops on a transition.
+                        progressPage(settled)?.let { activity.onPageSelected(it.page, musicPage = musicPage(settled)) }
+                            ?: activity.onTransitionSelected()
+                        // KMK <--
                     }
                     preloadPages(settled)
 
@@ -2762,7 +2776,10 @@ open class WebGpuViewer(
         synchronized(lock) { flushDeferredCleanup() }
 
         currentPage = newPage
-        progressPage(newPage)?.let { activity.onPageSelected(it.page) }
+        // KMK --> Chapter music stops on a transition.
+        progressPage(newPage)?.let { activity.onPageSelected(it.page, musicPage = musicPage(newPage)) }
+            ?: activity.onTransitionSelected()
+        // KMK <--
         preloadPages(newPage)
 
         (newPage as? ViewerTransitionPage)?.let { ViewerTransitionPage ->

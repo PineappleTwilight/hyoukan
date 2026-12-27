@@ -60,6 +60,10 @@ fun ReaderAppBars(
     onClickTopAppBar: () -> Unit,
     bookmarked: Boolean,
     onToggleBookmarked: () -> Unit,
+    // KMK -->
+    playMusic: Boolean?,
+    onTogglePlayMusic: () -> Unit,
+    // KMK <--
     onOpenInWebView: (() -> Unit)?,
     onOpenInBrowser: (() -> Unit)?,
     onShare: (() -> Unit)?,
@@ -179,6 +183,10 @@ fun ReaderAppBars(
                     navigateUp = navigateUp,
                     bookmarked = bookmarked,
                     onToggleBookmarked = onToggleBookmarked,
+                    // KMK -->
+                    playMusic = playMusic,
+                    onTogglePlayMusic = onTogglePlayMusic,
+                    // KMK <--
                     // SY -->
                     onOpenInWebView = null, // onOpenInWebView,
                     onOpenInBrowser = null, // onOpenInBrowser,

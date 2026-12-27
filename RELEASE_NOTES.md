@@ -10,6 +10,7 @@ files moved. See .github/scripts/release_notes.py.
 
 ### New
 - The old blue Paper launcher icon is available again as a separate choice alongside the current Paper icon.
+- Chapters with background music from their source now play it while you read, crossfading between tracks. It works online, in downloads and in the local source; a button in the reader stops it, and Settings → Reader has **Play chapter music** to turn it off.
 
 ### Improve
 - When both OCR models are installed, the second model now double-checks low-confidence or blank OCR reads and keeps the more confident result, improving recognition of difficult text.

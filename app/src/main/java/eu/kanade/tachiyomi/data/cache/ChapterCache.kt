@@ -42,6 +42,9 @@ class ChapterCache(
     // SY -->
     readerPreferences: ReaderPreferences,
     // SY <--
+    // KMK -->
+    private val musicCache: MusicCache,
+    // KMK <--
 ) {
 
     // --> EH
@@ -78,7 +81,7 @@ class ChapterCache(
      * Returns real size of directory in human readable format.
      */
     val readableSize: String
-        get() = Formatter.formatFileSize(context, realSize)
+        get() = Formatter.formatFileSize(context, realSize /* KMK --> */ + musicCache.size /* KMK <-- */)
 
     // --> EH
     // Cache size is in MB
@@ -358,7 +361,7 @@ class ChapterCache(
                 deletedFiles++
             }
         }
-        return deletedFiles
+        return deletedFiles /* KMK --> */ + musicCache.clear() /* KMK <-- */
     }
 
     /**

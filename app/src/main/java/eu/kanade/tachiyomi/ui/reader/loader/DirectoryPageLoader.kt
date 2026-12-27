@@ -9,12 +9,20 @@ import tachiyomi.core.common.util.system.ImageUtil
 /**
  * Loader used to load a chapter from a directory given on [file].
  */
-internal class DirectoryPageLoader(val file: UniFile) : PageLoader() {
+internal class DirectoryPageLoader(
+    val file: UniFile,
+    // KMK -->
+    private val music: SavedMusic? = null,
+    // KMK <--
+) : PageLoader() {
 
     override var isLocal: Boolean = true
 
     override suspend fun getPages(): List<ReaderPage> {
         return file.listFiles()
+            // KMK -->
+            ?.filter { music?.isTrack(it.name) != true }
+            // KMK <--
             ?.filter { !it.isDirectory && ImageUtil.isImage(it.name) { it.openInputStream() } }
             ?.sortedWith { f1, f2 -> f1.name.orEmpty().compareToCaseInsensitiveNaturalOrder(f2.name.orEmpty()) }
             ?.mapIndexed { i, file ->
@@ -25,5 +33,8 @@ internal class DirectoryPageLoader(val file: UniFile) : PageLoader() {
                 }
             }
             .orEmpty()
+            // KMK -->
+            .also { music?.addTo(it) }
+        // KMK <--
     }
 }

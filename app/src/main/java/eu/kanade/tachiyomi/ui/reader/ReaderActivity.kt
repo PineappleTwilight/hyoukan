@@ -938,6 +938,8 @@ class ReaderActivity : BaseActivity() {
         // Bank the open reading segment so backgrounded time is paused for webhook
         // reading-time reports instead of being silently discarded on resume.
         viewModel.pauseWebhookReadingTime()
+
+        viewModel.music.pause()
         // KMK <--
 
         lifecycleScope.launchNonCancellable {
@@ -963,6 +965,8 @@ class ReaderActivity : BaseActivity() {
         // The counterpart to onPause's hook: a viewer that backed off while stopped samples its
         // live state again immediately, rather than waiting out the idle cadence's ten seconds.
         viewModel.state.value.viewer?.onActivityStart()
+
+        viewModel.music.resume()
         // KMK <--
 
         // AM (DISCORD) -->
@@ -1291,6 +1295,10 @@ class ReaderActivity : BaseActivity() {
         }
         // KMK <--
 
+        // KMK -->
+        val playMusic by viewModel.music.enabled.collectAsState()
+        // KMK <--
+
         ReaderAppBars(
             visible = state.menuVisible,
 
@@ -1300,6 +1308,10 @@ class ReaderActivity : BaseActivity() {
             onClickTopAppBar = ::openMangaScreen,
             bookmarked = state.bookmarked,
             onToggleBookmarked = viewModel::toggleChapterBookmark,
+            // KMK -->
+            playMusic = playMusic.takeIf { state.currentChapter?.chapter?.hasMusic == true },
+            onTogglePlayMusic = viewModel::togglePlayMusic,
+            // KMK <--
             onOpenInWebView = ::openChapterInWebView.takeIf { isHttpSource },
             onOpenInBrowser = ::openChapterInBrowser.takeIf { isHttpSource },
             onShare = ::shareChapter.takeIf { isHttpSource },
@@ -2015,8 +2027,16 @@ class ReaderActivity : BaseActivity() {
     /**
      * Called from the viewer whenever a [page] is marked as active. It updates the values of the
      * bottom menu and delegates the change to the presenter.
+     *
+     * @param musicPage the page whose music is to play, or null when the viewer selects it apart from the page.
      */
-    fun onPageSelected(page: ReaderPage, hasExtraPage: Boolean = false) {
+    fun onPageSelected(
+        page: ReaderPage,
+        hasExtraPage: Boolean = false,
+        // KMK -->
+        musicPage: ReaderPage? = page,
+        // KMK <--
+    ) {
         // SY -->
         val pageNumber = page.chapter.displayNumber(page)
         val currentPageText = if (hasExtraPage) {
@@ -2040,7 +2060,22 @@ class ReaderActivity : BaseActivity() {
             runCatching { readerAchievementHandler.onDoublePageDisplayed() }
         }
         viewModel.onPageSelected(page, /* SY --> */ currentPageText, hasExtraPage /* SY <-- */)
+        // KMK -->
+        musicPage?.let(::onMusicPageSelected)
+        // KMK <--
     }
+
+    // KMK -->
+    /** Called from the viewer when the music of [page] is to play, for viewers that select it apart from the page. */
+    fun onMusicPageSelected(page: ReaderPage) {
+        viewModel.onMusicPageSelected(page)
+    }
+
+    /** Called from the viewer when a chapter transition is selected instead of a page. */
+    fun onTransitionSelected() {
+        viewModel.music.onTransitionSelected()
+    }
+    // KMK <--
 
     /**
      * Called from the viewer whenever a [page] is long clicked. A bottom sheet with a list of
