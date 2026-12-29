@@ -66,6 +66,10 @@ CREATE TABLE manga(
 );
 
 CREATE INDEX manga_user_favorite_at_index ON manga(user_favorite_at) WHERE user_favorite_at IS NOT NULL;
+-- HYO -->
+CREATE INDEX manga_chapter_next_update_index ON manga(state_chapter_next_update) WHERE user_favorite_at IS NOT NULL;
+CREATE INDEX manga_source_favorite_index ON manga(source_id) WHERE user_favorite_at IS NOT NULL;
+-- HYO <--
 
 CREATE TRIGGER update_last_favorited_at_mangas
 AFTER UPDATE OF user_favorite_at ON manga
@@ -311,6 +315,24 @@ WHERE state_chapter_next_update >= :startOfDay
 AND user_favorite_at IS NOT NULL
 AND remote_status IN :statuses
 ORDER BY state_chapter_next_update ASC;
+
+-- HYO --> Updating candidates without the next-update lower bound (overdue entries included).
+getUpdatingManga:
+SELECT
+    id, source_id, remote_url, remote_title, remote_author, remote_artist, remote_description,
+    remote_genre, remote_status, remote_cover, remote_update_strategy, remote_memo,
+    user_favorite_at, user_notes, user_reader_flags, user_chapter_flags,
+    state_chapter_last_update, state_chapter_next_update, state_chapter_fetch_interval,
+    state_cover_last_modified, state_initialized,
+    last_modified_at, favorite_modified_at, version, is_syncing,
+    scanlator_priority, blacklisted_chapters, reread_count, rereading, reread_started_at,
+    scanlator_range_rules, is_light_novel,
+    remote_alt_titles, remote_banner, remote_language, remote_original_language, remote_content_rating, remote_rating,
+    remote_reading_mode, remote_external_links, remote_extra_info, remote_trackers, remote_stats
+FROM manga
+WHERE user_favorite_at IS NOT NULL
+ORDER BY state_chapter_next_update ASC;
+-- HYO <--
 
 resetViewerFlags:
 UPDATE manga

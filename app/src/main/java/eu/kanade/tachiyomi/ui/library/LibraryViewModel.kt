@@ -54,6 +54,7 @@ import kotlinx.collections.immutable.PersistentList
 import kotlinx.collections.immutable.persistentSetOf
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.collections.immutable.toImmutableSet
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.DelicateCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.Flow
@@ -183,7 +184,6 @@ class LibraryViewModel(
         libraryPreferences = libraryPreferences,
         trackerManager = trackerManager,
         sourceManager = sourceManager,
-        getTracks = getTracks,
         getIdsOfFavoriteMangaWithMetadata = getIdsOfFavoriteMangaWithMetadata,
         getSearchTags = getSearchTags,
         getSearchTitles = getSearchTitles,
@@ -270,7 +270,7 @@ class LibraryViewModel(
                     ::Triple,
                 ),
                 combine(
-                    getTracksPerManga.subscribe(),
+                    getTracksPerMangaFlow(),
                     getTrackingFiltersFlow(),
                     libraryPreferences.filterTrackingOverall().changes(),
                     ::Triple,
@@ -335,6 +335,7 @@ class LibraryViewModel(
                                     query = searchQuery,
                                     loggedInTrackServices = trackingFilters,
                                     categories = categories,
+                                    tracksByMangaId = tracksMap,
                                     seriesNameByMangaId = seriesNameByMangaId,
                                 )
                                 // SY <--
@@ -818,6 +819,24 @@ class LibraryViewModel(
         }
     }
 
+    // HYO --> No tracker logged in and no tracked filter on: skip loading every track row.
+    private fun getTracksPerMangaFlow(): Flow<Map<Long, List<Track>>> {
+        val shouldLoad = combine(
+            trackerManager.loggedInTrackersFlow(),
+            libraryPreferences.filterTrackingOverall().changes(),
+        ) { loggedInTrackers, trackedOverall ->
+            loggedInTrackers.isNotEmpty() || trackedOverall != TriState.DISABLED
+        }
+        return shouldLoad.flatMapLatest { load ->
+            if (!load) {
+                flowOf(emptyMap())
+            } else {
+                getTracksPerManga.subscribe()
+            }
+        }
+    }
+    // HYO <--
+
     /**
      * Flow of tracking filter preferences
      *
@@ -853,22 +872,30 @@ class LibraryViewModel(
     }
 
     suspend fun getNextUnreadChapter(manga: Manga): Chapter? {
+        // Library items are slim projections without scanlator fields; read them fresh.
+        val fresh = try {
+            mangaRepository.getMangaById(manga.id)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            return null
+        }
         // SY -->
         val mergedManga = getMergedMangaById.await(manga.id).associateBy { it.id }
-        return if (isMergedSourceId(manga.source)) {
+        return if (isMergedSourceId(fresh.source)) {
             getMergedChaptersByMangaId.await(manga.id, applyFilter = true)
         } else {
             getChaptersByMangaId.await(manga.id, applyFilter = true)
         }
             // KMK -->
             .applyScanlatorVisibility(
-                priority = manga.scanlatorPriority,
-                blacklistedChapters = manga.blacklistedChapters,
-                rangeRules = manga.scanlatorRangeRules,
+                priority = fresh.scanlatorPriority,
+                blacklistedChapters = fresh.blacklistedChapters,
+                rangeRules = fresh.scanlatorRangeRules,
                 mergeEnabled = libraryPreferences.smartScanlatorMerge().get(),
             )
             // KMK <--
-            .getNextUnread(manga, downloadManager, mergedManga)
+            .getNextUnread(fresh, downloadManager, mergedManga)
         // SY <--
     }
 

@@ -5,6 +5,7 @@ import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.conflate
 import tachiyomi.core.common.util.lang.toLong
 import tachiyomi.data.DatabaseHandler
 import tachiyomi.domain.chapter.model.BookmarkColor
@@ -37,6 +38,7 @@ class UpdatesRepositoryImpl(
         bookmarked: Boolean?,
         hideExcludedScanlators: Boolean,
     ): Flow<List<UpdatesWithRelations>> {
+        // Writes during a library update coalesce instead of re-running the view per commit.
         return databaseHandler.subscribeToList {
             updatesViewQueries.getRecentUpdatesWithFilters(
                 after = after,
@@ -48,7 +50,7 @@ class UpdatesRepositoryImpl(
                 hideExcludedScanlators = hideExcludedScanlators.toLong(),
                 mapper = ::mapUpdatesWithRelations,
             )
-        }
+        }.conflate()
     }
 
     override fun subscribeWithRead(
@@ -58,7 +60,7 @@ class UpdatesRepositoryImpl(
     ): Flow<List<UpdatesWithRelations>> {
         return databaseHandler.subscribeToList {
             getUpdatesByReadStatus(read, after, limit)
-        }
+        }.conflate()
     }
 
     // KMK: Mihon's #4022 split - SQLite only uses a partial index when the query's own

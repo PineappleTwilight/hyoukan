@@ -5,12 +5,14 @@ import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import logcat.LogPriority
 import tachiyomi.core.common.util.lang.toLong
 import tachiyomi.core.common.util.system.logcat
 import tachiyomi.data.BlacklistColumnAdapter
+import tachiyomi.data.Database
 import tachiyomi.data.DatabaseHandler
 import tachiyomi.data.ExternalLinksColumnAdapter
 import tachiyomi.data.ExtraInfoColumnAdapter
@@ -25,6 +27,7 @@ import tachiyomi.domain.category.model.Category
 import tachiyomi.domain.library.model.LibraryManga
 import tachiyomi.domain.library.service.LibraryPreferences
 import tachiyomi.domain.manga.model.Manga
+import tachiyomi.domain.manga.model.MangaChapterCounts
 import tachiyomi.domain.manga.model.MangaUpdate
 import tachiyomi.domain.manga.model.MangaWithChapterCount
 import tachiyomi.domain.manga.repository.MangaRepository
@@ -80,11 +83,12 @@ class MangaRepositoryImpl(
     }
 
     override suspend fun getLibraryManga(): List<LibraryManga> {
+        handler.await { refillChapterStats() }
         return try {
             handler.awaitList {
-                libraryViewQueries.library(
+                libraryViewQueries.librarySlim(
                     libraryPreferences.smartScanlatorMerge().get().toLong(),
-                    MangaMapper::mapLibraryManga,
+                    MangaMapper::mapLibraryMangaSlim,
                 )
             }
         } catch (e: OutOfMemoryError) {
@@ -130,11 +134,14 @@ class MangaRepositoryImpl(
         // KMK --> Re-subscribed when the switch flips: the counts it feeds are only correct for one
         // basis or the other, and a query already in flight cannot change its parameters. Toggling
         // it re-runs the library query once, which is the same cost as the next chapter change.
+        // Conflated: write-burst invalidations collapse instead of queueing re-queries.
         return libraryPreferences.smartScanlatorMerge().changes().flatMapLatest { merge ->
-            handler.subscribeToList {
-                libraryViewQueries.library(merge.toLong(), MangaMapper::mapLibraryManga)
+            handler.subscribeToList(
+                prepare = { refillChapterStats() },
+            ) {
+                libraryViewQueries.librarySlim(merge.toLong(), MangaMapper::mapLibraryMangaSlim)
             }
-        }
+        }.conflate()
     }
 
     override fun getFavoritesBySourceId(sourceId: Long): Flow<List<Manga>> {
@@ -180,6 +187,50 @@ class MangaRepositoryImpl(
             .mapValues { it.value.toSet() }
     }
     // KMK <--
+
+    // HYO -->
+    override suspend fun getUpdatingManga(): List<Manga> {
+        return handler.awaitList {
+            mangaQueries.getUpdatingManga(MangaMapper::mapManga)
+        }
+    }
+
+    override suspend fun getUpcomingCounts(mangaIds: List<Long>): Map<Long, MangaChapterCounts> {
+        if (mangaIds.isEmpty()) return emptyMap()
+        val merge = libraryPreferences.smartScanlatorMerge().get().toLong()
+        // Chunked so a whole-library candidate set fits SQLite's variable limit.
+        return mangaIds.chunked(900)
+            .flatMap { chunk ->
+                handler.awaitList {
+                    libraryViewQueries.upcomingCounts(merge, chunk) { id, flags, total, read, bookmark, bookmarkRead ->
+                        MangaChapterCounts(
+                            mangaId = id,
+                            totalChapters = total,
+                            readCount = read,
+                            bookmarkCount = bookmark,
+                            bookmarkReadCount = bookmarkRead,
+                            chapterFlags = flags,
+                        )
+                    }
+                }
+            }
+            .associateBy { it.mangaId }
+    }
+
+    /**
+     * Restores the cached chapter aggregates that writes dropped, returning true if it wrote.
+     * Failing only costs speed: the library query aggregates entries without a cached row live.
+     */
+    private fun Database.refillChapterStats(): Boolean {
+        return try {
+            manga_chapter_statsQueries.hasMissing().executeAsOne() &&
+                manga_chapter_statsQueries.refill().value > 0
+        } catch (e: Exception) {
+            logcat(LogPriority.WARN, e) { "Failed to refill manga_chapter_stats" }
+            false
+        }
+    }
+    // HYO <--
 
     override suspend fun getDuplicateLibraryManga(id: Long, title: String): List<MangaWithChapterCount> {
         return handler.awaitList {
