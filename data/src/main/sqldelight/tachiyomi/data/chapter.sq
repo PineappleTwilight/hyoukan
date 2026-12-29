@@ -55,6 +55,9 @@ CREATE INDEX chapter_unread_state_date_fetch_index ON chapter(state_date_fetch) 
 -- KMK --> The EXH chapter lookup by url alone (getChapterByUrl) has no unique prefix to lean on
 CREATE INDEX chapter_remote_url_index ON chapter(remote_url);
 -- KMK <--
+-- HYO --> Covering index for the library/history chapter aggregates.
+CREATE INDEX chapter_manga_cover_index ON chapter(manga_id, remote_chapter_number, user_read, user_bookmark, remote_date_upload, state_date_fetch, remote_scanlator, remote_url);
+-- HYO <--
 
 CREATE TRIGGER update_last_modified_at_chapters
 AFTER UPDATE ON chapter
@@ -125,6 +128,18 @@ AND (
     )
     -- KMK <--
 );
+
+-- HYO -->
+getChapterUrlsByMangaId:
+SELECT remote_url FROM chapter WHERE manga_id = :mangaId;
+-- HYO <--
+
+-- HYO --> Count + latest chapter number without loading every chapter row (migration list).
+getChapterSummaryByMangaId:
+SELECT count(*) AS total, max(remote_chapter_number) AS latestChapterNumber
+FROM chapter
+WHERE manga_id = :mangaId;
+-- HYO <--
 
 -- Only the caller's list of names is wanted, so duplicates of one scanlator collapse
 getScanlatorsByMangaId:

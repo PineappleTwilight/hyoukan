@@ -72,6 +72,13 @@ interface MangaRepository {
 
     suspend fun setMangaCategories(mangaId: Long, categoryIds: List<Long>)
 
+    // HYO -->
+    /** Sets categories for many entries in one transaction (batch category changes). */
+    suspend fun setMangasCategories(updates: List<Pair<Long, List<Long>>>)
+
+    suspend fun updateMangasChapterFlags(mangaIds: List<Long>, chapterFlags: Long): Boolean
+    // HYO <--
+
     suspend fun update(update: MangaUpdate): Boolean
 
     suspend fun updateAll(mangaUpdates: List<MangaUpdate>): Boolean

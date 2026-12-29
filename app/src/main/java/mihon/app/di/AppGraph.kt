@@ -153,6 +153,7 @@ import tachiyomi.domain.chapter.interactor.GetBookmarkedChaptersByMangaId
 import tachiyomi.domain.chapter.interactor.GetChapter
 import tachiyomi.domain.chapter.interactor.GetChapterByUrl
 import tachiyomi.domain.chapter.interactor.GetChapterByUrlAndMangaId
+import tachiyomi.domain.chapter.interactor.GetChapterSummaryByMangaId
 import tachiyomi.domain.chapter.interactor.GetChaptersByMangaId
 import tachiyomi.domain.chapter.interactor.GetMergedChaptersByMangaId
 import tachiyomi.domain.chapter.interactor.SetMangaDefaultChapterFlags
@@ -388,6 +389,7 @@ interface AppGraph : ViewModelGraph {
     // KMK -->
     // Accessors added while migrating remaining call sites off Injekt
     val getChaptersByMangaId: GetChaptersByMangaId
+    val getChapterSummaryByMangaId: GetChapterSummaryByMangaId
     val getHistory: GetHistory
     val getMangaByUrlAndSourceId: GetMangaByUrlAndSourceId
     val getTracks: GetTracks

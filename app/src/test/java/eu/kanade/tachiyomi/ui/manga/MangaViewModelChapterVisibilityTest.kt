@@ -22,7 +22,7 @@ class MangaViewModelChapterVisibilityTest {
         val source = sourceFile().let(Files::readString)
 
         val initialLoad = source
-            .substringAfter("val allChapters = if (isMergedSourceId", missingDelimiterValue = "")
+            .substringAfter("val manga = getMangaAndChapters.awaitManga(mangaId)", missingDelimiterValue = "")
             .substringBefore("// Show what we have earlier", missingDelimiterValue = "")
 
         initialLoad shouldContain "chaptersForDisplay("

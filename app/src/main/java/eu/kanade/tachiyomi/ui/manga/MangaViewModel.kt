@@ -87,6 +87,7 @@ import kotlinx.collections.immutable.ImmutableSet
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.collections.immutable.toImmutableSet
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.collectLatest
@@ -604,19 +605,31 @@ class MangaViewModel(
             val manga = getMangaAndChapters.awaitManga(mangaId)
 
             // SY -->
-            val mergedData = getMergedReferencesById.await(mangaId).takeIf { it.isNotEmpty() }?.let { references ->
-                MergedMangaData(
-                    references,
-                    getMergedMangaById.await(mangaId).associateBy { it.id },
-                    references.map { it.mangaSourceId }.distinct()
-                        .map { sourceManager.getOrStub(it) },
-                )
+            val mergedDataDeferred = async {
+                getMergedReferencesById.await(mangaId).takeIf { it.isNotEmpty() }?.let { references ->
+                    MergedMangaData(
+                        references,
+                        getMergedMangaById.await(mangaId).associateBy { it.id },
+                        references.map { it.mangaSourceId }.distinct()
+                            .map { sourceManager.getOrStub(it) },
+                    )
+                }
             }
-            val allChapters = if (isMergedSourceId(manga.source)) {
-                getMergedChaptersByMangaId.await(mangaId, applyFilter = true)
-            } else {
-                getMangaAndChapters.awaitChapters(mangaId, applyFilter = true)
+            val allChaptersDeferred = async {
+                if (isMergedSourceId(manga.source)) {
+                    getMergedChaptersByMangaId.await(mangaId, applyFilter = true)
+                } else {
+                    getMangaAndChapters.awaitChapters(mangaId, applyFilter = true)
+                }
             }
+            val metaDeferred = async { getFlatMetadata.await(mangaId) }
+            // Seeded into the snapshot: the collecting flow emits once and its update is
+            // dropped while state is still Loading, which would lose the exclusions.
+            val excludedDeferred = async { getExcludedScanlators.await(mangaId) }
+            val mergedData = mergedDataDeferred.await()
+            val allChapters = allChaptersDeferred.await()
+            val meta = metaDeferred.await()
+            val excludedScanlators = excludedDeferred.await()
             // KMK --> The first snapshot shows exactly what the live pipeline would show; without
             // this the screen opened with every scanlator detected, and only a preference toggle
             // (which re-emits the pipeline) applied the merge (issue #153).
@@ -627,7 +640,6 @@ class MangaViewModel(
                 )
                 // KMK <--
                 .toChapterListItems(manga, mergedData)
-            val meta = getFlatMetadata.await(mangaId)
             // SY <--
 
             if (!manga.favorite) {
@@ -654,13 +666,10 @@ class MangaViewModel(
                     allChapters = allChapters,
                     // KMK <--
                     // SY -->
-                    availableScanlators = if (isMergedSourceId(manga.source)) {
-                        getAvailableScanlators.awaitMerge(mangaId)
-                    } else {
-                        getAvailableScanlators.await(mangaId)
-                    }.toImmutableSet(),
+                    // Streamed in by the scanlator flows above after the first frame.
+                    availableScanlators = emptySet<String>().toImmutableSet(),
                     // SY <--
-                    excludedScanlators = getExcludedScanlators.await(mangaId).toImmutableSet(),
+                    excludedScanlators = excludedScanlators.toImmutableSet(),
                     isRefreshingData = needRefreshInfo || needRefreshChapter,
                     dialog = null,
                     hideMissingChapters = libraryPreferences.hideMissingChapters().get(),
@@ -1210,6 +1219,8 @@ class MangaViewModel(
         // (a chapter is queued at most once, so the map is equivalent to find())
         val queuedById = downloadManager.queueState.value.associateBy { it.chapter.id }
         // KMK <--
+        val translationManager = globalAppGraph.mtlController
+        val mtlEnabledByMangaId = mutableMapOf<Long, Boolean>()
         return map { chapter ->
             val activeDownload = if (isLocal) {
                 null
@@ -1241,11 +1252,12 @@ class MangaViewModel(
                 else -> Download.State.NOT_DOWNLOADED
             }
 
-            val translationManager = globalAppGraph.mtlController
             // Deliberately not isEnabledForManga: this drives the chapter-list progress indicator, which
             // keeps showing translation state while the UI is gated (incognito/censor only blocks
             // starting work, not displaying what already ran). The gate is not part of this question.
-            val mtlEnabled = translationManager.isEnabled() && translationManager.isPerMangaEnabled(manga.id)
+            val mtlEnabled = mtlEnabledByMangaId.getOrPut(manga.id) {
+                translationManager.isEnabled() && translationManager.isPerMangaEnabled(manga.id)
+            }
             val transStatus = if (mtlEnabled) translationStatus.chapterStatus(manga.id, chapter.id) else null
             val translationProgress = if (transStatus != null && transStatus.totalPages > 0) {
                 (transStatus.translatedCount * 100 / transStatus.totalPages).coerceIn(0, 100)

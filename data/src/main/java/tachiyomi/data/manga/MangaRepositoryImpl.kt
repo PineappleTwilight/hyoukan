@@ -227,6 +227,35 @@ class MangaRepositoryImpl(
         }
     }
 
+    // HYO -->
+    override suspend fun setMangasCategories(updates: List<Pair<Long, List<Long>>>) {
+        handler.await(inTransaction = true) {
+            updates.forEach { (mangaId, categoryIds) ->
+                manga_categoryQueries.deleteMangaCategoryByMangaId(mangaId)
+                categoryIds.forEach { categoryId ->
+                    manga_categoryQueries.insert(mangaId = mangaId, categoryId = categoryId)
+                }
+            }
+        }
+    }
+
+    override suspend fun updateMangasChapterFlags(mangaIds: List<Long>, chapterFlags: Long): Boolean {
+        if (mangaIds.isEmpty()) return true
+        return try {
+            handler.await(inTransaction = true) {
+                // Chunked so a selection larger than SQLite's variable limit still fits one transaction
+                mangaIds.chunked(900).forEach { chunk ->
+                    mangaQueries.updateChapterFlagsByIds(chapterFlags, chunk)
+                }
+            }
+            true
+        } catch (e: Exception) {
+            logcat(LogPriority.ERROR, e)
+            false
+        }
+    }
+    // HYO <--
+
     override suspend fun update(update: MangaUpdate): Boolean {
         return try {
             partialUpdate(update)

@@ -214,7 +214,7 @@ class DomainModule : InjektModule {
         // SY --> ChapterTombstones is Metro-bound; Injekt path gets a no-op.
         addFactory {
             SyncChaptersWithSource(
-                get(), get(), get(), get(), get(), get(), get(), get(), get(),
+                get(), get(), get(), get(), get(), get(), get(), get(), get(), get(),
                 tachiyomi.domain.chapter.service.ChapterTombstones { },
             )
         }
