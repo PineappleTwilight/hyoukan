@@ -19,3 +19,5 @@ files moved. See .github/scripts/release_notes.py.
 ### Fix
 - The page loading spinner stops animating once the page has finished loading.
 - Predictive back animation now works on devices with ColorOS 17.
+- Fixed very slow title adding and title opening on large libraries (10,000+ titles): achievement tallies no longer rescan the whole library per added title, chapter syncs no longer re-read every chapter row to dedupe or recompute the schedule, and the details screen loads its snapshot reads concurrently.
+- Fixed changing categories for many titles at once being slow on large libraries: the whole batch now applies in a single database transaction.

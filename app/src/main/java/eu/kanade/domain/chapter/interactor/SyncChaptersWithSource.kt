@@ -24,6 +24,7 @@ import tachiyomi.domain.chapter.repository.ChapterRepository
 import tachiyomi.domain.chapter.service.ChapterRecognition
 import tachiyomi.domain.chapter.service.ChapterTombstones
 import tachiyomi.domain.library.service.LibraryPreferences
+import tachiyomi.domain.manga.interactor.FetchInterval
 import tachiyomi.domain.manga.model.Manga
 import tachiyomi.domain.manga.model.entryType
 import tachiyomi.source.local.isLocal
@@ -42,6 +43,7 @@ class SyncChaptersWithSource(
     private val getChaptersByMangaId: GetChaptersByMangaId,
     private val getExcludedScanlators: GetExcludedScanlators,
     private val libraryPreferences: LibraryPreferences,
+    private val fetchInterval: FetchInterval,
     // SY -->
     private val chapterTombstones: ChapterTombstones = ChapterTombstones { },
     // SY <--
@@ -306,17 +308,20 @@ class SyncChaptersWithSource(
                 !chapter.isExcluded() &&
                     !(chapter.isRecognizedNumber && chapter.chapterNumber in deletedChapterNumbers)
             }
-        updateManga.awaitUpdateFetchInterval(
-            manga,
-            now,
-            fetchWindow,
-            foundRelease,
+        // One write for the schedule and last-update stamp, fed the in-memory list.
+        val removedIds = removedChapters.mapTo(HashSet()) { it.id }
+        val updatedById = updatedChapters.associateBy { it.id }
+        val mergedChapters = dbChapters.filterNot { it.id in removedIds }
+            .map { updatedById[it.id] ?: it } + updatedToAdd
+        val intervalUpdate = fetchInterval.toMangaUpdate(
+            manga = manga,
+            dateTime = now,
+            window = fetchWindow,
+            chapters = mergedChapters,
+            foundRelease = foundRelease,
             excludedScanlators = excludedScanlators,
         )
-
-        // Set this manga as updated since chapters were changed
-        // Note that last_update actually represents last time the chapter list changed at all
-        updateManga.awaitUpdateLastUpdate(manga.id)
+        updateManga.await(intervalUpdate.copy(lastUpdate = nowMillis))
 
         return updatedToAdd.filterNot { it.url in changedOrDuplicateReadUrls || it.isExcluded() }
     }

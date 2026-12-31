@@ -21,6 +21,7 @@ import eu.kanade.presentation.components.BulkSelectionToolbar
 import eu.kanade.presentation.manga.DuplicateMangaDialog
 import eu.kanade.tachiyomi.data.cache.CoverCache
 import eu.kanade.tachiyomi.data.download.DownloadManager
+import eu.kanade.tachiyomi.data.event.AppEvent
 import eu.kanade.tachiyomi.source.Source
 import eu.kanade.tachiyomi.util.retainCovers
 import kotlinx.collections.immutable.ImmutableList
@@ -34,6 +35,7 @@ import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import logcat.LogPriority
+import mihon.app.di.globalAppGraph
 import mihon.core.viewmodel.StateViewModel
 import mihon.domain.source.interactor.UpdateMangaFromRemote
 import tachiyomi.core.common.preference.CheckboxState
@@ -48,6 +50,7 @@ import tachiyomi.domain.chapter.interactor.SetMangaDefaultChapterFlags
 import tachiyomi.domain.library.service.LibraryPreferences
 import tachiyomi.domain.manga.interactor.GetDuplicateLibraryManga
 import tachiyomi.domain.manga.model.Manga
+import tachiyomi.domain.manga.model.MangaUpdate
 import tachiyomi.domain.manga.model.MangaWithChapterCount
 import tachiyomi.domain.manga.model.toMangaUpdate
 import tachiyomi.domain.source.service.SourceManager
@@ -242,7 +245,8 @@ class BulkFavoriteViewModel(
     internal fun setMangasCategories(mangaList: List<Manga>, addCategories: List<Long>, removeCategories: List<Long>) {
         viewModelScope.launchNonCancellable {
             startRunning()
-            val mangasToRefresh = mutableListOf<Pair<Manga, Source>>()
+            val preparedSources = mutableListOf<Pair<Manga, Source>>()
+            val categoryUpdates = mutableListOf<Pair<Long, List<Long>>>()
             mangaList.fastForEach { manga ->
                 val categoryIds = getCategories.await(manga.id)
                     .map { it.id }
@@ -250,8 +254,36 @@ class BulkFavoriteViewModel(
                     .plus(addCategories)
                     .toList()
 
-                moveMangaToCategory(manga.id, categoryIds)
-                addToLibrary(manga)?.let { mangasToRefresh += manga to it }
+                categoryUpdates += manga.id to categoryIds
+                prepareToLibrary(manga)?.let { source ->
+                    preparedSources += manga to source
+                }
+            }
+            setMangaCategories.awaitAll(categoryUpdates)
+            var mangasToRefresh: List<Pair<Manga, Source>> = emptyList()
+            if (preparedSources.isNotEmpty()) {
+                val prepared = preparedSources.map { it.first }
+                val now = System.currentTimeMillis()
+                val updated = updateManga.awaitAll(
+                    prepared.map { manga ->
+                        MangaUpdate(id = manga.id, favorite = true, dateAdded = now)
+                    },
+                )
+                if (updated) {
+                    setMangaDefaultChapterFlags.awaitForMangas(prepared)
+                    prepared.forEach { manga ->
+                        globalAppGraph.appEventBus.emit(
+                            AppEvent.FavoriteToggled(
+                                mangaTitle = manga.title,
+                                favorite = true,
+                                sourceId = manga.source,
+                                mangaId = manga.id,
+                            ),
+                        )
+                    }
+                    mangasToRefresh = preparedSources
+                    updateManga.awaitFavoriteAchievements(prepared.size)
+                }
             }
             stopRunning()
             refreshMangasFromRemote(mangasToRefresh)
@@ -259,14 +291,12 @@ class BulkFavoriteViewModel(
         toggleSelectionMode(false)
     }
 
-    private suspend fun addToLibrary(manga: Manga): Source? {
+    private suspend fun prepareToLibrary(manga: Manga): Source? {
         if (manga.favorite) return null
 
         return try {
             val source = sourceManager.getOrStub(manga.source)
-            setMangaDefaultChapterFlags.await(manga)
             addTracks.bindEnhancedTrackers(manga, source)
-            updateManga.awaitUpdateFavorite(manga.id, true)
             source
         } catch (e: Exception) {
             logcat(LogPriority.ERROR, e)
@@ -344,7 +374,9 @@ class BulkFavoriteViewModel(
                 addTracks.bindEnhancedTrackers(manga, source)
             }
 
-            updateManga.await(new.toMangaUpdate())
+            if (updateManga.await(new.toMangaUpdate()) && new.favorite) {
+                updateManga.awaitFavoriteAchievements(1)
+            }
             // KMK -->
             // Mirror [MangaViewModel.toggleFavorite]: once the library removal is persisted, offer
             // to delete this manga's downloaded chapters when any exist.

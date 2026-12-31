@@ -18,6 +18,8 @@ class SetMangaDefaultChapterFlags(
 
     suspend fun await(manga: Manga) {
         withNonCancellableContext {
+            val defaults = buildLibraryDefaults()
+            if (manga.chapterFlags == defaults) return@withNonCancellableContext
             setMangaChapterFlags.awaitSetAllFlags(
                 mangaId = manga.id,
                 unreadFilter = libraryPreferences.filterChapterByRead().get(),
@@ -29,6 +31,30 @@ class SetMangaDefaultChapterFlags(
             )
         }
     }
+
+    // HYO -->
+    /** Batch form of [await]: one statement for the entries whose flags differ from the defaults. */
+    suspend fun awaitForMangas(mangas: List<Manga>) {
+        withNonCancellableContext {
+            val defaults = buildLibraryDefaults()
+            val changedIds = mangas.filter { it.chapterFlags != defaults }.map { it.id }
+            if (changedIds.isNotEmpty()) {
+                mangaRepository.updateMangasChapterFlags(changedIds, defaults)
+            }
+        }
+    }
+
+    private fun buildLibraryDefaults(): Long {
+        return setMangaChapterFlags.buildAllFlags(
+            unreadFilter = libraryPreferences.filterChapterByRead().get(),
+            downloadedFilter = libraryPreferences.filterChapterByDownloaded().get(),
+            bookmarkedFilter = libraryPreferences.filterChapterByBookmarked().get(),
+            sortingMode = libraryPreferences.sortChapterBySourceOrNumber().get(),
+            sortingDirection = libraryPreferences.sortChapterByAscendingOrDescending().get(),
+            displayMode = libraryPreferences.displayChapterByNameOrNumber().get(),
+        )
+    }
+    // HYO <--
 
     // KMK -->
     /**

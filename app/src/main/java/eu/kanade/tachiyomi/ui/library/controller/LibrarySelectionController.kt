@@ -190,14 +190,14 @@ class LibrarySelectionController(
         removeCategories: List<Long>,
         categoryIdsOf: suspend (Manga) -> Set<Long>,
     ) {
-        mangaList.forEach { manga ->
+        val updates = mangaList.map { manga ->
             val categoryIds = categoryIdsOf(manga)
                 .subtract(removeCategories.toSet())
                 .plus(addCategories)
                 .toList()
-
-            setMangaCategories.await(manga.id, categoryIds)
+            manga.id to categoryIds
         }
+        setMangaCategories.awaitAll(updates)
     }
 
     // KMK -->

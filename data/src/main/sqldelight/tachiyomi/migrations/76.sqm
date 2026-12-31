@@ -1,0 +1,25 @@
+CREATE INDEX chapter_manga_cover_index ON chapter(manga_id, remote_chapter_number, user_read, user_bookmark, remote_date_upload, state_date_fetch, remote_scanlator, remote_url);
+
+-- Migration 68 recreated update_category_version without the exclude_from_all term
+-- that category.sq's trigger has, so migrated installs diverged from fresh ones (and
+-- verifySqlDelightMigration failed). Recreate it to match category.sq exactly.
+DROP TRIGGER IF EXISTS update_category_version;
+
+CREATE TRIGGER update_category_version AFTER UPDATE ON category
+WHEN new.is_syncing = 0 AND (
+    new.name != old.name OR
+    new.`order` != old.`order` OR
+    new.flags != old.flags OR
+    new.hidden != old.hidden OR
+    new.parent_id != old.parent_id OR
+    new.track_status IS NOT old.track_status OR
+    new.update_interval IS NOT old.update_interval OR
+    new.type IS NOT old.type OR
+    new.exclude_from_all != old.exclude_from_all
+)
+BEGIN
+    UPDATE category
+    SET version = version + 1,
+        last_modified_at = strftime('%s', 'now')
+    WHERE id = new.id;
+END;

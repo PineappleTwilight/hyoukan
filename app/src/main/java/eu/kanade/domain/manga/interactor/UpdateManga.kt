@@ -94,23 +94,29 @@ class UpdateManga(
             // Bulk adds use awaitAll, so this is the single-manga path and the count
             // query is not per item.
             if (favorite) {
-                runCatching {
-                    val graph = globalAppGraph
-                    graph.achievementManager.onLibraryCountChanged(
-                        mangaRepository.getFavorites().size.toLong(),
-                    )
-                    graph.rotatingAchievementPool.markProgress("rotating_daily_library_add_3")
-                    graph.rotatingAchievementPool.markProgress("rotating_weekly_library_10")
-                    graph.rotatingAchievementPool.markProgress("rotating_weekly_extra_8")
-                    // onLibraryCountChanged documents that its caller refreshes the backlog,
-                    // because the count is a query it cannot run synchronously. Nobody did:
-                    // the stale-unstarted figures (and the backlog tiers built on them) stayed
-                    // frozen until the next app start or chapter read.
-                    graph.achievementManager.refreshBacklog(force = true)
-                }
+                awaitFavoriteAchievements(1)
             }
         }
         // KMK <--
         return result
     }
+
+    // HYO -->
+    suspend fun awaitFavoriteAchievements(addedCount: Int = 1) {
+        runCatching {
+            val graph = globalAppGraph
+            graph.achievementManager.onLibraryCountChanged(mangaRepository.getLibraryCount())
+            if (addedCount > 0) {
+                graph.rotatingAchievementPool.markProgress("rotating_daily_library_add_3", addedCount)
+                graph.rotatingAchievementPool.markProgress("rotating_weekly_library_10", addedCount)
+                graph.rotatingAchievementPool.markProgress("rotating_weekly_extra_8", addedCount)
+            }
+            // onLibraryCountChanged documents that its caller refreshes the backlog,
+            // because the count is a query it cannot run synchronously. Nobody did:
+            // the stale-unstarted figures (and the backlog tiers built on them) stayed
+            // frozen until the next app start or chapter read.
+            graph.achievementManager.refreshBacklog(force = addedCount > 1)
+        }
+    }
+    // HYO <--
 }

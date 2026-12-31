@@ -15,6 +15,7 @@ import tachiyomi.data.DatabaseHandler
 import tachiyomi.data.MemoColumnAdapter
 import tachiyomi.data.StringListJsonColumnAdapter
 import tachiyomi.domain.chapter.model.Chapter
+import tachiyomi.domain.chapter.model.ChapterSummary
 import tachiyomi.domain.chapter.model.ChapterUpdate
 import tachiyomi.domain.chapter.model.ContentAccess
 import tachiyomi.domain.chapter.model.toChapterNumber
@@ -37,19 +38,14 @@ class ChapterRepositoryImpl(
                 // trip the constraint and fail the whole update. Everything already in the
                 // table is collected first and the batch keeps only what is not in it, the
                 // same pre-filter Mihon's #4022 put in front of its insert.
+                // Urls only: index-only on the covering index, no full chapter rows for the dedup.
                 val existing = chapters.map { it.mangaId }
                     .distinct()
                     .flatMap { mangaId ->
                         chapterQueries
-                            .getChaptersByMangaId(
-                                mangaId = mangaId,
-                                applyScanlatorFilter = 0,
-                                bookmarkUnmask = Manga.CHAPTER_SHOW_NOT_BOOKMARKED,
-                                bookmarkMask = Manga.CHAPTER_SHOW_BOOKMARKED,
-                                mapper = ChapterMapper::mapChapter,
-                            )
+                            .getChapterUrlsByMangaId(mangaId)
                             .executeAsList()
-                            .map { mangaId to it.url }
+                            .map { url -> mangaId to url }
                     }
                     .toMutableSet()
                 chapters.filter { existing.add(it.mangaId to it.url) }.map { chapter ->
@@ -174,6 +170,14 @@ class ChapterRepositoryImpl(
         }
             .flatMap { it.ifEmpty { listOf("") } }
             .distinct()
+    }
+
+    override suspend fun getChapterSummaryByMangaId(mangaId: Long): ChapterSummary {
+        return handler.awaitOne {
+            chapterQueries.getChapterSummaryByMangaId(mangaId) { total, latestChapterNumber ->
+                ChapterSummary(chapterCount = total, latestChapterNumber = latestChapterNumber)
+            }
+        }
     }
 
     override fun getScanlatorsByMangaIdAsFlow(mangaId: Long): Flow<List<String>> {

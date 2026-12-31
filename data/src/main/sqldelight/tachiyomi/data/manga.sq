@@ -333,6 +333,13 @@ SET user_chapter_flags = :chapterFlags
 WHERE user_favorite_at IS NOT NULL;
 -- KMK <--
 
+-- HYO --> Batch form of the default-flags write: one statement for a whole selection.
+updateChapterFlagsByIds:
+UPDATE manga
+SET user_chapter_flags = :chapterFlags
+WHERE id IN :mangaIds;
+-- HYO <--
+
 getSourceIdsWithNonLibraryManga:
 SELECT source_id, count(*) AS manga_count
 FROM manga
