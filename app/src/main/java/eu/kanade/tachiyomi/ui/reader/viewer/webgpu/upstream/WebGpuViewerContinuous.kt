@@ -79,6 +79,13 @@ class WebGpuViewerContinuous(activity: ReaderActivity, val useGap: Boolean = fal
                 lastReadThrough = readThrough
                 readThrough?.let { select(it) }
             }
+            // KMK -->
+            val top = pageAtTop()
+            if (pageChanged || top !== lastTop) {
+                lastTop = top
+                selectMusic(readThrough, top)
+            }
+            // KMK <--
 
             val page0 = state.getPage(0)
             val edge = (page0 is TransitionPage && page0.prevChapter == null) ||
@@ -109,8 +116,43 @@ class WebGpuViewerContinuous(activity: ReaderActivity, val useGap: Boolean = fal
             readThroughPage = if (readThroughChanged) readerPageFor(readThrough) else null,
             readThroughChanged = readThroughChanged,
         ) { page ->
-            scope.launch { activity.onPageSelected(page) }
+            scope.launch { activity.onPageSelected(page, musicPage = null) }
         }
+    }
+
+    @Volatile
+    private var lastTop: ViewerPage? = null
+
+    /**
+     * The page at the top of the screen, past one that only a sliver is left of: after a jump the page sits right at
+     * the top, and the slightest scroll up makes the one above it the current one.
+     */
+    private fun pageAtTop(): ViewerPage? {
+        val page = currentPage ?: return null
+        val left = state.getPage(0)?.let { state.getPageSlotHeight(it) - state.scrollY } ?: return page
+        return if (left * state.scale < state.height * MUSIC_SLIVER) page.next ?: page else page
+    }
+
+    /**
+     * No music while a transition is on screen, though a short page after it can be read through already. The page
+     * after it plays once the transition has left the screen: it can be far taller, and is read through much later.
+     */
+    private fun selectMusic(readThrough: ImagePage?, top: ViewerPage?) {
+        val topPage = (top as? ViewerReaderPage)?.page
+        val page = when {
+            readThrough == null -> topPage
+            readThrough is TransitionPage -> topPage?.takeIf { it.chapter == readThrough.nextChapter }
+            else -> {
+                val readPage = readerPageFor(readThrough) ?: topPage
+                when {
+                    readPage?.chapter == topPage?.chapter -> readPage
+                    // In different chapters, with a transition in between unless they are off
+                    general.alwaysShowChapterTransition -> null
+                    else -> topPage
+                }
+            }
+        }
+        scope.launch { if (page != null) activity.onMusicPageSelected(page) else activity.onTransitionSelected() }
     }
     // KMK <--
 
@@ -142,6 +184,9 @@ class WebGpuViewerContinuous(activity: ReaderActivity, val useGap: Boolean = fal
     override fun destroy() {
         state.onViewport = null
         lastReadThrough = null
+        // KMK -->
+        lastTop = null
+        // KMK <--
         wasAtEdge = null
         super.destroy()
     }
@@ -158,7 +203,9 @@ class WebGpuViewerContinuous(activity: ReaderActivity, val useGap: Boolean = fal
         super.moveToPage(page)
         wasAtEdge = null
         lastReadThrough = null
-        // KMK --> The base move already reported this target; reject the previous chapter's viewport.
+        // KMK -->
+        lastTop = null
+        // The base move already reported this target; reject the previous chapter's viewport.
         chapterProgress.reset(page)
         // KMK <--
         // Also for a jump to the page already showing, which turns nothing to slide in.
@@ -169,3 +216,7 @@ class WebGpuViewerContinuous(activity: ReaderActivity, val useGap: Boolean = fal
         state.animateSlideIn(direction)
     }
 }
+
+// KMK --> Of the height of the screen.
+private const val MUSIC_SLIVER = 0.1f
+// KMK <--

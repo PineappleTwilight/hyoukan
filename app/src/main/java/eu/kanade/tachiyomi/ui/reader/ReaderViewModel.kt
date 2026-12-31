@@ -31,6 +31,7 @@ import eu.kanade.domain.track.service.TrackPreferences
 import eu.kanade.domain.ui.UiPreferences
 import eu.kanade.presentation.manga.components.ChapterDownloadAction
 import eu.kanade.tachiyomi.data.cache.CoverCache
+import eu.kanade.tachiyomi.data.cache.MusicCache
 import eu.kanade.tachiyomi.data.database.models.toDomainChapter
 import eu.kanade.tachiyomi.data.download.DownloadManager
 import eu.kanade.tachiyomi.data.download.DownloadProvider
@@ -181,6 +182,7 @@ class ReaderViewModel(
     // KMK --> Per-category reading mode, for the override step in [getMangaReadingMode].
     private val categoryReaderPreferences: tachiyomi.domain.category.service.CategoryReaderPreferences,
     private val getCategories: tachiyomi.domain.category.interactor.GetCategories,
+    private val musicCache: MusicCache,
     // KMK <--
 ) : ViewModel() {
 
@@ -320,6 +322,10 @@ class ReaderViewModel(
     // KMK <--
 
     private var chapterToDownload: Download? = null
+
+    // KMK -->
+    val music = ReaderMusic(context, viewModelScope, musicCache)
+    // KMK <--
 
     private var unfilteredChapterListImpl: List<Chapter>? = null
     private val unfilteredChapterList: List<Chapter>
@@ -579,6 +585,10 @@ class ReaderViewModel(
         // SY <--
 
         // KMK -->
+        readerPreferences.playMusic().changes()
+            .onEach(music::setEnabled)
+            .launchIn(viewModelScope)
+
         // Force player construction so sounds are decoded before the first
         // chapter completes; lazy init on completion would skip playing.
         if (readerPreferences.chapterCompletionSound().get() &&
@@ -591,6 +601,7 @@ class ReaderViewModel(
 
     override fun onCleared() {
         // KMK -->
+        music.release()
         chapterCompleteSoundPlayer.release()
         // KMK <--
         val currentChapters = state.value.viewerChapters
@@ -1463,6 +1474,21 @@ class ReaderViewModel(
     private fun getCurrentChapter(): ReaderChapter? {
         return state.value.currentChapter
     }
+
+    // KMK -->
+    fun togglePlayMusic() {
+        val enabled = !music.enabled.value
+        readerPreferences.playMusic().set(enabled)
+        // The setting is still on when the music turned off by itself, so setting it may change nothing
+        music.setEnabled(enabled)
+    }
+
+    /** Plays the music of [page], requested from the entry's own source in a merged entry. */
+    fun onMusicPageSelected(page: ReaderPage) {
+        val sourceId = state.value.mergedManga?.get(page.chapter.chapter.manga_id)?.source ?: manga?.source
+        music.onPageSelected(sourceId?.let(sourceManager::get) as? HttpSource, page)
+    }
+    // KMK <--
 
     fun getSource() = manga?.source?.let { sourceManager.getOrStub(it) } as? HttpSource
 

@@ -20,6 +20,7 @@ import eu.kanade.tachiyomi.ui.reader.model.InsertPage
 import eu.kanade.tachiyomi.ui.reader.model.ReaderItem
 import eu.kanade.tachiyomi.ui.reader.model.ReaderPage
 import eu.kanade.tachiyomi.ui.reader.model.ViewerChapters
+import eu.kanade.tachiyomi.ui.reader.spreadMusicPage
 import eu.kanade.tachiyomi.ui.reader.viewer.Viewer
 import eu.kanade.tachiyomi.ui.reader.viewer.ViewerNavigationAction
 import kotlinx.coroutines.MainScope
@@ -230,7 +231,15 @@ abstract class PagerViewer(
             }
             currentPage = page
             when (page) {
-                is ReaderPage -> onReaderPageSelected(page, allowPreload, forward, pagePair.second != null)
+                is ReaderPage -> onReaderPageSelected(
+                    page,
+                    allowPreload,
+                    forward,
+                    pagePair.second != null,
+                    // KMK -->
+                    spreadMusicPage(page, pagePair.second as? ReaderPage),
+                    // KMK <--
+                )
                 is ChapterTransition -> onTransitionSelected(page)
             }
         }
@@ -300,10 +309,18 @@ abstract class PagerViewer(
      * Called when a [ReaderPage] is marked as active. It notifies the
      * activity of the change and requests the preload of the next chapter if this is the last page.
      */
-    private fun onReaderPageSelected(page: ReaderPage, allowPreload: Boolean, forward: Boolean, hasExtraPage: Boolean) {
+    private fun onReaderPageSelected(
+        page: ReaderPage,
+        allowPreload: Boolean,
+        forward: Boolean,
+        hasExtraPage: Boolean,
+        // KMK -->
+        musicPage: ReaderPage,
+        // KMK <--
+    ) {
         val pages = page.chapter.pages ?: return
         logcat { "onReaderPageSelected: ${page.number}/${pages.size}" }
-        activity.onPageSelected(page, hasExtraPage)
+        activity.onPageSelected(page, hasExtraPage, /* KMK --> */ musicPage /* KMK <-- */)
 
         // Notify holder of page change
         getPageHolder(page)?.onPageSelected(forward)
@@ -327,6 +344,9 @@ abstract class PagerViewer(
      */
     private fun onTransitionSelected(transition: ChapterTransition) {
         logcat { "onTransitionSelected: $transition" }
+        // KMK -->
+        activity.onTransitionSelected()
+        // KMK <--
         val toChapter = transition.to
         if (toChapter != null) {
             logcat { "Request preload destination chapter because we're on the transition" }
@@ -393,9 +413,15 @@ abstract class PagerViewer(
                 // Call this since with double shift onPageChange wont get called (it shouldn't)
                 // Instead just update the page count in ui
                 val joinedItem = adapter.joinedItems.firstOrNull { it.first == page || it.second == page }
+                // KMK -->
+                val firstPage = joinedItem?.first as? ReaderPage ?: page
+                // KMK <--
                 activity.onPageSelected(
-                    joinedItem?.first as? ReaderPage ?: page,
+                    /* KMK --> */ firstPage /* KMK <-- */,
                     joinedItem?.second != null,
+                    // KMK -->
+                    spreadMusicPage(firstPage, joinedItem?.second as? ReaderPage),
+                    // KMK <--
                 )
             }
         } else {

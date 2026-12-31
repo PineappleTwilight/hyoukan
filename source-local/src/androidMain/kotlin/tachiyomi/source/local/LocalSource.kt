@@ -47,6 +47,7 @@ import tachiyomi.core.metadata.comicinfo.ComicInfo
 import tachiyomi.core.metadata.comicinfo.ComicInfoPublishingStatus
 import tachiyomi.core.metadata.comicinfo.copyFromComicInfo
 import tachiyomi.core.metadata.comicinfo.getComicInfo
+import tachiyomi.core.metadata.comicinfo.parseComicInfo
 import tachiyomi.core.metadata.comicinfo.toScanlators
 import tachiyomi.core.metadata.tachiyomi.MangaDetails
 import tachiyomi.domain.chapter.service.ChapterRecognition
@@ -506,24 +507,21 @@ class LocalSource(
         }
     }
 
-    private fun parseComicInfo(stream: InputStream): ComicInfo {
-        return AndroidXmlReader(stream, StandardCharsets.UTF_8.name()).use {
-            xml.decodeFromReader<ComicInfo>(it)
-        }
-    }
-
     private fun setMangaDetailsFromComicInfoFile(stream: InputStream, manga: SManga) {
-        manga.copyFromComicInfo(parseComicInfo(stream))
+        manga.copyFromComicInfo(xml.parseComicInfo(stream))
     }
 
     private fun setChapterDetailsFromComicInfoFile(stream: InputStream, chapter: SChapter) {
-        val comicInfo = parseComicInfo(stream)
+        val comicInfo = xml.parseComicInfo(stream)
 
         comicInfo.title?.let { chapter.name = it.value }
         comicInfo.number?.value?.let { chapter.number = it.trim() }
         comicInfo.volume?.value?.let { chapter.volume = it.trim() }
         comicInfo.languageISO?.value?.trim()?.takeIf { it.isNotEmpty() }?.let { chapter.language = it }
         comicInfo.translator?.let { chapter.scanlators = it.toScanlators() }
+        // KMK -->
+        chapter.hasMusic = comicInfo.music != null
+        // KMK <--
     }
 
     // Chapters

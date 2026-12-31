@@ -49,7 +49,7 @@ internal class DownloadPageLoader(
         return if (chapterPath?.isFile == true) {
             getPagesFromArchive(chapterPath)
         } else {
-            getPagesFromDirectory()
+            getPagesFromDirectory(/* KMK --> */ chapterPath /* KMK <-- */)
         }
     }
 
@@ -65,7 +65,10 @@ internal class DownloadPageLoader(
         // failure into one that names the remedy; the underlying exception rides along.
         // KMK <--
         val loader = try {
-            ArchivePageLoader(file.archiveReader(context))
+            // KMK -->
+            val reader = file.archiveReader(context)
+            ArchivePageLoader(reader, SavedMusic.fromArchive(context, globalAppGraph.xml, file, reader))
+            // KMK <--
         } catch (e: Exception) {
             if (e is CancellationException) throw e
             logcat(LogPriority.ERROR, e) { "Downloaded chapter archive failed to open: ${file.filePath ?: file.uri}" }
@@ -78,8 +81,14 @@ internal class DownloadPageLoader(
         return loader.getPages()
     }
 
-    private fun getPagesFromDirectory(): List<ReaderPage> {
+    private fun getPagesFromDirectory(/* KMK --> */ directory: UniFile? /* KMK <-- */): List<ReaderPage> {
+        // KMK -->
+        val music = directory?.let { SavedMusic.fromDirectory(globalAppGraph.xml, it) }
+        // KMK <--
         val files = downloadManager.getPageFiles(source, manga, chapter.chapter.toDomainChapter()!!)
+            // KMK -->
+            .filterNot { music?.isTrack(it.name) == true }
+        // KMK <--
         // TODO(debt): The legacy DbChapter <-> domain Chapter adapter web (ChapterImpl,
         //  toDbChapter/toDomainChapter) threads through this reader-critical path and backup
         //  restore (MangaRestorer.toChapterImpl). Untangling requires on-device QA of page
@@ -89,6 +98,9 @@ internal class DownloadPageLoader(
                 status = Page.State.Ready
             }
         }
+            // KMK -->
+            .also { music?.addTo(it) }
+        // KMK <--
     }
 
     override suspend fun loadPage(page: ReaderPage) {

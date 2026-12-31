@@ -23,6 +23,7 @@ import androidx.compose.material.icons.outlined.Done
 import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.FileDownloadOff
+import androidx.compose.material.icons.outlined.MusicNote
 import androidx.compose.material.icons.outlined.RemoveDone
 import androidx.compose.material.icons.outlined.Translate
 import androidx.compose.material3.CircularProgressIndicator
@@ -96,6 +97,7 @@ fun MangaChapterListItem(
     // KMK --> The source-provided chapter image, drawn only while the display toggle is on.
     chapterThumbnail: ChapterThumbnail? = null,
     showChapterThumbnails: Boolean = true,
+    hasMusic: Boolean = false,
     // KMK <--
 ) {
     // KMK -->
@@ -204,7 +206,17 @@ fun MangaChapterListItem(
                             textHeight = it.size.height / it.lineCount.coerceAtLeast(1)
                         },
                         color = LocalContentColor.current.copy(alpha = if (read) DISABLED_ALPHA else 1f),
+                        modifier = Modifier.weight(1f, fill = false),
                     )
+                    if (hasMusic) {
+                        Icon(
+                            imageVector = Icons.Outlined.MusicNote,
+                            contentDescription = stringResource(KMR.strings.chapter_has_music),
+                            modifier = Modifier
+                                .sizeIn(maxHeight = with(LocalDensity.current) { textHeight.toDp() - 2.dp }),
+                            tint = LocalContentColor.current.copy(alpha = if (read) DISABLED_ALPHA else 1f),
+                        )
+                    }
                     // KMK <--
                 }
 

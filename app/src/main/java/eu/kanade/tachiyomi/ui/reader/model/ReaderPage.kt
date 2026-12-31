@@ -34,6 +34,9 @@ open class ReaderPage(
         }
 
     // KMK -->
+    /** Opens the music saved with the chapter, which isn't requested by [musicKey] then. */
+    var musicStream: (() -> InputStream)? = null
+
     /**
      * The text this page carries, when the source is a text source.
      *

@@ -64,6 +64,7 @@ import eu.kanade.tachiyomi.data.backup.create.BackupCreateJob
 import eu.kanade.tachiyomi.data.backup.restore.BackupRestoreJob
 import eu.kanade.tachiyomi.data.cache.ChapterCache
 import eu.kanade.tachiyomi.data.cache.CoverCache
+import eu.kanade.tachiyomi.data.cache.MusicCache
 import eu.kanade.tachiyomi.data.cache.PagePreviewCache
 import eu.kanade.tachiyomi.data.cache.SeriesCoverCache
 import eu.kanade.tachiyomi.data.connections.ConnectionsManager
@@ -312,6 +313,11 @@ interface AppGraph : ViewModelGraph {
     val sourceHealthStore: eu.kanade.tachiyomi.extension.health.SourceHealthStore
     // KMK <--
     val chapterCache: ChapterCache
+
+    // KMK -->
+    val musicCache: MusicCache
+
+    // KMK <--
     val downloadCache: DownloadCache
     val networkHelper: NetworkHelper
     // KMK --> FlareSolverr, ported from jobobby04/TachiyomiSY#1124.

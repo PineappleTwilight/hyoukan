@@ -196,7 +196,15 @@ internal fun GeneralPage(screenModel: ReaderSettingsViewModel) {
         pref = screenModel.preferences.keepScreenOn(),
     )
 
-    // KMK --> The page-actions sheet this drives (set as cover, share, save image) acts on a page's
+    // KMK -->
+    if (!isTextChapter) {
+        CheckboxItem(
+            label = stringResource(KMR.strings.pref_play_music),
+            pref = screenModel.preferences.playMusic(),
+        )
+    }
+
+    // The page-actions sheet this drives (set as cover, share, save image) acts on a page's
     // bitmap, which a text page does not have.
     if (!isTextChapter) {
         CheckboxItem(

@@ -106,6 +106,9 @@ internal class DownloadFileOps(
             val fileName = it.name.orEmpty()
             when {
                 fileName in listOf(COMIC_INFO_FILE, NOMEDIA_FILE) -> false
+                // KMK -->
+                fileName.startsWith(MusicDownloader.TRACK_PREFIX) -> false
+                // KMK <--
                 fileName.endsWith(".tmp") -> false
                 // Only count the first split page and not the others
                 fileName.contains("__") && !fileName.endsWith("__001.jpg") -> false

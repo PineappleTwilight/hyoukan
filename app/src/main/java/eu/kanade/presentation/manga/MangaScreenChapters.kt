@@ -189,6 +189,7 @@ internal fun LazyListScope.sharedChapterItems(
                     // KMK -->
                     chapterThumbnail = item.chapter.thumbnail,
                     showChapterThumbnails = showChapterThumbnails,
+                    hasMusic = item.chapter.hasMusic,
                     // KMK <--
                     onLongClick = {
                         haptic.performHapticFeedback(HapticFeedbackType.LongPress)

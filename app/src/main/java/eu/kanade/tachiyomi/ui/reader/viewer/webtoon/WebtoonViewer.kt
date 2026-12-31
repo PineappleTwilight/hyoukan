@@ -311,6 +311,9 @@ class WebtoonViewer(
      */
     private fun onTransitionSelected(transition: ChapterTransition) {
         logcat { "onTransitionSelected: $transition" }
+        // KMK -->
+        activity.onTransitionSelected()
+        // KMK <--
         val toChapter = transition.to
         if (toChapter != null) {
             logcat { "Request preload destination chapter because we're on the transition" }

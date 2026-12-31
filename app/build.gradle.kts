@@ -369,6 +369,10 @@ dependencies {
 
     // Networking
     implementation(libs.bundles.okhttp)
+    // KMK --> Chapter music
+    implementation(libs.media3.exoplayer)
+    implementation(libs.media3.datasource.okhttp)
+    // KMK <--
     implementation(libs.okio)
     implementation(libs.conscrypt.android) // TLS 1.3 support for Android < 10
 
