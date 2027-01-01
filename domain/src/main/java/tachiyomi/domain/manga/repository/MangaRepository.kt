@@ -3,6 +3,7 @@ package tachiyomi.domain.manga.repository
 import kotlinx.coroutines.flow.Flow
 import tachiyomi.domain.library.model.LibraryManga
 import tachiyomi.domain.manga.model.Manga
+import tachiyomi.domain.manga.model.MangaChapterCounts
 import tachiyomi.domain.manga.model.MangaUpdate
 import tachiyomi.domain.manga.model.MangaWithChapterCount
 
@@ -20,6 +21,11 @@ interface MangaRepository {
 
     suspend fun getReadMangaNotInLibrary(): List<Manga>
 
+    /**
+     * Favorites with chapter tallies. Rows are slim projections: fields the library screen does
+     * not read (notes, memo, scanlator lists, blacklist, sync bookkeeping) carry defaults.
+     * Read the full row by id ([getMangaById]) when those are needed.
+     */
     suspend fun getLibraryManga(): List<LibraryManga>
 
     /**
@@ -32,6 +38,7 @@ interface MangaRepository {
      */
     suspend fun getLibraryCount(): Long
 
+    /** Slim rows, same contract as [getLibraryManga]. */
     fun getLibraryMangaAsFlow(): Flow<List<LibraryManga>>
 
     fun getFavoritesBySourceId(sourceId: Long): Flow<List<Manga>>
@@ -66,18 +73,24 @@ interface MangaRepository {
     suspend fun getFavoriteCategoryPairs(): Map<Long, Set<Long>>
     // KMK <--
 
-    suspend fun getUpcomingManga(statuses: Set<Long>): Flow<List<Manga>>
-
-    suspend fun resetViewerFlags(): Boolean
-
-    suspend fun setMangaCategories(mangaId: Long, categoryIds: List<Long>)
-
     // HYO -->
     /** Sets categories for many entries in one transaction (batch category changes). */
     suspend fun setMangasCategories(updates: List<Pair<Long, List<Long>>>)
 
     suspend fun updateMangasChapterFlags(mangaIds: List<Long>, chapterFlags: Long): Boolean
+
+    /** Favorites for the scheduled-update candidate set, by next update. */
+    suspend fun getUpdatingManga(): List<Manga>
+
+    /** Chapter tallies for [mangaIds] only, without scanning the whole chapter table. */
+    suspend fun getUpcomingCounts(mangaIds: List<Long>): Map<Long, MangaChapterCounts>
     // HYO <--
+
+    suspend fun getUpcomingManga(statuses: Set<Long>): Flow<List<Manga>>
+
+    suspend fun resetViewerFlags(): Boolean
+
+    suspend fun setMangaCategories(mangaId: Long, categoryIds: List<Long>)
 
     suspend fun update(update: MangaUpdate): Boolean
 

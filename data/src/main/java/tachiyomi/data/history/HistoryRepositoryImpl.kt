@@ -5,6 +5,7 @@ import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.flatMapLatest
 import logcat.LogPriority
 import tachiyomi.core.common.util.lang.toLong
@@ -60,6 +61,8 @@ class HistoryRepositoryImpl(
                 )
             }
         }
+            // Writes during a library update coalesce instead of re-running the view per commit.
+            .conflate()
     }
 
     override suspend fun getLastHistory(): HistoryWithRelations? {

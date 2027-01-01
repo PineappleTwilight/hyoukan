@@ -410,8 +410,9 @@ Preserve inline blocks when editing:
 
 ```kotlin
 // KMK -->  … // KMK <--   Komikku
+// HYO -->  … // HYO <--   Hyoukan additions inside shared files (omit in Hyoukan-only files)
 // SY -->   … // SY <--    TachiyomiSY
-// EXH -->  … // EXH <--   E-Hentai / exh (existing); prefer KMK for new Komikku-only code
+// EXH -->  … // EXH <--   E-Hentai / exh (existing); prefer HYO for new Hyoukan-only code
 ```
 
 Package roots: `eu.kanade.tachiyomi.*` (legacy UI), `tachiyomi.*` (domain/data), `mihon.*` (Mihon upstream), `exh.*` (enhanced sources).

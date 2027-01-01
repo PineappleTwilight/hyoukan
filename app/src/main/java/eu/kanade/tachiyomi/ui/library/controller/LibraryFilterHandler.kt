@@ -64,7 +64,7 @@ class LibraryFilterHandler(
             if (!applyTriState(item.libraryManga.hasBookmarks, preferences.filterBookmarked)) return@filter false
             if (!applyTriState(item.libraryManga.manga.status.toInt() == SManga.COMPLETED, preferences.filterCompleted)) return@filter false
             if (skipOutside && !applyTriState(item.libraryManga.manga.fetchInterval < 0, preferences.filterIntervalCustom)) return@filter false
-            if (!applyTriState(item.libraryManga.manga.isLewd(), preferences.filterLewd)) return@filter false
+            if (preferences.filterLewd != TriState.DISABLED && !applyTriState(item.libraryManga.manga.isLewd(), preferences.filterLewd)) return@filter false
             if (!trackerFilter.matches(trackMap[item.id], trackedOverall)) return@filter false
             if (!applyCategoryFilter(item, filterCategories, includedCategories, excludedCategories)) return@filter false
             true

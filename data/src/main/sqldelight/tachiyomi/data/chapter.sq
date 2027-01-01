@@ -57,6 +57,8 @@ CREATE INDEX chapter_remote_url_index ON chapter(remote_url);
 -- KMK <--
 -- HYO --> Covering index for the library/history chapter aggregates.
 CREATE INDEX chapter_manga_cover_index ON chapter(manga_id, remote_chapter_number, user_read, user_bookmark, remote_date_upload, state_date_fetch, remote_scanlator, remote_url);
+CREATE INDEX chapter_last_modified_manga_index ON chapter(last_modified_at, manga_id);
+CREATE INDEX chapter_read_date_fetch_index ON chapter(state_date_fetch, remote_date_upload, manga_id) WHERE user_read = 1;
 -- HYO <--
 
 CREATE TRIGGER update_last_modified_at_chapters

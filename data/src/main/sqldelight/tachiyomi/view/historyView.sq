@@ -81,7 +81,11 @@ LEFT JOIN(
         ) AS bookmarkReadUploads,
         -- KMK <--
         excluded_scanlator.scanlator AS ex_scanlator
-    FROM chapter
+    -- Drive from the manga that have history: the outer query only joins history rows,
+    -- so chapters of never-read manga never need counting here.
+    FROM (SELECT DISTINCT manga_id FROM history) HM
+    JOIN chapter
+    ON chapter.manga_id = HM.manga_id
     LEFT JOIN excluded_scanlator
     ON chapter.manga_id = excluded_scanlator.manga_id
     AND chapter.remote_scanlator = excluded_scanlator.scanlator

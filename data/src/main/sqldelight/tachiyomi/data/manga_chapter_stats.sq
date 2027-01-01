@@ -1,0 +1,187 @@
+-- HYO -->
+-- Cached per-manga chapter aggregates for library entries, invalidated by triggers.
+-- Both count bases are stored: distinct chapter numbers (the library badge) and raw
+-- uploads (the same counts with the smart merge off) -- see libraryView.
+-- Any write that can change an entry's aggregates drops its row; the library query
+-- aggregates entries without a row live until `refill` restores it. Merged entries
+-- (6969) aggregate their children live, so they never get a row.
+
+CREATE TABLE manga_chapter_stats(
+    manga_id INTEGER NOT NULL PRIMARY KEY,
+    total_count INTEGER NOT NULL,
+    total_uploads INTEGER NOT NULL,
+    read_count INTEGER NOT NULL,
+    read_uploads INTEGER NOT NULL,
+    bookmark_count INTEGER NOT NULL,
+    bookmark_uploads INTEGER NOT NULL,
+    bookmark_read_count INTEGER NOT NULL,
+    bookmark_read_uploads INTEGER NOT NULL,
+    latest_upload INTEGER NOT NULL,
+    chapter_fetched_at INTEGER NOT NULL,
+    last_read INTEGER NOT NULL,
+    FOREIGN KEY(manga_id) REFERENCES manga (id)
+    ON DELETE CASCADE
+);
+
+CREATE TRIGGER manga_chapter_stats_insert_chapter
+AFTER INSERT ON chapter
+BEGIN
+    DELETE FROM manga_chapter_stats WHERE manga_id = new.manga_id;
+END;
+
+-- Only columns the aggregates read invalidate; page progress and the like keep the row.
+CREATE TRIGGER manga_chapter_stats_update_chapter
+AFTER UPDATE OF manga_id, remote_chapter_number, user_read, user_bookmark, remote_date_upload, state_date_fetch, remote_scanlator, remote_url ON chapter
+WHEN old.manga_id IS NOT new.manga_id
+OR old.remote_chapter_number IS NOT new.remote_chapter_number
+OR old.user_read IS NOT new.user_read
+OR old.user_bookmark IS NOT new.user_bookmark
+OR old.remote_date_upload IS NOT new.remote_date_upload
+OR old.state_date_fetch IS NOT new.state_date_fetch
+OR old.remote_scanlator IS NOT new.remote_scanlator
+OR old.remote_url IS NOT new.remote_url
+BEGIN
+    DELETE FROM manga_chapter_stats WHERE manga_id IN (old.manga_id, new.manga_id);
+END;
+
+CREATE TRIGGER manga_chapter_stats_delete_chapter
+AFTER DELETE ON chapter
+BEGIN
+    DELETE FROM manga_chapter_stats WHERE manga_id = old.manga_id;
+END;
+
+CREATE TRIGGER manga_chapter_stats_insert_history
+AFTER INSERT ON history
+BEGIN
+    DELETE FROM manga_chapter_stats
+    WHERE manga_id = (SELECT manga_id FROM chapter WHERE id = new.chapter_id);
+END;
+
+CREATE TRIGGER manga_chapter_stats_update_history
+AFTER UPDATE OF chapter_id, read_at ON history
+WHEN old.chapter_id IS NOT new.chapter_id
+OR old.read_at IS NOT new.read_at
+BEGIN
+    DELETE FROM manga_chapter_stats
+    WHERE manga_id IN (
+        (SELECT manga_id FROM chapter WHERE id = old.chapter_id),
+        (SELECT manga_id FROM chapter WHERE id = new.chapter_id)
+    );
+END;
+
+CREATE TRIGGER manga_chapter_stats_delete_history
+AFTER DELETE ON history
+BEGIN
+    DELETE FROM manga_chapter_stats
+    WHERE manga_id = (SELECT manga_id FROM chapter WHERE id = old.chapter_id);
+END;
+
+CREATE TRIGGER manga_chapter_stats_insert_excluded_scanlator
+AFTER INSERT ON excluded_scanlator
+BEGIN
+    DELETE FROM manga_chapter_stats WHERE manga_id = new.manga_id;
+END;
+
+CREATE TRIGGER manga_chapter_stats_update_excluded_scanlator
+AFTER UPDATE OF manga_id, scanlator ON excluded_scanlator
+WHEN old.manga_id IS NOT new.manga_id
+OR old.scanlator IS NOT new.scanlator
+BEGIN
+    DELETE FROM manga_chapter_stats WHERE manga_id IN (old.manga_id, new.manga_id);
+END;
+
+CREATE TRIGGER manga_chapter_stats_delete_excluded_scanlator
+AFTER DELETE ON excluded_scanlator
+BEGIN
+    DELETE FROM manga_chapter_stats WHERE manga_id = old.manga_id;
+END;
+
+CREATE TRIGGER manga_chapter_stats_update_manga_blacklist
+AFTER UPDATE OF blacklisted_chapters ON manga
+WHEN old.blacklisted_chapters IS NOT new.blacklisted_chapters
+BEGIN
+    DELETE FROM manga_chapter_stats WHERE manga_id = old.id;
+END;
+
+hasMissing:
+SELECT EXISTS (
+    SELECT 1 FROM manga
+    WHERE user_favorite_at IS NOT NULL AND source_id <> 6969
+    AND id NOT IN (SELECT manga_id FROM manga_chapter_stats)
+);
+
+-- Recomputes the rows of library entries that have none, with the same expressions and
+-- filters (excluded scanlators, blacklisted chapters in both encodings) as libraryView.
+refill:
+INSERT INTO manga_chapter_stats
+SELECT
+    M.id,
+    CAST(
+        count(DISTINCT CASE WHEN chapter.remote_chapter_number > 0
+            THEN CAST(round(chapter.remote_chapter_number * 100) AS INTEGER) END)
+        + sum(CASE WHEN chapter.remote_chapter_number <= 0 THEN 1 ELSE 0 END) AS INTEGER
+    ),
+    CAST(count(chapter.id) AS INTEGER),
+    CAST(
+        count(DISTINCT CASE WHEN chapter.remote_chapter_number > 0 AND chapter.user_read = 1
+            THEN CAST(round(chapter.remote_chapter_number * 100) AS INTEGER) END)
+        + sum(CASE WHEN chapter.remote_chapter_number <= 0 AND chapter.user_read = 1 THEN 1 ELSE 0 END) AS INTEGER
+    ),
+    CAST(sum(CASE WHEN chapter.user_read = 1 THEN 1 ELSE 0 END) AS INTEGER),
+    CAST(
+        count(DISTINCT CASE WHEN chapter.remote_chapter_number > 0 AND chapter.user_bookmark = 1
+            THEN CAST(round(chapter.remote_chapter_number * 100) AS INTEGER) END)
+        + sum(CASE WHEN chapter.remote_chapter_number <= 0 AND chapter.user_bookmark = 1 THEN 1 ELSE 0 END) AS INTEGER
+    ),
+    CAST(sum(CASE WHEN chapter.user_bookmark = 1 THEN 1 ELSE 0 END) AS INTEGER),
+    CAST(
+        count(DISTINCT CASE WHEN chapter.remote_chapter_number > 0
+                AND chapter.user_bookmark = 1 AND chapter.user_read = 1
+            THEN CAST(round(chapter.remote_chapter_number * 100) AS INTEGER) END)
+        + sum(CASE WHEN chapter.remote_chapter_number <= 0
+            AND chapter.user_bookmark = 1 AND chapter.user_read = 1 THEN 1 ELSE 0 END) AS INTEGER
+    ),
+    CAST(sum(CASE WHEN chapter.user_bookmark = 1 AND chapter.user_read = 1 THEN 1 ELSE 0 END) AS INTEGER),
+    coalesce(max(chapter.remote_date_upload), 0),
+    coalesce(max(chapter.state_date_fetch), 0),
+    coalesce(max(history.read_at), 0)
+FROM manga M
+LEFT JOIN chapter
+ON chapter.manga_id = M.id
+AND NOT EXISTS (
+    SELECT 1 FROM excluded_scanlator ES
+    WHERE ES.manga_id = chapter.manga_id AND ES.scanlator = chapter.remote_scanlator
+)
+AND (
+    M.blacklisted_chapters = ''
+    OR (
+        instr(
+            M.blacklisted_chapters,
+            '"' || CAST(round(chapter.remote_chapter_number * 100) / 100.0 AS TEXT)
+                || '@' || trim(coalesce(chapter.remote_scanlator, '')) || '"'
+        ) = 0
+        AND instr(
+            ', ' || M.blacklisted_chapters || ', ',
+            ', ' || CAST(round(chapter.remote_chapter_number * 100) / 100.0 AS TEXT)
+                || '@' || trim(coalesce(chapter.remote_scanlator, '')) || ', '
+        ) = 0
+        AND instr(
+            M.blacklisted_chapters,
+            '"' || CAST(round(chapter.remote_chapter_number * 100) / 100.0 AS TEXT)
+                || '@' || trim(coalesce(chapter.remote_scanlator, '')) || '#'
+                || substr(trim(chapter.remote_url), 1, 256) || '"'
+        ) = 0
+        AND instr(
+            ', ' || M.blacklisted_chapters || ', ',
+            ', ' || CAST(round(chapter.remote_chapter_number * 100) / 100.0 AS TEXT)
+                || '@' || trim(coalesce(chapter.remote_scanlator, '')) || '#'
+                || substr(trim(chapter.remote_url), 1, 256) || ', '
+        ) = 0
+    )
+)
+LEFT JOIN history
+ON history.chapter_id = chapter.id
+WHERE M.user_favorite_at IS NOT NULL AND M.source_id <> 6969
+AND M.id NOT IN (SELECT manga_id FROM manga_chapter_stats)
+GROUP BY M.id;
+-- HYO <--

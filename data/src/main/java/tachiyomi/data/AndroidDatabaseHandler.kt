@@ -14,6 +14,7 @@ import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.transform
 import kotlinx.coroutines.withContext
 import mihon.core.concurrency.AppDispatchers
 import mihon.core.concurrency.AppDispatchersHolder
@@ -109,6 +110,19 @@ class AndroidDatabaseHandler(
     override fun <T : Any> subscribeToList(block: Database.() -> Query<T>): Flow<List<T>> {
         return block(db).asFlow().mapToList(queryDispatcher)
     }
+
+    // HYO -->
+    override fun <T : Any> subscribeToList(
+        prepare: Database.() -> Boolean,
+        block: Database.() -> Query<T>,
+    ): Flow<List<T>> {
+        return block(db).asFlow().transform { query ->
+            if (!dispatch(inTransaction = false) { prepare(db) }) {
+                emit(withContext(queryDispatcher) { query.executeAsList() })
+            }
+        }
+    }
+    // HYO <--
 
     override fun <T : Any> subscribeToOne(block: Database.() -> Query<T>): Flow<T> {
         return block(db).asFlow().mapToOne(queryDispatcher)

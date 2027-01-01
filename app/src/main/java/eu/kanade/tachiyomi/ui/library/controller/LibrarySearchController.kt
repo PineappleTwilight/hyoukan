@@ -26,7 +26,6 @@ import tachiyomi.domain.manga.interactor.GetIdsOfFavoriteMangaWithMetadata
 import tachiyomi.domain.manga.interactor.GetSearchTags
 import tachiyomi.domain.manga.interactor.GetSearchTitles
 import tachiyomi.domain.source.service.SourceManager
-import tachiyomi.domain.track.interactor.GetTracks
 import tachiyomi.domain.track.model.Track
 import tachiyomi.source.local.LocalSource
 
@@ -43,7 +42,6 @@ class LibrarySearchController(
     private val libraryPreferences: LibraryPreferences,
     private val trackerManager: TrackerManager,
     private val sourceManager: SourceManager,
-    private val getTracks: GetTracks,
     private val getIdsOfFavoriteMangaWithMetadata: GetIdsOfFavoriteMangaWithMetadata,
     private val getSearchTags: GetSearchTags,
     private val getSearchTitles: GetSearchTitles,
@@ -56,6 +54,7 @@ class LibrarySearchController(
         // KMK -->
         categories: List<Category>,
         // KMK <--
+        tracksByMangaId: Map<Long, List<Track>>,
         // INKUMI -->
         seriesNameByMangaId: Map<Long, String> = emptyMap(),
         // INKUMI <--
@@ -102,7 +101,7 @@ class LibrarySearchController(
             val tagsById = if (idsNeedingMeta.isNotEmpty()) getSearchTags.awaitBulk(idsNeedingMeta) else emptyMap()
             val titlesById = if (idsNeedingMeta.isNotEmpty()) getSearchTitles.awaitBulk(idsNeedingMeta) else emptyMap()
             val tracks = if (loggedInTrackServices.isNotEmpty()) {
-                getTracks.await().groupBy { it.mangaId }
+                tracksByMangaId
             } else {
                 emptyMap()
             }

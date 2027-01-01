@@ -2,26 +2,28 @@
 CREATE VIEW libraryView AS
 SELECT
     M.*,
-    coalesce(C.total, 0) AS totalCount,
+    coalesce(C.total, S.total_count, 0) AS totalCount,
     -- KMK --> The same four counts a second time, on the basis the merge is actually showing when
     -- the reader turns it off. Which pair the library badge and every other consumer uses is chosen
     -- by the queries below, with the smart merge switch as a parameter: a view cannot take one, and
     -- with the merge off every upload is a chapter again, so counting numbers alone reported half
     -- of what the details list showed.
-    coalesce(C.totalUploads, 0) AS totalUploads,
-    coalesce(C.readCount, 0) AS readCount,
-    coalesce(C.readUploads, 0) AS readUploads,
-    coalesce(C.latestUpload, 0) AS latestUpload,
-    coalesce(C.fetchedAt, 0) AS chapterFetchedAt,
-    coalesce(C.lastRead, 0) AS lastRead,
-    coalesce(C.bookmarkCount, 0) AS bookmarkCount,
-    coalesce(C.bookmarkUploads, 0) AS bookmarkUploads,
+    coalesce(C.totalUploads, S.total_uploads, 0) AS totalUploads,
+    coalesce(C.readCount, S.read_count, 0) AS readCount,
+    coalesce(C.readUploads, S.read_uploads, 0) AS readUploads,
+    coalesce(C.latestUpload, S.latest_upload, 0) AS latestUpload,
+    coalesce(C.fetchedAt, S.chapter_fetched_at, 0) AS chapterFetchedAt,
+    coalesce(C.lastRead, S.last_read, 0) AS lastRead,
+    coalesce(C.bookmarkCount, S.bookmark_count, 0) AS bookmarkCount,
+    coalesce(C.bookmarkUploads, S.bookmark_uploads, 0) AS bookmarkUploads,
     -- KMK -->
-    coalesce(C.bookmarkReadCount, 0) AS bookmarkedReadCount,
-    coalesce(C.bookmarkReadUploads, 0) AS bookmarkedReadUploads,
+    coalesce(C.bookmarkReadCount, S.bookmark_read_count, 0) AS bookmarkedReadCount,
+    coalesce(C.bookmarkReadUploads, S.bookmark_read_uploads, 0) AS bookmarkedReadUploads,
     -- KMK <--
     coalesce(MC.categories, '0') AS categories
 FROM manga M
+LEFT JOIN manga_chapter_stats S
+ON S.manga_id = M.id
 LEFT JOIN (
     SELECT
         chapter.manga_id,
@@ -77,7 +79,16 @@ LEFT JOIN (
         ) AS bookmarkReadUploads,
         -- KMK <--
         excluded_scanlator.scanlator AS ex_scanlator
-    FROM chapter
+    -- Drive from favorites (plus read non-library entries) so unrelated chapters are not scanned.
+    FROM (
+        SELECT id FROM manga WHERE user_favorite_at IS NOT NULL
+        AND NOT EXISTS (SELECT 1 FROM manga_chapter_stats WHERE manga_id = id)
+        UNION
+        SELECT DISTINCT manga_id FROM chapter WHERE user_read = 1
+        AND NOT EXISTS (SELECT 1 FROM manga_chapter_stats WHERE manga_id = chapter.manga_id)
+    ) FM
+    JOIN chapter
+    ON chapter.manga_id = FM.id
     LEFT JOIN excluded_scanlator
     ON chapter.manga_id = excluded_scanlator.manga_id
     AND chapter.remote_scanlator = excluded_scanlator.scanlator
@@ -138,7 +149,7 @@ LEFT JOIN (
 ) AS MC
 ON MC.manga_id = M.id
 WHERE M.source_id <> 6969
-UNION
+UNION ALL
 SELECT
     M.*,
     coalesce(C.total, 0) AS totalCount,
@@ -204,14 +215,15 @@ LEFT JOIN(
         ) AS bookmarkReadUploads,
         -- KMK <-- Read state carries the same one known limit as the branch above.
         excluded_scanlator.scanlator AS ex_scanlator
-    FROM chapter
+    -- Drive from merged so non-merged chapters are not scanned for this arm.
+    FROM merged ME
+    JOIN chapter
+    ON chapter.manga_id = ME.manga_id
     LEFT JOIN excluded_scanlator
     ON chapter.manga_id = excluded_scanlator.manga_id
     AND chapter.remote_scanlator = excluded_scanlator.scanlator
     LEFT JOIN history
     ON chapter.id = history.chapter_id
-    LEFT JOIN merged ME
-    ON ME.manga_id = chapter.manga_id
     -- KMK --> merged entries keep the blacklist on the parent, which is ME.merge_id
     LEFT JOIN manga BM
     ON BM.id = ME.merge_id
@@ -289,9 +301,112 @@ SELECT
 FROM libraryView
 WHERE libraryView.user_favorite_at IS NOT NULL;
 
+-- HYO --> Slim projection for the library screen: only the columns it reads (full rows stay in `library` above).
+-- Scanlator fields are re-read fresh by the continue-reading tap.
+librarySlim:
+SELECT
+    id, source_id, remote_url, remote_title, remote_author, remote_artist, remote_description,
+    remote_genre, remote_status, remote_cover, remote_update_strategy,
+    user_favorite_at, user_chapter_flags,
+    state_chapter_last_update, state_chapter_next_update, state_chapter_fetch_interval,
+    state_cover_last_modified, state_initialized, is_light_novel,
+    CASE WHEN :smartScanlatorMerge = 1 THEN totalCount ELSE totalUploads END AS totalCount,
+    CASE WHEN :smartScanlatorMerge = 1 THEN readCount ELSE readUploads END AS readCount,
+    latestUpload,
+    chapterFetchedAt,
+    lastRead,
+    CASE WHEN :smartScanlatorMerge = 1 THEN bookmarkCount ELSE bookmarkUploads END AS bookmarkCount,
+    CASE WHEN :smartScanlatorMerge = 1 THEN bookmarkedReadCount ELSE bookmarkedReadUploads END AS bookmarkedReadCount,
+    categories
+FROM libraryView
+WHERE libraryView.user_favorite_at IS NOT NULL;
+-- HYO <--
+
+-- HYO --> Chapter tallies for a caller-supplied id set (Upcoming restrictions), probing chapters per candidate id.
+upcomingCounts:
+SELECT
+    M.id, M.user_chapter_flags,
+    CASE WHEN :smartScanlatorMerge = 1 THEN coalesce(C.total, 0) ELSE coalesce(C.totalUploads, 0) END AS totalCount,
+    CASE WHEN :smartScanlatorMerge = 1 THEN coalesce(C.readCount, 0) ELSE coalesce(C.readUploads, 0) END AS readCount,
+    CASE WHEN :smartScanlatorMerge = 1 THEN coalesce(C.bookmarkCount, 0) ELSE coalesce(C.bookmarkUploads, 0) END AS bookmarkCount,
+    CASE WHEN :smartScanlatorMerge = 1 THEN coalesce(C.bookmarkReadCount, 0) ELSE coalesce(C.bookmarkReadUploads, 0) END AS bookmarkReadCount
+FROM manga M
+LEFT JOIN (
+    SELECT
+        chapter.manga_id,
+        CAST(
+            count(DISTINCT CASE WHEN chapter.remote_chapter_number > 0
+                THEN CAST(round(chapter.remote_chapter_number * 100) AS INTEGER) END)
+            + sum(CASE WHEN chapter.remote_chapter_number <= 0 THEN 1 ELSE 0 END) AS INTEGER
+        ) AS total,
+        CAST(count(*) AS INTEGER) AS totalUploads,
+        CAST(
+            count(DISTINCT CASE WHEN chapter.remote_chapter_number > 0 AND chapter.user_read = 1
+                THEN CAST(round(chapter.remote_chapter_number * 100) AS INTEGER) END)
+            + sum(CASE WHEN chapter.remote_chapter_number <= 0 AND chapter.user_read = 1 THEN 1 ELSE 0 END) AS INTEGER
+        ) AS readCount,
+        CAST(sum(CASE WHEN chapter.user_read = 1 THEN 1 ELSE 0 END) AS INTEGER) AS readUploads,
+        CAST(
+            count(DISTINCT CASE WHEN chapter.remote_chapter_number > 0 AND chapter.user_bookmark = 1
+                THEN CAST(round(chapter.remote_chapter_number * 100) AS INTEGER) END)
+            + sum(CASE WHEN chapter.remote_chapter_number <= 0 AND chapter.user_bookmark = 1 THEN 1 ELSE 0 END) AS INTEGER
+        ) AS bookmarkCount,
+        CAST(sum(CASE WHEN chapter.user_bookmark = 1 THEN 1 ELSE 0 END) AS INTEGER) AS bookmarkUploads,
+        CAST(
+            count(DISTINCT CASE WHEN chapter.remote_chapter_number > 0
+                    AND chapter.user_bookmark = 1 AND chapter.user_read = 1
+                THEN CAST(round(chapter.remote_chapter_number * 100) AS INTEGER) END)
+            + sum(CASE WHEN chapter.remote_chapter_number <= 0
+                AND chapter.user_bookmark = 1 AND chapter.user_read = 1 THEN 1 ELSE 0 END) AS INTEGER
+        ) AS bookmarkReadCount,
+        CAST(
+            sum(CASE WHEN chapter.user_bookmark = 1 AND chapter.user_read = 1 THEN 1 ELSE 0 END) AS INTEGER
+        ) AS bookmarkReadUploads
+    FROM chapter
+    LEFT JOIN excluded_scanlator
+    ON chapter.manga_id = excluded_scanlator.manga_id
+    AND chapter.remote_scanlator = excluded_scanlator.scanlator
+    LEFT JOIN manga BM
+    ON BM.id = chapter.manga_id
+    WHERE chapter.manga_id IN :mangaIds
+    AND excluded_scanlator.scanlator IS NULL
+    AND (
+        BM.blacklisted_chapters = ''
+        OR (
+            instr(
+                BM.blacklisted_chapters,
+                '"' || CAST(round(chapter.remote_chapter_number * 100) / 100.0 AS TEXT)
+                    || '@' || trim(coalesce(chapter.remote_scanlator, '')) || '"'
+            ) = 0
+            AND instr(
+                ', ' || BM.blacklisted_chapters || ', ',
+                ', ' || CAST(round(chapter.remote_chapter_number * 100) / 100.0 AS TEXT)
+                    || '@' || trim(coalesce(chapter.remote_scanlator, '')) || ', '
+            ) = 0
+            AND instr(
+                BM.blacklisted_chapters,
+                '"' || CAST(round(chapter.remote_chapter_number * 100) / 100.0 AS TEXT)
+                    || '@' || trim(coalesce(chapter.remote_scanlator, '')) || '#'
+                    || substr(trim(chapter.remote_url), 1, 256) || '"'
+            ) = 0
+            AND instr(
+                ', ' || BM.blacklisted_chapters || ', ',
+                ', ' || CAST(round(chapter.remote_chapter_number * 100) / 100.0 AS TEXT)
+                    || '@' || trim(coalesce(chapter.remote_scanlator, '')) || '#'
+                    || substr(trim(chapter.remote_url), 1, 256) || ', '
+            ) = 0
+        )
+    )
+    GROUP BY chapter.manga_id
+) AS C
+ON C.manga_id = M.id
+WHERE M.id IN :mangaIds;
+-- HYO <--
+
 -- KMK --> fast-path count for boot badge / empty-check without materializing 1000+ LibraryManga rows
+-- Counted on manga directly, not through the view's aggregates.
 libraryCount:
-SELECT count(*) FROM libraryView WHERE libraryView.user_favorite_at IS NOT NULL;
+SELECT count(*) FROM manga WHERE user_favorite_at IS NOT NULL;
 
 -- KMK --> paginated variant for large libraries (cursor = last id)
 libraryPaginated:

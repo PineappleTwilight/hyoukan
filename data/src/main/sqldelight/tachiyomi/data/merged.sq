@@ -19,6 +19,10 @@ CREATE TABLE merged(
 );
 
 CREATE INDEX merged_merge_id_index ON merged(merge_id);
+-- HYO --> Indexes for selectByManga's branches and the libraryView merged arm.
+CREATE INDEX merged_manga_id_index ON merged(manga_id);
+CREATE INDEX merged_manga_source_url_index ON merged(manga_source, manga_url);
+-- HYO <--
 
 selectByMergeId:
 SELECT * FROM merged WHERE merge_id = ?;
